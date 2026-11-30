@@ -1,0 +1,104 @@
+# Arth — Security Baseline
+
+> Status: **Draft for approval** · Last updated: 2026-11-30
+>
+> This is an engineering baseline, not legal advice. Before handling real users' data, obtain a review from someone qualified in Indian data-protection and financial regulation.
+
+## 1. Principles
+
+1. **Data minimisation** — collect only what a feature needs. We never need full account numbers, card numbers, CVV, UPI PINs, net-banking passwords or OTPs. If an import contains them, mask or drop them at parse time.
+2. **Least privilege** — every person, service and AI agent gets the minimum access needed.
+3. **Defence in depth** — no single control is trusted alone (e.g. app checks + API authorisation + database Row-Level Security).
+4. **Secure by default** — encryption on, public access off, logging on.
+5. **No real data outside production** — development, CI, staging and AI tools use synthetic data only.
+
+## 2. Regulatory context (India) — to verify with an expert
+
+| Area | Relevance to Arth |
+|---|---|
+| **Digital Personal Data Protection Act 2023 + DPDP Rules 2025** | Core law. Requires notice and explicit consent, purpose limitation, security safeguards, breach notification to the Data Protection Board and users, right to access/correct/erase, grievance officer. Rules are being phased in — track dates. |
+| **CERT-In Directions (2022)** | Report certain cyber incidents within **6 hours**; keep ICT logs for **180 days** within India; synchronise clocks to NTP. |
+| **RBI** | Arth is not a regulated entity while it only displays user-provided data. Connecting to bank data via the **Account Aggregator** framework requires becoming/partnering with a Financial Information User (FIU) — a regulatory project, not just engineering. Moving money or lending would require licences — out of scope. |
+| **Google Play / App Store policies** | Financial-app declarations; Play restricts the SMS permission (relevant if we ever parse bank SMS); privacy labels / Data Safety form must be accurate. |
+
+## 3. Data classification
+
+| Class | Examples | Rules |
+|---|---|---|
+| **Restricted** | Transactions, balances, statements, budgets, merchant history | Encrypted at rest and in transit; never logged; never sent to analytics; never in AI prompts without consent + minimisation |
+| **Confidential** | Email, name, device IDs, auth tokens | Encrypted; tokens only in Keychain/Keystore; masked in logs |
+| **Internal** | Feature flags, aggregated anonymous metrics | Normal care |
+| **Public** | Marketing copy, open-source code | — |
+
+## 4. Threat model (STRIDE, high level)
+
+Assets: user financial data, user accounts, AWS account, signing keys, source code.
+
+| Threat | Example against Arth | Main controls |
+|---|---|---|
+| **S**poofing | Stolen password; stolen refresh token from a lost phone | Cognito + MFA/passkeys; short-lived access tokens; refresh-token rotation; app lock with biometrics; remote sign-out of all devices |
+| **T**ampering | Modified app or MITM edits API responses | TLS everywhere; server re-validates everything; server computes authoritative numbers; consider Play Integrity / App Attest before launch |
+| **R**epudiation | "I never deleted my data" | Append-only audit log of security-relevant actions (sign-in, export, delete) |
+| **I**nformation disclosure | IDOR: user A fetches `/transactions/123` belonging to user B; data in logs; screenshots in app switcher; public S3 bucket | Authorisation check on every query + Postgres Row-Level Security; log redaction; hide content when app backgrounds; `FLAG_SECURE` on sensitive screens (Android); S3 Block Public Access; KMS encryption |
+| **D**enial of service | Bot floods sign-up or import endpoint; huge CSV upload | WAF rate limits; upload size limits; async import via queue; AWS Budgets alarms |
+| **E**levation of privilege | Leaked AWS keys; over-privileged Lambda role; compromised npm package | No long-lived keys (OIDC, IAM roles); per-function IAM; root account locked with hardware MFA; lockfile + audit + Dependabot; CI actions pinned to SHAs |
+
+Each new feature PR includes a short "Security impact" section; larger features get their own mini threat model.
+
+## 5. Controls by layer
+
+### Mobile (target OWASP MASVS)
+- Tokens in Keychain/Keystore only (`react-native-keychain`); nothing sensitive in AsyncStorage or plain files.
+- Local cache encrypted; key stored in Keychain/Keystore.
+- Biometric/PIN app lock with timeout.
+- Blur/hide sensitive content in the app switcher; block screenshots on sensitive screens (Android).
+- No sensitive data in logs, crash reports or analytics events.
+- Release builds: Hermes bytecode, ProGuard/R8 enabled, debug menus off, `android:allowBackup` reviewed.
+- Root/jailbreak detection: warn, don't block (blocking is easily bypassed and hurts real users) — revisit before launch.
+- Certificate pinning: **deferred decision** — strong protection against MITM but can lock users out if certificates rotate badly. Revisit in Phase 10.
+
+### API (target OWASP ASVS L2, OWASP API Top 10)
+- Validate every request against a schema; reject unknown fields.
+- Authorise every resource access by `user_id` from the verified JWT — never from the request body.
+- Postgres Row-Level Security as a backstop.
+- Parameterised queries only.
+- Rate limits per user and per IP.
+- CSV/PDF parsing in an isolated worker with size/time limits (parsers are a classic attack surface).
+- Security headers, CORS locked down (mobile app doesn't need browser CORS at all).
+
+### Data
+- TLS 1.2+ in transit; KMS encryption at rest for RDS, S3, backups, logs.
+- Raw uploaded statements deleted automatically after processing (S3 lifecycle, e.g. 24 h).
+- Automated encrypted backups; restore tested quarterly.
+- Data retention policy and user-initiated full deletion (DPDP right to erasure) built in the MVP.
+
+### Cloud
+- Separate AWS accounts for dev and prod; root user locked away with MFA.
+- Human access via IAM Identity Center with MFA; no IAM users with access keys.
+- CloudTrail on in all accounts; GuardDuty and Security Hub (evaluate cost); AWS Config basics.
+- Secrets in Secrets Manager; rotated; never in env files committed to Git.
+
+### Source code and supply chain
+- **The GitHub repo is currently public.** Decide: keep public (portfolio value; free CodeQL; but every mistake is visible) or make private. Either way, assume anything committed is public forever.
+- gitleaks pre-commit hook + CI scan; GitHub secret scanning + push protection enabled.
+- New dependency checklist: purpose, licence, maintenance activity, download/issue health, native code?, permissions requested, alternatives.
+- `.env*` files git-ignored; `.env.example` with fake values only.
+
+## 6. Logging and monitoring
+
+- Structured JSON logs with a request ID; PII and financial fields redacted by a logger allow-list (log only known-safe fields).
+- Alarms: 5xx rate, auth failure spikes, unusual export/delete volume, billing anomalies.
+- Logs retained ≥ 180 days in ap-south-1 (CERT-In).
+
+## 7. Incident response (lightweight, before launch)
+
+1. Detect (alarm / report) → 2. Contain (revoke tokens, rotate secrets, disable feature flag) → 3. Assess scope → 4. Notify (CERT-In within 6 h where applicable; DPDP Board and affected users as required) → 5. Fix and write a blameless post-mortem.
+
+A one-page runbook and contact list will live in `docs/runbooks/` before production launch.
+
+## 8. AI-specific rules
+
+- Claude and other AI tools never receive real financial data, secrets or production credentials.
+- Claude is blocked (via hooks/permissions) from reading `.env*`, keystores and credential files, and from pushing to `main`, force-pushing or deploying to production.
+- AI-generated code gets the same review and tests as human code — especially auth, crypto, parsing and authorisation code.
+- In-product AI features: separate opt-in consent; aggregated/minimised inputs only; no training on user data; provider data-retention terms reviewed.
