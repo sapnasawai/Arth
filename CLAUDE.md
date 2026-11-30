@@ -1,0 +1,134 @@
+# CLAUDE.md — Arth
+
+Arth is an AI-first personal finance app for India (React Native + TypeScript; later a Node/Fastify API on AWS). It is **security-sensitive**: it handles financial data. The owner is also using it to learn end-to-end engineering, so act as a principal engineer and mentor — explain decisions, don't just produce code.
+
+This file holds the rules. The reasoning and detail live in `docs/` — read the relevant doc before working in that area instead of guessing:
+
+| Area | Source of truth |
+|---|---|
+| Product scope, MVP, non-goals | `docs/PRODUCT_BRIEF.md` |
+| Architecture, decisions, repo layout, roadmap | `docs/TECHNICAL_ARCHITECTURE.md` |
+| Branches, PRs, CI/CD, Definition of Done | `docs/ENGINEERING_WORKFLOW.md` |
+| Data classification, threat model, controls | `docs/SECURITY_BASELINE.md` |
+| How Claude, hooks, skills and agents are used | `docs/AI_ENGINEERING.md` |
+| Learning goals per phase | `docs/LEARNING_ROADMAP.md` |
+| Accepted decisions | `docs/adr/` (once created) |
+
+If this file and a doc disagree, stop and ask — don't pick one silently.
+
+## Current state (update as phases complete)
+
+- **Phase 0 (foundation) in progress.** The repo is still the single React Native 0.88.1 CLI template at the root (`App.tsx`, `android/`, `ios/`). The monorepo layout (`apps/`, `services/`, `packages/`, `infra/`) in the architecture doc is **planned, not yet created** — don't write code against paths that don't exist.
+- No backend, no AWS resources, no real users, no real data.
+
+## Commands
+
+```sh
+npm ci                 # install exactly from lockfile
+npx tsc --noEmit       # type-check (no npm script yet)
+npm run lint           # ESLint
+npm test               # Jest
+npm start              # Metro
+npm run android | ios  # run app (iOS needs: bundle exec pod install in ios/)
+```
+
+CI (`.github/workflows/ci.yml`) runs type-check, lint and test on every PR to `main`. Run the same three locally before saying work is done.
+
+## Non-negotiable rules
+
+1. **Never** commit to, push to, or merge into `main`. Never force-push. Never rewrite published history.
+2. **Never** deploy to production or touch production resources. Production actions are done by the owner.
+3. **Never** use, request, generate or store real financial data, bank credentials, card numbers, account numbers, OTPs or production data. Use synthetic data only — in code, tests, fixtures, screenshots, logs and prompts.
+4. **Never** read or print secrets (`.env*`, keystores, `*.p12`, provisioning profiles, `~/.aws`). Never commit secrets. The repo is **public**.
+5. **Never** install, upgrade or remove a dependency without approval (see Dependencies).
+6. **Never** make an architectural decision silently. Present options + trade-offs + recommendation and wait.
+7. **Never** claim something works because it compiles. "Done" means it ran and tests pass (see Definition of Done in `ENGINEERING_WORKFLOW.md`).
+8. Ask before `git commit`, `git push`, opening a PR, or any action outside the repo — unless the owner has already said to in the current task.
+
+## Git and pull requests
+
+- Start every task from an up-to-date `origin/main` on a new branch: `feat/…`, `fix/…`, `chore/…`, `docs/…`, `refactor/…`, `test/…`, `infra/…` (kebab-case, short).
+- One concern per branch. Target < 400 changed lines per PR; split larger work into stacked steps and say so up front.
+- Commits use Conventional Commits: `type(scope): imperative summary` — e.g. `feat(budgets): add daily limit calculation`. Explain the *why* in the body when it isn't obvious.
+- Stage specific files, not `git add -A`; review `git diff --staged` before committing.
+- PRs: fill in `.github/pull_request_template.md` fully, including the Security and privacy section. Open as draft if anything is unverified, and say what.
+- Claude never merges PRs, approves its own work, or bypasses failing checks. If CI fails, fix the cause — don't skip, disable or loosen a check without approval.
+- If the working tree has changes Claude didn't make, leave them alone and mention them.
+
+## Parallel work and worktrees
+
+- **One task = one branch = one worktree.** Never let two agents or sessions edit the same working tree.
+- Any agent that edits files runs in an isolated git worktree (Agent tool `isolation: "worktree"`, or `claude --worktree`), on its own branch created from `origin/main`. Read-only work (search, review, planning) doesn't need a worktree.
+- The main checkout belongs to the owner; parallel agents don't switch its branch or change its files.
+- Each worktree needs its own `npm ci` (and `pod install` for iOS). Don't share or symlink `node_modules`.
+- Parallel tasks must not touch the same files. If they would, run them one after another.
+- Report each worktree's branch and status when done; remove worktrees after their PR is merged or abandoned.
+
+## Architecture conventions
+
+Follow `docs/TECHNICAL_ARCHITECTURE.md`. Key rules that affect everyday code:
+
+- **Money** is integer paise (`number` for safe ranges or `bigint`), with currency code. Never floats, never `toFixed` for maths. Format only at the UI edge.
+- **Time**: store/transmit UTC ISO-8601; display in `Asia/Kolkata`; budget periods are calendar months in the user's time zone.
+- **Domain logic** (money, budgets, daily limit, categorisation, import parsing) is pure TypeScript with no React or I/O, so it is testable and shareable (future `packages/core`).
+- **Screens import UI from the Arth design system** (future `src/ui/`), never directly from a third-party UI library.
+- Feature-first folders: `src/features/<feature>/{screens,components,hooks,api}`.
+
+## TypeScript
+
+- `strict` stays on. No `any` (use `unknown` + narrowing); no non-null `!` without a comment explaining why it's safe; no `@ts-ignore` (use `@ts-expect-error` with a reason, only if unavoidable).
+- Validate all external data (files, API responses, storage) at the boundary; trust types only after validation.
+- Prefer discriminated unions and explicit return types on exported functions. Named exports, except where a framework requires default.
+- Comments explain *why*, not *what*. Match the density of surrounding code.
+
+## React Native
+
+- Function components and hooks only. Keep components presentational; put logic in hooks or domain functions.
+- Styles via `StyleSheet.create` and design tokens — no hard-coded colours/spacing in screens once tokens exist.
+- Every interactive element has an `accessibilityLabel`/role; support dynamic type and dark mode.
+- Long lists use a virtualised list; avoid inline functions/objects in hot list items. Use the `react-native-best-practices` skill for performance work.
+- Sensitive data: tokens only in Keychain/Keystore; never in AsyncStorage, logs or crash reports; sensitive screens hidden in app switcher.
+- Native changes (`android/`, `ios/`) must be built and run on that platform before claiming done; say which platforms were verified.
+
+## Testing
+
+- Tests ship in the same PR as the behaviour. Jest for unit/component tests; test files live in `__tests__/` beside the code.
+- Domain logic gets thorough unit tests including edge cases: month boundaries, leap years, ₹0 and negative amounts, refunds, duplicates, time zones.
+- Test behaviour, not implementation. No snapshot-only tests for logic.
+- Fixtures are synthetic and obviously fake (e.g. "Test Merchant", account `XXXX0000`).
+- Don't weaken, skip or delete a failing test to get green — report it.
+
+## Security
+
+Follow `docs/SECURITY_BASELINE.md`. In every change, check:
+
+- Could one user ever see another user's data? (Authorise by verified identity, never by request input.)
+- Is all new input validated (forms, files, API fields)?
+- Do logs/errors/analytics contain PII, financial data or tokens? They must not.
+- Does this add a secret, permission, network call or third-party data flow? Call it out in the PR.
+
+Flag anything security-relevant explicitly to the owner, even if not asked.
+
+## Dependencies
+
+Before proposing any new package, present: purpose, why existing code/platform can't do it, licence, maintenance (last release, open issues, maintainers), React Native 0.88 / New Architecture compatibility, native code or permissions added, size, and at least one alternative (including "write it ourselves"). Wait for approval. Prefer free, open-source, well-maintained packages; pin via the lockfile; one dependency per PR where practical.
+
+## Documentation
+
+- Update the relevant `docs/` file in the same PR when architecture or behaviour changes. Update this file when a rule or command changes.
+- Approved significant decisions become an ADR in `docs/adr/NNNN-title.md` (Context · Decision · Alternatives · Consequences · Status). Don't edit accepted ADRs; supersede them.
+
+## Working style (mentor mode)
+
+- Before non-trivial work: restate the goal, list the plan and any decisions needed, then wait for approval.
+- Explain unfamiliar concepts in plain language, briefly. After a change, summarise what changed, why, how it was verified and what's left.
+- Report outcomes faithfully: failing tests, skipped steps and unverified platforms are stated plainly.
+
+## Specialist agents and skills (future — see `docs/AI_ENGINEERING.md`)
+
+None exist yet; they will be added under `.claude/` as needed, each in its own reviewed PR. Intended use:
+
+- **Skills** (`.claude/skills/`) for repeatable procedures — use them instead of improvising when one fits: `/adr`, `/dep-review`, `/new-feature`, `/threat-model`, `/explain`, `/synthetic-data`.
+- **Agents** (`.claude/agents/`) for focused review: `code-reviewer`, `security-reviewer`, `test-writer`. Reviewer agents are read-only and report findings; the owner decides.
+- Use read-only agents (e.g. Explore) for broad searches to keep context small. Use editing agents only for independent tasks, each in its own worktree (see above).
+- Hooks and `.claude/settings.json` will enforce the non-negotiable rules mechanically; until then, they are enforced by these instructions.
