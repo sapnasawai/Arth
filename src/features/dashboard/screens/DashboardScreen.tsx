@@ -1,0 +1,144 @@
+import { useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { istHour } from '../../../core/dates';
+import type { MainTabScreenProps } from '../../../navigation/types';
+import { Screen, Text, useAppTheme } from '../../../ui';
+import type { DashboardRepository } from '../api/DashboardRepository';
+import { createMockDashboardRepository } from '../api/mockDashboardRepository';
+import { BalanceCard } from '../components/BalanceCard';
+import { CategoryBreakdownCard } from '../components/CategoryBreakdownCard';
+import { DailyAllowanceCard } from '../components/DailyAllowanceCard';
+import { IncomeExpenseCard } from '../components/IncomeExpenseCard';
+import { MonthlyOverviewCard } from '../components/MonthlyOverviewCard';
+import { RecentTransactionsCard } from '../components/RecentTransactionsCard';
+import { useDashboard } from '../hooks/useDashboard';
+
+// Created once at module level so the hook's dependencies stay stable.
+const mockRepository = createMockDashboardRepository();
+
+function greeting(now: string): string {
+  const hour = istHour(now);
+  if (hour >= 5 && hour < 12) {
+    return 'Good morning';
+  }
+  return hour < 17 && hour >= 12 ? 'Good afternoon' : 'Good evening';
+}
+
+interface DashboardViewProps {
+  repository: DashboardRepository;
+  getNow?: () => string;
+  onSeeAllTransactions: () => void;
+}
+
+/** The dashboard without navigation wiring, so tests can render it directly. */
+export function DashboardView({
+  repository,
+  getNow,
+  onSeeAllTransactions,
+}: DashboardViewProps) {
+  const { state, reload } = useDashboard(repository, getNow);
+  const [hidden, setHidden] = useState(false);
+  const { colors, spacing } = useAppTheme();
+
+  if (state.status === 'loading') {
+    return (
+      <View
+        testID="dashboard-loading"
+        style={[styles.center, { backgroundColor: colors.background }]}
+      >
+        <ActivityIndicator
+          color={colors.accent}
+          accessibilityLabel="Loading dashboard"
+        />
+      </View>
+    );
+  }
+
+  if (state.status === 'error') {
+    return (
+      <View
+        testID="dashboard-error"
+        style={[
+          styles.center,
+          { backgroundColor: colors.background, gap: spacing.md },
+        ]}
+      >
+        <Text variant="heading">Couldn't load your dashboard</Text>
+        <Pressable
+          onPress={reload}
+          accessibilityRole="button"
+          testID="dashboard-retry"
+        >
+          <Text tone="accent" variant="label">
+            Try again
+          </Text>
+        </Pressable>
+      </View>
+    );
+  }
+
+  const { model, now } = state;
+  return (
+    <Screen testID="dashboard-ready">
+      <View style={styles.header}>
+        <Text variant="title" accessibilityRole="header">
+          {greeting(now)}
+        </Text>
+        <Pressable
+          onPress={() => setHidden(h => !h)}
+          accessibilityRole="switch"
+          accessibilityState={{ checked: hidden }}
+          accessibilityLabel="Hide amounts"
+          hitSlop={8}
+          testID="toggle-amounts"
+        >
+          <Text variant="label" tone="accent">
+            {hidden ? 'Show amounts' : 'Hide amounts'}
+          </Text>
+        </Pressable>
+      </View>
+      <BalanceCard
+        balances={model.balances}
+        accountCount={model.accountCount}
+        hidden={hidden}
+      />
+      <DailyAllowanceCard
+        allowance={model.allowance}
+        budgetUsedFraction={model.budgetUsedFraction}
+        upcomingBillsTotal={model.upcomingBillsTotal}
+        hidden={hidden}
+      />
+      <IncomeExpenseCard totals={model.thisMonth} hidden={hidden} />
+      <CategoryBreakdownCard categories={model.topCategories} hidden={hidden} />
+      <MonthlyOverviewCard months={model.monthly} hidden={hidden} />
+      <RecentTransactionsCard
+        transactions={model.recent}
+        hidden={hidden}
+        onSeeAll={onSeeAllTransactions}
+      />
+    </Screen>
+  );
+}
+
+export function DashboardScreen({ navigation }: MainTabScreenProps<'Home'>) {
+  return (
+    <DashboardView
+      repository={mockRepository}
+      onSeeAllTransactions={() => navigation.navigate('Transactions')}
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+});

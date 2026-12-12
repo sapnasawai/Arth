@@ -1,6 +1,9 @@
 import {
   daysInMonth,
   daysRemainingInMonth,
+  formatShortDate,
+  istHour,
+  monthAbbr,
   monthKeyOf,
   recentMonthKeys,
   toIstDate,
@@ -73,5 +76,24 @@ describe('recentMonthKeys', () => {
 
   it('returns an empty list for a count of 0', () => {
     expect(recentMonthKeys('2026-02-10T00:00:00Z', 0)).toEqual([]);
+  });
+});
+
+describe('istHour / monthAbbr / formatShortDate', () => {
+  it('reads the hour in IST', () => {
+    expect(istHour('2026-12-12T00:00:00Z')).toBe(5); // 05:30 IST
+    expect(istHour('2026-12-12T18:29:00Z')).toBe(23);
+    expect(istHour('2026-12-12T18:30:00Z')).toBe(0);
+  });
+
+  it('names months from a month key', () => {
+    expect(monthAbbr('2026-01')).toBe('Jan');
+    expect(monthAbbr('2026-12')).toBe('Dec');
+    expect(() => monthAbbr('2026-13')).toThrow(RangeError);
+  });
+
+  it('formats the IST calendar date', () => {
+    expect(formatShortDate('2026-12-11T18:30:00Z')).toBe('12 Dec');
+    expect(formatShortDate('2026-01-05T06:00:00Z')).toBe('5 Jan');
   });
 });
