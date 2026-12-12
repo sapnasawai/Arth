@@ -1,4 +1,5 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { DashboardScreen } from '../features/dashboard/screens/DashboardScreen';
 import { PlaceholderScreen } from './PlaceholderScreen';
 import type { MainTabParamList } from './types';
 
@@ -18,7 +19,7 @@ export function MainTabs() {
         tabBarButtonTestID: `tab-${route.name}`,
       })}
     >
-      <Tab.Screen name="Home" component={PlaceholderScreen} />
+      <Tab.Screen name="Home" component={DashboardScreen} />
       <Tab.Screen name="Transactions" component={PlaceholderScreen} />
       <Tab.Screen name="Budgets" component={PlaceholderScreen} />
       <Tab.Screen name="Settings" component={PlaceholderScreen} />

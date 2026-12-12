@@ -1,0 +1,122 @@
+/**
+ * @format
+ */
+
+import ReactTestRenderer from 'react-test-renderer';
+import { Text } from 'react-native';
+import { ThemeProvider } from '../../../ui';
+import type {
+  DashboardData,
+  DashboardRepository,
+} from '../api/DashboardRepository';
+import { buildMockDashboardData } from '../mocks/mockDashboardData';
+import { DashboardView } from '../screens/DashboardScreen';
+
+// 12 Dec 2026, 14:00 IST.
+const NOW = '2026-12-12T08:30:00Z';
+const getNow = () => NOW;
+
+async function renderDashboard(repository: DashboardRepository) {
+  const onSeeAll = jest.fn();
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => {
+    renderer = ReactTestRenderer.create(
+      <ThemeProvider scheme="light">
+        <DashboardView
+          repository={repository}
+          getNow={getNow}
+          onSeeAllTransactions={onSeeAll}
+        />
+      </ThemeProvider>,
+    );
+  });
+  return { renderer, onSeeAll };
+}
+
+const allText = (renderer: ReactTestRenderer.ReactTestRenderer) =>
+  renderer.root
+    .findAllByType(Text)
+    .map(node => [node.props.children].flat().join(''))
+    .join('\n');
+
+const byTestId = (renderer: ReactTestRenderer.ReactTestRenderer, id: string) =>
+  renderer.root.find(
+    node =>
+      node.props.testID === id && typeof node.props.onPress === 'function',
+  );
+
+const resolved: DashboardRepository = {
+  getDashboardData: () => Promise.resolve(buildMockDashboardData(NOW)),
+};
+
+describe('DashboardView', () => {
+  it('shows every section with Indian-formatted amounts', async () => {
+    const { renderer } = await renderDashboard(resolved);
+    const text = allText(renderer);
+
+    for (const heading of [
+      'Good afternoon',
+      'Total available balance',
+      'Safe to spend today',
+      'Income this month',
+      'Spending by category',
+      'Monthly spending',
+      'Recent transactions',
+    ]) {
+      expect(text).toContain(heading);
+    }
+    // Mock balances: ₹1,12,480 + ₹3,200 + ₹1,850.
+    expect(text).toContain('₹1,17,530');
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+
+  it('masks every amount when "Hide amounts" is on', async () => {
+    const { renderer } = await renderDashboard(resolved);
+    await ReactTestRenderer.act(async () => {
+      byTestId(renderer, 'toggle-amounts').props.onPress();
+    });
+    const text = allText(renderer);
+
+    expect(text).toContain('Show amounts');
+    expect(text).not.toMatch(/₹\d/);
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+
+  it('shows an error with a working retry', async () => {
+    const getDashboardData = jest
+      .fn<Promise<DashboardData>, []>()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue(buildMockDashboardData(NOW));
+    const { renderer } = await renderDashboard({ getDashboardData });
+    expect(allText(renderer)).toContain("Couldn't load your dashboard");
+
+    await ReactTestRenderer.act(async () => {
+      byTestId(renderer, 'dashboard-retry').props.onPress();
+    });
+    expect(allText(renderer)).toContain('Safe to spend today');
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+
+  it('links "See all" to the transactions screen', async () => {
+    const { renderer, onSeeAll } = await renderDashboard(resolved);
+    await ReactTestRenderer.act(async () => {
+      renderer.root
+        .findAll(
+          node =>
+            node.props.accessibilityRole === 'button' &&
+            typeof node.props.onPress === 'function',
+        )
+        .find(node => allTextOf(node).includes('See all'))
+        ?.props.onPress();
+    });
+    expect(onSeeAll).toHaveBeenCalledTimes(1);
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+});
+
+function allTextOf(node: ReactTestRenderer.ReactTestInstance): string {
+  return node
+    .findAllByType(Text)
+    .map(t => [t.props.children].flat().join(''))
+    .join(' ');
+}
