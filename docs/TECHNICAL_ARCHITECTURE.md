@@ -1,20 +1,20 @@
 # Arth — Technical Architecture
 
-> Status: **Draft for approval** · Last updated: 2026-11-30
+> Status: **Draft for approval** · Last updated: 2026-12-12
 >
-> Every decision below is a **proposal**. Once approved, each one becomes an Architecture Decision Record (ADR) in `docs/adr/`. Dependencies are introduced only in the phase that needs them, and each one gets its own short review (purpose, licence, maintenance, alternatives) before install.
+> Every decision below is a **proposal**. Once approved, each one becomes an Architecture Decision Record (ADR) in `docs/adr/` — accepted so far: [ADR 0001–0003](adr/README.md). Dependencies are introduced only in the phase that needs them, and each one gets its own short review (purpose, licence, maintenance, alternatives) before install.
 
-## 1. Current state (inspected 2026-11-30)
+## 1. Current state (updated 2026-12-12)
 
 | Item | Finding | Action |
 |---|---|---|
-| App | React Native **0.88.1** CLI template, React 19.3, TypeScript 6, New Architecture + Hermes enabled | Keep |
+| App | React Native **0.88.1** CLI, React 19.3, TypeScript 6, New Architecture + Hermes enabled; navigation shell with four placeholder tabs ([ADR 0001](adr/0001-navigation-animation-gesture-libraries.md)) | Keep; app stays at repo root until Phase 4 ([ADR 0002](adr/0002-defer-monorepo-move-to-phase-4.md)) |
 | Node | Local v24.15.0; `engines` requires ≥ 22.11 | Add `.nvmrc` to pin one version |
 | Android ID | `com.arth` | Change to a reverse-domain you control **before first store upload** (it can never change afterwards) |
 | iOS bundle ID | `org.reactjs.native.example.Arth` (template default) | Same as above |
-| Tests | One template render test | Replace as features arrive |
-| CI | None | Phase 0 |
-| GitHub | Repo is **public**; `main` is **not protected** | Decide visibility; enable protection in Phase 0 |
+| Tests | App smoke test + navigation tests (Jest) | Grow with each feature |
+| CI | GitHub Actions: type-check, lint, test on PRs and `main` | Add gitleaks, Android build (Phase 0) |
+| GitHub | Repo is **public**; `main` protected against force-push, but CI isn't a required check and admins can bypass | Require the CI check; include admins |
 
 ## 2. System overview
 
@@ -50,7 +50,7 @@
 
 ### D2 — UI approach and toolkit
 
-**Approach:** a small, in-house **Arth design system** (`apps/mobile/src/ui/`) — design tokens (colours, spacing, typography, radii) + our own primitives (`Button`, `Text`, `Card`, `AmountText`, `ListRow`, `Screen`). Screens only import from `ui/`, never directly from a third-party UI library.
+**Approach:** a small, in-house **Arth design system** (`src/ui/`; `apps/mobile/src/ui/` after the Phase 4 move) — design tokens (colours, spacing, typography, radii) + our own primitives (`Button`, `Text`, `Card`, `AmountText`, `ListRow`, `Screen`). Screens only import from `ui/`, never directly from a third-party UI library.
 
 **Toolkit under it — recommended: React Native Paper (MIT, maintained by Callstack)**
 
@@ -63,7 +63,9 @@
 
 **Why:** wrapping Paper behind our own `ui/` layer gives accessible components quickly while keeping the option to swap it later without touching screens. Compatibility with RN 0.88 / New Architecture will be verified at install time (Phase 1).
 
-Supporting libraries proposed for Phase 1 (each reviewed before install): React Navigation (MIT), react-native-reanimated + gesture-handler (MIT), react-native-svg (MIT). Charts decided in Phase 8.
+> **Update 2026-12-12:** Paper is deferred to Phase 3, when forms arrive — see [ADR 0003](adr/0003-defer-react-native-paper-to-phase-3.md). Until then `src/ui` uses React Native primitives and design tokens.
+
+Supporting libraries: React Navigation, react-native-reanimated + worklets and gesture-handler are installed ([ADR 0001](adr/0001-navigation-animation-gesture-libraries.md)). react-native-svg is added when icons or charts are built. Charts decided in Phase 8.
 
 ### D3 — Mobile app architecture
 
@@ -178,6 +180,7 @@ Arth/
 *Alternative:* separate repos for mobile, API and infra — clearer ownership for big teams, but painful version syncing for one developer.
 *Workspace tool:* npm workspaces (already using npm, no new tool). *Alternatives:* pnpm (faster, stricter, but React Native needs `node-linker=hoisted`), Turborepo/Nx (add later only if builds get slow).
 **Risk:** moving the app into `apps/mobile` requires updating Metro `watchFolders`, Podfile paths and Gradle paths. This is done in its own PR with both platforms built and run before merge.
+**Timing:** the move happens at the start of Phase 4, when `services/api` is created; until then the app stays at the repo root with `src/` ([ADR 0002](adr/0002-defer-monorepo-move-to-phase-4.md)).
 
 ## 5. Quality attributes
 
@@ -196,10 +199,10 @@ Each phase is a few small PRs. Each one ends with working software, passing test
 | Phase | Deliverable | Backend needed? | New dependencies (each reviewed first) |
 |---|---|---|---|
 | **0. Foundation** | Docs + ADRs, `CLAUDE.md`, `.claude/` guardrails, branch protection, `.nvmrc`, CI (lint/types/tests/gitleaks), real bundle IDs, README | No | gitleaks (CI only) |
-| **1. Mobile shell** | Monorepo move to `apps/mobile`, navigation, Arth design system, empty screens, dark mode | No | React Navigation, RN Paper, Reanimated, Gesture Handler, SVG |
+| **1. Mobile shell** | Navigation, placeholder screens and dark mode ✅ (PR #2); Arth design system in `src/ui` | No | React Navigation, Reanimated, Worklets, Gesture Handler ✅; SVG when icons/charts are built |
 | **2. Domain core** | `packages/core`: Money, categories, budget maths, **daily limit**, rule-based categoriser + synthetic data generator, heavy unit tests | No | Possibly fast-check (property tests) |
-| **3. Local MVP** | Manual accounts/transactions, CSV import, budgets, recurring bills and the daily-limit home screen — all on-device and encrypted | No | Encrypted storage, keychain, CSV parser |
-| **4. API skeleton** | Fastify API, Postgres in Docker, migrations, OpenAPI, health check, integration tests | Local only | Fastify, pg, schema lib, migration tool |
+| **3. Local MVP** | Manual accounts/transactions, CSV import, budgets, recurring bills and the daily-limit home screen — all on-device and encrypted | No | Encrypted storage, keychain, CSV parser; UI toolkit decision (Paper or alternative, ADR 0003) |
+| **4. API skeleton** | Monorepo move to `apps/mobile` (ADR 0002), Fastify API, Postgres in Docker, migrations, OpenAPI, health check, integration tests | Local only | Fastify, pg, schema lib, migration tool |
 | **5. Auth** | Cognito sign-up/in, MFA, token storage, biometric lock | Yes (dev) | Auth client lib |
 | **6. AWS dev environment** | CDK stacks, GitHub OIDC, auto-deploy `main` to dev, Budgets alarms | Yes | aws-cdk-lib |
 | **7. Sync** | Mobile ↔ API sync, TanStack Query, offline queue, idempotent writes | Yes | TanStack Query |
