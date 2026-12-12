@@ -58,3 +58,43 @@ export function recentMonthKeys(nowIso: string, count: number): MonthKey[] {
   }
   return keys;
 }
+
+/** Hour of the day (0–23) in IST, e.g. for a time-of-day greeting. */
+export function istHour(isoInstant: string): number {
+  const utcMs = Date.parse(isoInstant);
+  if (Number.isNaN(utcMs)) {
+    throw new RangeError(`Invalid ISO date: ${isoInstant}`);
+  }
+  return new Date(utcMs + IST_OFFSET_MS).getUTCHours();
+}
+
+const MONTH_ABBR = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+] as const;
+
+/** Short month name for a month key: "2026-12" → "Dec". */
+export function monthAbbr(month: MonthKey): string {
+  const index = Number(month.slice(5, 7)) - 1;
+  const name = MONTH_ABBR[index];
+  if (!name) {
+    throw new RangeError(`Invalid month key: ${month}`);
+  }
+  return name;
+}
+
+/** IST calendar date as "12 Dec" — hand-written so output is identical everywhere. */
+export function formatShortDate(isoInstant: string): string {
+  const { month, day } = toIstDate(isoInstant);
+  return `${day} ${MONTH_ABBR[month - 1]}`;
+}
