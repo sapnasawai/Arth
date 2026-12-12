@@ -52,6 +52,22 @@ export const darkColors: ColorTokens = {
   warning: '#FBBF24',
 };
 
+/**
+ * Categorical colours for charts and category markers. Same in both themes;
+ * each carries white text at ≥ 5:1. Always pair a colour with a text label.
+ */
+export const chartPalette = [
+  '#C2410C',
+  '#15803D',
+  '#1D4ED8',
+  '#7E22CE',
+  '#0E7490',
+  '#4338CA',
+  '#BE185D',
+  '#B91C1C',
+  '#475569',
+] as const;
+
 export const spacing = {
   xs: 4,
   sm: 8,

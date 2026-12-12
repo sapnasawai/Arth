@@ -36,13 +36,14 @@ function findPressable(root: ReactTestRenderer.ReactTestInstance, id: string) {
   );
 }
 
-test('shows the four main tabs and starts on Home', async () => {
+test('shows the four main tabs and starts on the Home dashboard', async () => {
   const { root } = await renderApp();
 
   for (const tab of ['Home', 'Transactions', 'Budgets', 'Settings']) {
     expect(findByTestId(root, `tab-${tab}`)).toBeTruthy();
   }
-  expect(findByTestId(root, 'placeholder-Home')).toBeTruthy();
+  // The dashboard is still loading its (mock) data at this point.
+  expect(findByTestId(root, 'dashboard-loading')).toBeTruthy();
 });
 
 test('pressing a tab shows that tab', async () => {
