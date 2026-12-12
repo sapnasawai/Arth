@@ -12,13 +12,15 @@ This file holds the rules. The reasoning and detail live in `docs/` — read the
 | Data classification, threat model, controls | `docs/SECURITY_BASELINE.md` |
 | How Claude, hooks, skills and agents are used | `docs/AI_ENGINEERING.md` |
 | Learning goals per phase | `docs/LEARNING_ROADMAP.md` |
-| Accepted decisions | `docs/adr/` (once created) |
+| Accepted decisions | `docs/adr/` (index in `docs/adr/README.md`) |
 
 If this file and a doc disagree, stop and ask — don't pick one silently.
 
 ## Current state (update as phases complete)
 
-- **Phase 0 (foundation) in progress.** The repo is still the single React Native 0.88.1 CLI template at the root (`App.tsx`, `android/`, `ios/`). The monorepo layout (`apps/`, `services/`, `packages/`, `infra/`) in the architecture doc is **planned, not yet created** — don't write code against paths that don't exist.
+- **Phases 0–1 in progress.** A single React Native 0.88.1 app at the repo root (`App.tsx`, `android/`, `ios/`, `src/`). Navigation shell is in place (`src/navigation/`, four placeholder tabs); Reanimated, Worklets and Gesture Handler are installed (ADR 0001).
+- App code lives in `src/` (`core`, `ui`, `features`, `navigation`). The monorepo layout (`apps/`, `services/`, `packages/`, `infra/`) is **deferred to Phase 4** (ADR 0002) — don't write code against paths that don't exist.
+- iOS has not been built yet on this machine (no simulator runtime/CocoaPods); Android is verified on an emulator.
 - No backend, no AWS resources, no real users, no real data.
 
 ## Commands
