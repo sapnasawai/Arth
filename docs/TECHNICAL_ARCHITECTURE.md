@@ -10,8 +10,7 @@
 |---|---|---|
 | App | React Native **0.88.1** CLI, React 19.3, TypeScript 6, New Architecture + Hermes enabled; navigation shell with four placeholder tabs ([ADR 0001](adr/0001-navigation-animation-gesture-libraries.md)) | Keep; app stays at repo root until Phase 4 ([ADR 0002](adr/0002-defer-monorepo-move-to-phase-4.md)) |
 | Node | Local v24.15.0; `engines` requires ≥ 22.11 | Add `.nvmrc` to pin one version |
-| Android ID | `com.arth` | Change to a reverse-domain you control **before first store upload** (it can never change afterwards) |
-| iOS bundle ID | `org.reactjs.native.example.Arth` (template default) | Same as above |
+| App ID | `in.arthapp.app` on Android and iOS (set 2026-12-12) | Fixed — can never change after the first store upload |
 | Tests | App smoke test + navigation tests (Jest) | Grow with each feature |
 | CI | GitHub Actions: type-check, lint, test on PRs and `main` | Add gitleaks, Android build (Phase 0) |
 | GitHub | Repo is **public**; `main` protected against force-push, but CI isn't a required check and admins can bypass | Require the CI check; include admins |

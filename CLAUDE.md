@@ -22,7 +22,7 @@ If this file and a doc disagree, stop and ask — don't pick one silently.
 - The Home tab is the dashboard (`src/features/dashboard`), fed by **mock data** through `DashboardRepository`; nothing is persisted yet. Design system in `src/ui` (ADR 0003), domain logic in `src/core`.
 - Product priority: fast daily spend logging (even ₹10–20), then transactions list, settings, app lock. Auth is a local app lock for now; real sign-in arrives with the backend (Phase 5).
 - App code lives in `src/` (`core`, `ui`, `features`, `navigation`). The monorepo layout (`apps/`, `services/`, `packages/`, `infra/`) is **deferred to Phase 4** (ADR 0002) — don't write code against paths that don't exist.
-- iOS setup (simulator runtime, CocoaPods) is in progress on this machine; Android is verified on an emulator. Once iOS builds, verify every UI change on **both** platforms — there is no separate iOS branch.
+- App ID is `in.arthapp.app` on both platforms (Android `namespace` stays `com.arth`, the Kotlin package). iOS builds on the iPhone simulator and Android on an emulator — verify every UI change on **both**; there is no separate iOS branch.
 - No backend, no AWS resources, no real users, no real data.
 
 ## Commands
@@ -34,8 +34,11 @@ npm run lint           # ESLint
 npm run format:check   # Prettier (code files)
 npm test               # Jest
 npm start              # Metro
-npm run android | ios  # run app (iOS needs: bundle exec pod install in ios/)
+npm run android | ios  # run app
+bundle install && (cd ios && bundle exec pod install)  # iOS native deps, after npm ci or native changes (Homebrew Ruby)
 ```
+
+On-device checks: `adb` (Android) and `xcrun simctl` (iOS: install, launch, screenshot — needs `--display=1` on the foldable iPhone Duo simulator). For tapping and reading the UI on either platform use `npx -y agent-device@0.22.2` (Callstack, approved as a dev tool; not a project dependency): `open in.arthapp.app --platform ios|android`, then `press`/`find`/`snapshot` by accessibility label. Each worktree needs its own `npm ci` and `pod install`.
 
 CI (`.github/workflows/ci.yml`) runs typecheck, lint, format check and test on every PR to `main`. Run the same locally before saying work is done.
 
