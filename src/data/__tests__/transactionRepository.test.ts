@@ -136,6 +136,33 @@ describe('transactionRepository', () => {
   });
 });
 
+describe('listTransactions', () => {
+  it('returns saved transactions newest first, validated', async () => {
+    const { db, repo } = await setup();
+    await insertAccount(db, {
+      id: 'cash',
+      name: 'Cash',
+      kind: 'cash',
+      currency: 'INR',
+      balance: 0,
+    });
+    await repo.addExpense({
+      ...expense('cash'),
+      occurredAt: '2026-12-10T08:00:00Z',
+    });
+    await repo.addExpense({
+      ...expense('cash'),
+      merchant: 'Lunch',
+      occurredAt: NOW,
+    });
+
+    const list = await repo.listTransactions();
+    expect(
+      list.map(t => (t.kind === 'income' ? t.source : t.merchant)),
+    ).toEqual(['Lunch', 'Chai']);
+  });
+});
+
 describe('newId', () => {
   it('produces unique v4 UUIDs', () => {
     const ids = new Set(Array.from({ length: 1000 }, newId));

@@ -82,5 +82,6 @@ test('pressing a tab shows that tab', async () => {
     findPressable(root, 'tab-Transactions').props.onPress();
   });
 
-  expect(findByTestId(root, 'placeholder-Transactions')).toBeTruthy();
+  // The real Transactions screen, loaded from the (test) database.
+  await waitForTestId(root, 'transactions-ready');
 });

@@ -98,3 +98,34 @@ export function formatShortDate(isoInstant: string): string {
   const { month, day } = toIstDate(isoInstant);
   return `${day} ${MONTH_ABBR[month - 1]}`;
 }
+
+/** `YYYY-MM-DD` for the IST calendar day an instant falls on. */
+export function dayKeyOf(isoInstant: string): string {
+  const { year, month, day } = toIstDate(isoInstant);
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(
+    2,
+    '0',
+  )}`;
+}
+
+const WEEKDAY_ABBR = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+
+/** "Today", "Yesterday", or e.g. "Fri, 12 Dec" for an IST day key. */
+export function formatDayHeading(dayKey: string, nowIso: string): string {
+  const [year, month, day] = dayKey.split('-').map(Number);
+  // Midnight UTC of that calendar date; only used for whole-day arithmetic.
+  const target = Date.UTC(year, month - 1, day);
+  const today = toIstDate(nowIso);
+  const daysAgo = Math.round(
+    (Date.UTC(today.year, today.month - 1, today.day) - target) / 86_400_000,
+  );
+  if (daysAgo === 0) {
+    return 'Today';
+  }
+  if (daysAgo === 1) {
+    return 'Yesterday';
+  }
+  const weekday = WEEKDAY_ABBR[new Date(target).getUTCDay()];
+  const label = `${weekday}, ${day} ${MONTH_ABBR[month - 1]}`;
+  return year === today.year ? label : `${label} ${year}`;
+}
