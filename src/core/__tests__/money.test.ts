@@ -1,0 +1,59 @@
+import { assertPaise, formatInr, formatInrCompact, sumPaise } from '../money';
+
+describe('assertPaise / sumPaise', () => {
+  it('rejects fractional and unsafe numbers', () => {
+    expect(() => assertPaise(10.5)).toThrow(RangeError);
+    expect(() => assertPaise(Number.NaN)).toThrow(RangeError);
+    expect(() => assertPaise(Number.MAX_SAFE_INTEGER + 1)).toThrow(RangeError);
+  });
+
+  it('sums integers, including negatives and an empty list', () => {
+    expect(sumPaise([100, 250, -50])).toBe(300);
+    expect(sumPaise([])).toBe(0);
+  });
+
+  it('throws when the total overflows', () => {
+    expect(() => sumPaise([Number.MAX_SAFE_INTEGER, 1])).toThrow(RangeError);
+  });
+});
+
+describe('formatInr', () => {
+  it.each([
+    [0, '₹0'],
+    [99_900, '₹999'],
+    [1_00_000, '₹1,000'],
+    [12_456_049, '₹1,24,560'],
+    [12_34_56_78_00, '₹1,23,45,678'],
+    [50, '₹1'], // 50 paise rounds half up
+    [-1_50_000, '-₹1,500'],
+    [-1, '₹0'], // no "-₹0"
+  ])('formats %i paise as %s', (paise, expected) => {
+    expect(formatInr(paise)).toBe(expected);
+  });
+
+  it('shows paise when asked', () => {
+    expect(formatInr(12_345, { showPaise: true })).toBe('₹123.45');
+    expect(formatInr(5, { showPaise: true })).toBe('₹0.05');
+    expect(formatInr(-12_34_56_700, { showPaise: true })).toBe(
+      '-₹12,34,567.00',
+    );
+  });
+
+  it('rejects non-integer input', () => {
+    expect(() => formatInr(1.5)).toThrow(RangeError);
+  });
+});
+
+describe('formatInrCompact', () => {
+  it.each([
+    [85_000, '₹850'],
+    [45_00_000, '₹45K'],
+    [12_456_049, '₹1.2L'],
+    [50_00_000_00, '₹50L'],
+    [99_99_999_00, '₹1Cr'], // rounds up into the next unit
+    [-45_00_000, '-₹45K'],
+    [0, '₹0'],
+  ])('formats %i paise as %s', (paise, expected) => {
+    expect(formatInrCompact(paise)).toBe(expected);
+  });
+});

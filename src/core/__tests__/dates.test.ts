@@ -1,0 +1,77 @@
+import {
+  daysInMonth,
+  daysRemainingInMonth,
+  monthKeyOf,
+  recentMonthKeys,
+  toIstDate,
+} from '../dates';
+
+describe('toIstDate / monthKeyOf', () => {
+  it('uses the IST calendar day, not the UTC one', () => {
+    // 18:29:59 UTC = 23:59:59 IST, still 30 Nov.
+    expect(toIstDate('2026-11-30T18:29:59Z')).toEqual({
+      year: 2026,
+      month: 11,
+      day: 30,
+    });
+    // 18:30 UTC = midnight IST, already 1 Dec.
+    expect(toIstDate('2026-11-30T18:30:00Z')).toEqual({
+      year: 2026,
+      month: 12,
+      day: 1,
+    });
+  });
+
+  it('rolls over the year at IST midnight on 31 Dec', () => {
+    expect(monthKeyOf('2026-12-31T18:29:59Z')).toBe('2026-12');
+    expect(monthKeyOf('2026-12-31T18:30:00Z')).toBe('2027-01');
+  });
+
+  it('accepts instants written with an explicit offset', () => {
+    expect(monthKeyOf('2026-11-01T00:00:00+05:30')).toBe('2026-11');
+  });
+
+  it('throws on an invalid date', () => {
+    expect(() => toIstDate('not-a-date')).toThrow(RangeError);
+  });
+});
+
+describe('daysInMonth', () => {
+  it.each([
+    [2026, 2, 28],
+    [2028, 2, 29], // leap year
+    [2100, 2, 28], // divisible by 100 but not 400: not a leap year
+    [2000, 2, 29], // divisible by 400: leap year
+    [2026, 4, 30],
+    [2026, 12, 31],
+  ])('%i-%i has %i days', (year, month, expected) => {
+    expect(daysInMonth(year, month)).toBe(expected);
+  });
+});
+
+describe('daysRemainingInMonth', () => {
+  it('counts today', () => {
+    expect(daysRemainingInMonth('2026-11-01T00:00:00+05:30')).toBe(30);
+    expect(daysRemainingInMonth('2026-11-21T06:00:00Z')).toBe(10);
+  });
+
+  it('is 1 on the last day of the month', () => {
+    expect(daysRemainingInMonth('2026-11-30T12:00:00Z')).toBe(1);
+    expect(daysRemainingInMonth('2028-02-29T12:00:00Z')).toBe(1);
+  });
+});
+
+describe('recentMonthKeys', () => {
+  it('returns months oldest first, crossing a year boundary', () => {
+    expect(recentMonthKeys('2026-02-10T00:00:00Z', 4)).toEqual([
+      '2025-11',
+      '2025-12',
+      '2026-01',
+      '2026-02',
+    ]);
+  });
+
+  it('returns an empty list for a count of 0', () => {
+    expect(recentMonthKeys('2026-02-10T00:00:00Z', 0)).toEqual([]);
+  });
+});
