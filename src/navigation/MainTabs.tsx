@@ -2,10 +2,18 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useNavigation } from '@react-navigation/native';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { DashboardScreen } from '../features/dashboard/screens/DashboardScreen';
+import { TransactionsScreen } from '../features/transactions/screens/TransactionsScreen';
 import { PlaceholderScreen } from './PlaceholderScreen';
 import type { MainTabParamList } from './types';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
+
+const TAB_ORDER: (keyof MainTabParamList)[] = [
+  'Home',
+  'Transactions',
+  'Budgets',
+  'Settings',
+];
 
 // Text-only tabs for now: icons need react-native-svg, which is deferred until
 // icons or charts are actually built.
@@ -50,12 +58,17 @@ export function MainTabs() {
         tabBarIcon: noIcon,
         tabBarIconStyle: { display: 'none' },
         tabBarLabel: TabLabel,
+        // A custom label component drops React Navigation's default
+        // "Home, tab, 1 of 4" announcement; restore it for screen readers.
+        tabBarAccessibilityLabel: `${route.name}, tab, ${
+          TAB_ORDER.indexOf(route.name) + 1
+        } of ${TAB_ORDER.length}`,
         headerRight: AddSpendButton,
         tabBarButtonTestID: `tab-${route.name}`,
       })}
     >
       <Tab.Screen name="Home" component={DashboardScreen} />
-      <Tab.Screen name="Transactions" component={PlaceholderScreen} />
+      <Tab.Screen name="Transactions" component={TransactionsScreen} />
       <Tab.Screen name="Budgets" component={PlaceholderScreen} />
       <Tab.Screen name="Settings" component={PlaceholderScreen} />
     </Tab.Navigator>

@@ -94,6 +94,7 @@ Follow `docs/TECHNICAL_ARCHITECTURE.md`. Key rules that affect everyday code:
 ## React Native
 
 - Function components and hooks only. Keep components presentational; put logic in hooks or domain functions.
+- Every screen keeps content inside the left/right safe-area insets: use `<Screen>` (`src/ui`), or apply `useSafeAreaInsets()` yourself when a screen can't (e.g. a `SectionList`). The foldable iPhone Duo simulator has a cutout on the right edge that catches this.
 - Styles via `StyleSheet.create` and design tokens — no hard-coded colours/spacing in screens once tokens exist.
 - Every interactive element has an `accessibilityLabel`/role; support dynamic type and dark mode.
 - Long lists use a virtualised list; avoid inline functions/objects in hot list items. Use the `react-native-best-practices` skill for performance work.

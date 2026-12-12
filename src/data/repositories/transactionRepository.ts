@@ -2,7 +2,12 @@ import { assertPaise } from '../../core/money';
 import type { Account, CategoryId, Paise, Transaction } from '../../core/types';
 import type { SqlDatabase } from '../db/SqlDatabase';
 import { newId } from '../security/random';
-import { insertAccount, insertTransaction, rowToAccount } from './rows';
+import {
+  insertAccount,
+  insertTransaction,
+  rowToAccount,
+  rowToTransaction,
+} from './rows';
 
 export interface NewExpense {
   amount: Paise;
@@ -20,6 +25,8 @@ export interface QuickAddDefaults {
 }
 
 export interface TransactionRepository {
+  /** Every transaction, newest first. */
+  listTransactions(): Promise<Transaction[]>;
   getQuickAddDefaults(): Promise<QuickAddDefaults>;
   addExpense(expense: NewExpense): Promise<Transaction>;
 }
@@ -36,6 +43,14 @@ export function createTransactionRepository(
   now: () => string = () => new Date().toISOString(),
 ): TransactionRepository {
   return {
+    async listTransactions() {
+      const db = await getDb();
+      const { rows } = await db.execute(
+        'SELECT * FROM transactions ORDER BY occurred_at DESC, created_at DESC',
+      );
+      return rows.map(rowToTransaction);
+    },
+
     async getQuickAddDefaults() {
       const db = await getDb();
       let accounts = (

@@ -24,6 +24,7 @@ const DEFAULTS: QuickAddDefaults = {
 
 function fakeRepo(overrides: Partial<TransactionRepository> = {}) {
   return {
+    listTransactions: jest.fn(async () => []),
     getQuickAddDefaults: jest.fn(async () => DEFAULTS),
     addExpense: jest.fn(async () => ({} as never)),
     ...overrides,
