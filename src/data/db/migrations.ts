@@ -1,0 +1,68 @@
+import type { SqlDatabase } from './SqlDatabase';
+
+/**
+ * Schema changes, in order. Never edit a migration that has shipped — append a
+ * new one. SQLite's built-in `user_version` records how many have run.
+ *
+ * Constraints repeat the domain rules (integer paise > 0, valid kinds) so bad
+ * data is rejected by the database itself, not only by TypeScript.
+ */
+export const MIGRATIONS: readonly string[][] = [
+  [
+    `CREATE TABLE accounts (
+      id TEXT PRIMARY KEY NOT NULL,
+      name TEXT NOT NULL,
+      kind TEXT NOT NULL CHECK (kind IN ('bank', 'cash', 'wallet', 'credit_card')),
+      currency TEXT NOT NULL CHECK (currency = 'INR'),
+      balance_paise INTEGER NOT NULL CHECK (typeof(balance_paise) = 'integer')
+    )`,
+    `CREATE TABLE transactions (
+      id TEXT PRIMARY KEY NOT NULL,
+      account_id TEXT NOT NULL REFERENCES accounts (id),
+      kind TEXT NOT NULL CHECK (kind IN ('expense', 'refund', 'income')),
+      amount_paise INTEGER NOT NULL
+        CHECK (typeof(amount_paise) = 'integer' AND amount_paise > 0),
+      currency TEXT NOT NULL CHECK (currency = 'INR'),
+      category_id TEXT,
+      merchant TEXT,
+      source TEXT,
+      note TEXT,
+      occurred_at TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      CHECK (
+        (kind = 'income' AND source IS NOT NULL AND category_id IS NULL)
+        OR (kind <> 'income' AND category_id IS NOT NULL AND merchant IS NOT NULL)
+      )
+    )`,
+    'CREATE INDEX transactions_occurred_at ON transactions (occurred_at)',
+    `CREATE TABLE recurring_bills (
+      id TEXT PRIMARY KEY NOT NULL,
+      name TEXT NOT NULL,
+      amount_paise INTEGER NOT NULL
+        CHECK (typeof(amount_paise) = 'integer' AND amount_paise > 0),
+      due_day INTEGER NOT NULL CHECK (due_day BETWEEN 1 AND 31),
+      category_id TEXT NOT NULL
+    )`,
+    `CREATE TABLE settings (
+      key TEXT PRIMARY KEY NOT NULL,
+      value TEXT NOT NULL
+    )`,
+  ],
+];
+
+/** Brings the schema up to date. Each migration runs in its own transaction. */
+export async function migrate(db: SqlDatabase): Promise<number> {
+  const { rows } = await db.execute('PRAGMA user_version');
+  const current = Number(rows[0]?.user_version ?? 0);
+
+  for (let version = current; version < MIGRATIONS.length; version++) {
+    await db.transaction(async tx => {
+      for (const statement of MIGRATIONS[version]) {
+        await tx.execute(statement);
+      }
+      // PRAGMA can't take bound parameters; `version` is our own integer.
+      await tx.execute(`PRAGMA user_version = ${version + 1}`);
+    });
+  }
+  return MIGRATIONS.length;
+}

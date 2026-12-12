@@ -72,7 +72,7 @@ Supporting libraries: React Navigation, react-native-reanimated + worklets and g
 - **Server state:** TanStack Query (MIT) — caching, retries, offline. *Alternative:* Redux Toolkit Query — more boilerplate.
 - **Client state:** Zustand (MIT) for small UI state. *Alternative:* React Context only — fine until it causes re-render issues.
 - **Secrets on device:** `react-native-keychain` (iOS Keychain / Android Keystore) for tokens. Never AsyncStorage for tokens.
-- **Local cache:** encrypted storage (MMKV with encryption or SQLCipher-backed SQLite) — decided in Phase 3.
+- **Local storage:** encrypted SQLite (op-sqlite + SQLCipher), key in Keychain/Keystore — see [ADR 0004](adr/0004-encrypted-local-storage.md).
 - **Money:** always integer **paise** (`bigint`/integer), never floating point. One `Money` type in `packages/core`.
 - **Dates:** store UTC, display in `Asia/Kolkata`; budget months follow the user's calendar.
 

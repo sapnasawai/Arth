@@ -4,7 +4,8 @@ import { istHour } from '../../../core/dates';
 import type { MainTabScreenProps } from '../../../navigation/types';
 import { Screen, Text, useAppTheme } from '../../../ui';
 import type { DashboardRepository } from '../api/DashboardRepository';
-import { createMockDashboardRepository } from '../api/mockDashboardRepository';
+import { getAppDatabase } from '../../../data/db/appDatabase';
+import { createLocalDashboardRepository } from '../../../data/repositories/localDashboardRepository';
 import { BalanceCard } from '../components/BalanceCard';
 import { CategoryBreakdownCard } from '../components/CategoryBreakdownCard';
 import { DailyAllowanceCard } from '../components/DailyAllowanceCard';
@@ -14,7 +15,7 @@ import { RecentTransactionsCard } from '../components/RecentTransactionsCard';
 import { useDashboard } from '../hooks/useDashboard';
 
 // Created once at module level so the hook's dependencies stay stable.
-const mockRepository = createMockDashboardRepository();
+const localRepository = createLocalDashboardRepository(getAppDatabase);
 
 function greeting(now: string): string {
   const hour = istHour(now);
@@ -123,7 +124,7 @@ export function DashboardView({
 export function DashboardScreen({ navigation }: MainTabScreenProps<'Home'>) {
   return (
     <DashboardView
-      repository={mockRepository}
+      repository={localRepository}
       onSeeAllTransactions={() => navigation.navigate('Transactions')}
     />
   );

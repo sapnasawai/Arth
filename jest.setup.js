@@ -12,3 +12,27 @@ require('react-native-gesture-handler/jestSetup');
 
 // Runs Reanimated animations with Jest timers instead of the UI thread.
 require('react-native-reanimated').setUpTests();
+
+// Storage: the polyfill is unnecessary (Node has crypto.getRandomValues), the
+// keychain becomes an in-memory map, and op-sqlite runs our real SQL against
+// Node's built-in SQLite.
+jest.mock('react-native-get-random-values', () => ({}));
+jest.mock('react-native-keychain', () => {
+  const store = new Map();
+  return {
+    ACCESSIBLE: {
+      WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'WhenUnlockedThisDeviceOnly',
+    },
+    getGenericPassword: jest.fn(
+      async ({ service }) => store.get(service) ?? false,
+    ),
+    setGenericPassword: jest.fn(async (username, password, { service }) => {
+      store.set(service, { username, password, service });
+      return { service, storage: 'test' };
+    }),
+  };
+});
+jest.mock('@op-engineering/op-sqlite', () => ({
+  open: () =>
+    require('./src/data/testing/nodeSqliteDatabase').createNodeSqliteDatabase(),
+}));
