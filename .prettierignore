@@ -1,0 +1,7 @@
+# Generated or third-party code: never reformat.
+android/app/build/
+android/build/
+ios/build/
+ios/Pods/
+vendor/
+coverage/
