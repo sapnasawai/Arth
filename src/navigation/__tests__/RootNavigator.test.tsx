@@ -42,9 +42,28 @@ test('shows the four main tabs and starts on the Home dashboard', async () => {
   for (const tab of ['Home', 'Transactions', 'Budgets', 'Settings']) {
     expect(findByTestId(root, `tab-${tab}`)).toBeTruthy();
   }
-  // The dashboard is still loading its (mock) data at this point.
-  expect(findByTestId(root, 'dashboard-loading')).toBeTruthy();
+  // End to end through the storage layer: key → encrypted DB (Node SQLite in
+  // tests) → migrations → dev seed → repository → rendered dashboard.
+  await waitForTestId(root, 'dashboard-ready');
+  expect(root.findAll(n => n.props.testID === 'dashboard-error')).toHaveLength(
+    0,
+  );
 });
+
+async function waitForTestId(
+  root: ReactTestRenderer.ReactTestInstance,
+  id: string,
+) {
+  for (let attempt = 0; attempt < 50; attempt++) {
+    if (root.findAll(n => n.props.testID === id).length > 0) {
+      return;
+    }
+    await ReactTestRenderer.act(
+      () => new Promise<void>(resolve => setTimeout(resolve, 10)),
+    );
+  }
+  throw new Error(`Timed out waiting for ${id}`);
+}
 
 test('pressing a tab shows that tab', async () => {
   const { root } = await renderApp();

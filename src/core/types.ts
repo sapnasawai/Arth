@@ -15,7 +15,9 @@ export type CurrencyCode = 'INR';
 /** `YYYY-MM` for a calendar month in Asia/Kolkata. */
 export type MonthKey = string;
 
-export type AccountKind = 'bank' | 'cash' | 'wallet' | 'credit_card';
+// Runtime lists so data read from storage can be validated against the types.
+export const ACCOUNT_KINDS = ['bank', 'cash', 'wallet', 'credit_card'] as const;
+export type AccountKind = (typeof ACCOUNT_KINDS)[number];
 
 export interface Account {
   id: string;
@@ -29,16 +31,18 @@ export interface Account {
   balance: Paise;
 }
 
-export type CategoryId =
-  | 'food'
-  | 'groceries'
-  | 'transport'
-  | 'shopping'
-  | 'bills'
-  | 'rent'
-  | 'entertainment'
-  | 'health'
-  | 'other';
+export const CATEGORY_IDS = [
+  'food',
+  'groceries',
+  'transport',
+  'shopping',
+  'bills',
+  'rent',
+  'entertainment',
+  'health',
+  'other',
+] as const;
+export type CategoryId = (typeof CATEGORY_IDS)[number];
 
 interface TransactionBase {
   id: string;

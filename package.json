@@ -12,12 +12,15 @@
     "test": "jest"
   },
   "dependencies": {
+    "@op-engineering/op-sqlite": "19.0.7",
     "@react-navigation/bottom-tabs": "7.22.1",
     "@react-navigation/native": "7.5.3",
     "@react-navigation/native-stack": "7.21.2",
     "react": "19.3.0",
     "react-native": "0.88.1",
     "react-native-gesture-handler": "3.5.1",
+    "react-native-get-random-values": "2.1.0",
+    "react-native-keychain": "11.0.0",
     "react-native-reanimated": "4.8.1",
     "react-native-safe-area-context": "^5.5.2",
     "react-native-screens": "4.31.0",
@@ -43,6 +46,9 @@
     "prettier": "2.8.8",
     "react-test-renderer": "19.3.0",
     "typescript": "^6.0.3"
+  },
+  "op-sqlite": {
+    "sqlcipher": true
   },
   "engines": {
     "node": ">= 22.11.0"
