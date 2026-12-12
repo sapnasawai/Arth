@@ -18,23 +18,26 @@ If this file and a doc disagree, stop and ask — don't pick one silently.
 
 ## Current state (update as phases complete)
 
-- **Phases 0–1 in progress.** A single React Native 0.88.1 app at the repo root (`App.tsx`, `android/`, `ios/`, `src/`). Navigation shell is in place (`src/navigation/`, four placeholder tabs); Reanimated, Worklets and Gesture Handler are installed (ADR 0001).
+- **Phases 0–1 done; Phase 3 (local MVP) next.** A single React Native 0.88.1 app at the repo root (`App.tsx`, `android/`, `ios/`, `src/`). Navigation shell with four tabs; Reanimated, Worklets and Gesture Handler installed (ADR 0001).
+- The Home tab is the dashboard (`src/features/dashboard`), fed by **mock data** through `DashboardRepository`; nothing is persisted yet. Design system in `src/ui` (ADR 0003), domain logic in `src/core`.
+- Product priority: fast daily spend logging (even ₹10–20), then transactions list, settings, app lock. Auth is a local app lock for now; real sign-in arrives with the backend (Phase 5).
 - App code lives in `src/` (`core`, `ui`, `features`, `navigation`). The monorepo layout (`apps/`, `services/`, `packages/`, `infra/`) is **deferred to Phase 4** (ADR 0002) — don't write code against paths that don't exist.
-- iOS has not been built yet on this machine (no simulator runtime/CocoaPods); Android is verified on an emulator.
+- iOS setup (simulator runtime, CocoaPods) is in progress on this machine; Android is verified on an emulator. Once iOS builds, verify every UI change on **both** platforms — there is no separate iOS branch.
 - No backend, no AWS resources, no real users, no real data.
 
 ## Commands
 
 ```sh
 npm ci                 # install exactly from lockfile
-npx tsc --noEmit       # type-check (no npm script yet)
+npm run typecheck      # tsc --noEmit
 npm run lint           # ESLint
+npm run format:check   # Prettier (code files)
 npm test               # Jest
 npm start              # Metro
 npm run android | ios  # run app (iOS needs: bundle exec pod install in ios/)
 ```
 
-CI (`.github/workflows/ci.yml`) runs type-check, lint and test on every PR to `main`. Run the same three locally before saying work is done.
+CI (`.github/workflows/ci.yml`) runs typecheck, lint, format check and test on every PR to `main`. Run the same locally before saying work is done.
 
 ## Non-negotiable rules
 
@@ -51,6 +54,7 @@ CI (`.github/workflows/ci.yml`) runs type-check, lint and test on every PR to `m
 
 - Start every task from an up-to-date `origin/main` on a new branch: `feat/…`, `fix/…`, `chore/…`, `docs/…`, `refactor/…`, `test/…`, `infra/…` (kebab-case, short).
 - One concern per branch. Target < 400 changed lines per PR; split larger work into stacked steps and say so up front.
+- Prefer unstacked PRs off `main`. If stacking is unavoidable, tell the owner to merge bottom-up and delete each merged branch (so GitHub retargets the next PR to `main`), and check every PR's base before it merges — stacked PRs #5–#7 once merged into their base branches instead of `main`.
 - Commits use Conventional Commits: `type(scope): imperative summary` — e.g. `feat(budgets): add daily limit calculation`. Explain the *why* in the body when it isn't obvious.
 - Stage specific files, not `git add -A`; review `git diff --staged` before committing.
 - PRs: fill in `.github/pull_request_template.md` fully, including the Security and privacy section. Open as draft if anything is unverified, and say what.
@@ -74,7 +78,7 @@ Follow `docs/TECHNICAL_ARCHITECTURE.md`. Key rules that affect everyday code:
 - **Time**: store/transmit UTC ISO-8601; display in `Asia/Kolkata`; budget periods are calendar months in the user's time zone.
 - **Domain logic** (money, budgets, daily limit, categorisation, import parsing) is pure TypeScript with no React or I/O, so it is testable and shareable (future `packages/core`).
 - **Screens import UI from the Arth design system** (future `src/ui/`), never directly from a third-party UI library.
-- Feature-first folders: `src/features/<feature>/{screens,components,hooks,api}`.
+- Feature-first folders: `src/features/<feature>/{screens,components,hooks,api,model}` — `model/` holds pure functions that derive view data (no React).
 
 ## TypeScript
 
