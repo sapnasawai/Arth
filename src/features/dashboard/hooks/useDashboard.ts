@@ -28,30 +28,42 @@ export function useDashboard(
   // (setState after unmount is a no-op in React 18+, so no cleanup is needed.)
   const requestId = useRef(0);
 
-  const load = useCallback(async () => {
-    const id = ++requestId.current;
-    setState({ status: 'loading' });
-    try {
-      const data = await repository.getDashboardData();
-      const now = getNow();
-      if (id === requestId.current) {
-        setState({
-          status: 'ready',
-          model: buildDashboardModel(data, now),
-          now,
-        });
+  // `silent`: keep showing current data while fetching (no spinner flash),
+  // e.g. when returning to the dashboard after adding a spend.
+  const load = useCallback(
+    async ({ silent = false } = {}) => {
+      const id = ++requestId.current;
+      if (!silent) {
+        setState({ status: 'loading' });
       }
-    } catch {
-      // Deliberately not logging the error: it could contain financial data.
-      if (id === requestId.current) {
-        setState({ status: 'error' });
+      try {
+        const data = await repository.getDashboardData();
+        const now = getNow();
+        if (id === requestId.current) {
+          setState({
+            status: 'ready',
+            model: buildDashboardModel(data, now),
+            now,
+          });
+        }
+      } catch {
+        // Deliberately not logging the error: it could contain financial data.
+        if (id === requestId.current) {
+          // A failed silent refresh keeps the data already on screen.
+          setState(prev =>
+            silent && prev.status === 'ready' ? prev : { status: 'error' },
+          );
+        }
       }
-    }
-  }, [repository, getNow]);
+    },
+    [repository, getNow],
+  );
 
   useEffect(() => {
     load();
   }, [load]);
 
-  return { state, reload: load };
+  const reload = useCallback(() => load(), [load]);
+  const refresh = useCallback(() => load({ silent: true }), [load]);
+  return { state, reload, refresh };
 }

@@ -10,7 +10,7 @@ import {
   Text,
   useAppTheme,
 } from '../../../ui';
-import { categoryColor, categoryLabel } from './categoryMeta';
+import { categoryColor, categoryLabel } from '../../../ui/categoryMeta';
 
 interface CategoryBreakdownCardProps {
   categories: CategorySpend[];

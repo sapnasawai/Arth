@@ -84,3 +84,28 @@ export function formatInrCompact(paise: Paise): string {
   const sign = paise < 0 && rupees > 0 ? '-' : '';
   return `${sign}₹${String(rupees)}`;
 }
+
+/** Largest amount accepted from manual entry: ₹1 crore. Guards against typos like an extra zero run. */
+export const MAX_ENTRY_PAISE: Paise = 1_00_00_000_00;
+
+/**
+ * Parses what a user typed as rupees into paise: "20" → 2000, "1,250.5" →
+ * 125050. Returns null for anything that isn't a positive amount with at most
+ * two decimal places, or that exceeds MAX_ENTRY_PAISE.
+ *
+ * Works on the digits as text — never `parseFloat(x) * 100`, which turns
+ * "0.29" into 28.999999999999996.
+ */
+export function parseRupeesInput(input: string): Paise | null {
+  const cleaned = input.trim().replace(/[₹,\s]/g, '');
+  const match = /^(\d{1,9})(?:\.(\d{0,2}))?$/.exec(cleaned);
+  if (!match) {
+    return null;
+  }
+  const [, rupees, decimals = ''] = match;
+  const paise = Number(rupees) * 100 + Number(decimals.padEnd(2, '0'));
+  if (paise <= 0 || paise > MAX_ENTRY_PAISE) {
+    return null;
+  }
+  return paise;
+}
