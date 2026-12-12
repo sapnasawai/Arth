@@ -1,0 +1,37 @@
+import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
+import type {
+  CompositeScreenProps,
+  NavigatorScreenParams,
+} from '@react-navigation/native';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+
+// `undefined` means the route takes no params. Adding a param here makes
+// TypeScript require it at every navigate() call site.
+export type MainTabParamList = {
+  Home: undefined;
+  Transactions: undefined;
+  Budgets: undefined;
+  Settings: undefined;
+};
+
+// Full-screen flows (e.g. add transaction, import) will be added here so they
+// open above the tab bar.
+export type RootStackParamList = {
+  MainTabs: NavigatorScreenParams<MainTabParamList>;
+};
+
+export type RootStackScreenProps<T extends keyof RootStackParamList> =
+  NativeStackScreenProps<RootStackParamList, T>;
+
+export type MainTabScreenProps<T extends keyof MainTabParamList> =
+  CompositeScreenProps<
+    BottomTabScreenProps<MainTabParamList, T>,
+    RootStackScreenProps<keyof RootStackParamList>
+  >;
+
+// Types the global useNavigation() hook so it knows every route in the app.
+declare global {
+  namespace ReactNavigation {
+    interface RootParamList extends RootStackParamList {}
+  }
+}
