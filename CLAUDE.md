@@ -135,11 +135,22 @@ Before proposing any new package, present: purpose, why existing code/platform c
 - Explain unfamiliar concepts in plain language, briefly. After a change, summarise what changed, why, how it was verified and what's left.
 - Report outcomes faithfully: failing tests, skipped steps and unverified platforms are stated plainly.
 
-## Specialist agents and skills (future — see `docs/AI_ENGINEERING.md`)
+## Specialist agents and skills
 
-None exist yet; they will be added under `.claude/` as needed, each in its own reviewed PR. Intended use:
+**Vendored skills** live in `.claude/skills/`. See its README for sources, licences and what was changed. Use the matching skill for the task at hand:
 
-- **Skills** (`.claude/skills/`) for repeatable procedures — use them instead of improvising when one fits: `/adr`, `/dep-review`, `/new-feature`, `/threat-model`, `/explain`, `/synthetic-data`.
-- **Agents** (`.claude/agents/`) for focused review: `code-reviewer`, `security-reviewer`, `test-writer`. Reviewer agents are read-only and report findings; the owner decides.
-- Use read-only agents (e.g. Explore) for broad searches to keep context small. Use editing agents only for independent tasks, each in its own worktree (see above).
-- Hooks and `.claude/settings.json` will enforce the non-negotiable rules mechanically; until then, they are enforced by these instructions.
+| Task | Skill |
+|---|---|
+| Any animation, gesture, swipe, sheet, SVG icon/chart, or UI-thread/worklet work | `swm-react-native` (how) + `emil-animate-expo` (whether it should animate, and how it should feel) |
+| A new or changed screen/component before calling it done | `emil-break-ui` (worst-case data: ₹ crores, long names, empty, 1 item, Hindi) + `a11y-mobile-accessibility` (labels, roles, touch targets) |
+| React Native performance (lists, re-renders, startup) | `react-native-best-practices` (Callstack, already available) |
+| Chart colours/layout | `dataviz` (built-in) |
+
+Skills never override this file. A skill suggesting a new library still needs the dependency review and owner approval.
+
+**Still planned** (each in its own reviewed PR, see `docs/AI_ENGINEERING.md`):
+- **Project skills:** `/adr`, `/dep-review`, `/new-feature`, `/threat-model`, `/explain`.
+- **Review agents:** `code-reviewer`, `security-reviewer`, `test-writer`. These are read-only and report findings.
+- **Enforcement:** hooks and `.claude/settings.json` to enforce the non-negotiable rules mechanically.
+
+Use read-only agents (e.g. Explore) for broad searches. Use editing agents only for independent tasks, each in its own worktree.
