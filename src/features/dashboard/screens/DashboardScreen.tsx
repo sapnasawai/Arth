@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { istHour } from '../../../core/dates';
 import type { MainTabScreenProps } from '../../../navigation/types';
@@ -29,6 +30,8 @@ interface DashboardViewProps {
   repository: DashboardRepository;
   getNow?: () => string;
   onSeeAllTransactions: () => void;
+  /** Bump to re-read data quietly (e.g. after returning from Add spend). */
+  refreshKey?: number;
 }
 
 /** The dashboard without navigation wiring, so tests can render it directly. */
@@ -36,8 +39,14 @@ export function DashboardView({
   repository,
   getNow,
   onSeeAllTransactions,
+  refreshKey = 0,
 }: DashboardViewProps) {
-  const { state, reload } = useDashboard(repository, getNow);
+  const { state, reload, refresh } = useDashboard(repository, getNow);
+  useEffect(() => {
+    if (refreshKey > 0) {
+      refresh();
+    }
+  }, [refreshKey, refresh]);
   const [hidden, setHidden] = useState(false);
   const { colors, spacing } = useAppTheme();
 
@@ -122,10 +131,24 @@ export function DashboardView({
 }
 
 export function DashboardScreen({ navigation }: MainTabScreenProps<'Home'>) {
+  // Refresh each time Home regains focus, except the first (the hook already
+  // loads on mount) — so a spend added in the modal shows up immediately.
+  const [refreshKey, setRefreshKey] = useState(0);
+  const focusedBefore = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (focusedBefore.current) {
+        setRefreshKey(k => k + 1);
+      }
+      focusedBefore.current = true;
+    }, []),
+  );
+
   return (
     <DashboardView
       repository={localRepository}
       onSeeAllTransactions={() => navigation.navigate('Transactions')}
+      refreshKey={refreshKey}
     />
   );
 }

@@ -1,5 +1,5 @@
-import type { CategoryId } from '../../../core/types';
-import { chartPalette } from '../../../ui';
+import type { CategoryId } from '../core/types';
+import { chartPalette } from './theme/tokens';
 
 const META: Record<CategoryId, { label: string; paletteIndex: number }> = {
   food: { label: 'Food & dining', paletteIndex: 0 },

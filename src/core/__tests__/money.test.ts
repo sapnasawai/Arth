@@ -1,4 +1,10 @@
-import { assertPaise, formatInr, formatInrCompact, sumPaise } from '../money';
+import {
+  assertPaise,
+  formatInr,
+  formatInrCompact,
+  parseRupeesInput,
+  sumPaise,
+} from '../money';
 
 describe('assertPaise / sumPaise', () => {
   it('rejects fractional and unsafe numbers', () => {
@@ -55,5 +61,34 @@ describe('formatInrCompact', () => {
     [0, '₹0'],
   ])('formats %i paise as %s', (paise, expected) => {
     expect(formatInrCompact(paise)).toBe(expected);
+  });
+});
+
+describe('parseRupeesInput', () => {
+  it.each([
+    ['20', 20_00],
+    ['20.5', 20_50],
+    ['20.50', 20_50],
+    ['0.29', 29], // where parseFloat * 100 would give 28.999…
+    ['1,250', 1_250_00],
+    ['₹ 99.9', 99_90],
+    ['5.', 5_00],
+    ['1,00,00,000', 1_00_00_000_00], // exactly ₹1 crore
+  ])('parses %p as %p paise', (input, expected) => {
+    expect(parseRupeesInput(input)).toBe(expected);
+  });
+
+  it.each([
+    [''],
+    ['0'],
+    ['0.00'],
+    ['-20'],
+    ['20.505'], // more than 2 decimals
+    ['abc'],
+    ['1e3'],
+    ['.5'],
+    ['1,00,00,000.01'], // over ₹1 crore
+  ])('rejects %p', input => {
+    expect(parseRupeesInput(input)).toBeNull();
   });
 });

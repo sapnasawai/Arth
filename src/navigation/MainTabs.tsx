@@ -1,5 +1,6 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { StyleSheet, Text } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import { Pressable, StyleSheet, Text } from 'react-native';
 import { DashboardScreen } from '../features/dashboard/screens/DashboardScreen';
 import { PlaceholderScreen } from './PlaceholderScreen';
 import type { MainTabParamList } from './types';
@@ -25,6 +26,23 @@ function TabLabel({ color, children }: { color: string; children: string }) {
   );
 }
 
+// On every tab, so logging a spend is always one tap away.
+function AddSpendButton({ tintColor }: { tintColor?: string }) {
+  const navigation = useNavigation();
+  return (
+    <Pressable
+      onPress={() => navigation.navigate('AddExpense')}
+      accessibilityRole="button"
+      accessibilityLabel="Add spend"
+      hitSlop={8}
+      testID="add-spend"
+      style={styles.headerButton}
+    >
+      <Text style={[styles.headerButtonText, { color: tintColor }]}>+ Add</Text>
+    </Pressable>
+  );
+}
+
 export function MainTabs() {
   return (
     <Tab.Navigator
@@ -32,6 +50,7 @@ export function MainTabs() {
         tabBarIcon: noIcon,
         tabBarIconStyle: { display: 'none' },
         tabBarLabel: TabLabel,
+        headerRight: AddSpendButton,
         tabBarButtonTestID: `tab-${route.name}`,
       })}
     >
@@ -45,4 +64,6 @@ export function MainTabs() {
 
 const styles = StyleSheet.create({
   label: { fontSize: 13, fontWeight: '500' },
+  headerButton: { paddingHorizontal: 16 },
+  headerButtonText: { fontSize: 16, fontWeight: '600' },
 });

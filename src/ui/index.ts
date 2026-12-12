@@ -1,6 +1,11 @@
 // The Arth design system. Screens import UI only from here (see CLAUDE.md).
 export { ThemeProvider, useAppTheme } from './theme/ThemeProvider';
 export { chartPalette } from './theme/tokens';
+export { categoryColor, categoryLabel, incomeColor } from './categoryMeta';
+export { Button } from './primitives/Button';
+export { Chip } from './primitives/Chip';
+export { TextField } from './primitives/TextField';
+export { useKeyboardHeight } from './useKeyboardHeight';
 export type { ColorTokens, TextVariant, Theme } from './theme/tokens';
 export { AmountText } from './primitives/AmountText';
 export { BarChart, type BarDatum } from './primitives/BarChart';

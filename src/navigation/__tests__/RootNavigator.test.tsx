@@ -50,6 +50,16 @@ test('shows the four main tabs and starts on the Home dashboard', async () => {
   );
 });
 
+test('"+ Add" in the header opens the Add spend screen', async () => {
+  const { root } = await renderApp();
+  await waitForTestId(root, 'dashboard-ready');
+
+  await ReactTestRenderer.act(async () => {
+    findPressable(root, 'add-spend').props.onPress();
+  });
+  await waitForTestId(root, 'amount-input');
+});
+
 async function waitForTestId(
   root: ReactTestRenderer.ReactTestInstance,
   id: string,

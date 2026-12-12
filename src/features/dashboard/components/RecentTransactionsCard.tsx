@@ -10,7 +10,11 @@ import {
   Text,
   useAppTheme,
 } from '../../../ui';
-import { categoryColor, categoryLabel, incomeColor } from './categoryMeta';
+import {
+  categoryColor,
+  categoryLabel,
+  incomeColor,
+} from '../../../ui/categoryMeta';
 
 interface RecentTransactionsCardProps {
   transactions: Transaction[];

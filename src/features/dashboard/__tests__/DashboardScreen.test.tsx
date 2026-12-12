@@ -97,6 +97,33 @@ describe('DashboardView', () => {
     await ReactTestRenderer.act(async () => renderer.unmount());
   });
 
+  it('re-reads data quietly when refreshKey changes', async () => {
+    const getDashboardData = jest.fn(async () => buildMockDashboardData(NOW));
+    const repository = { getDashboardData };
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    const view = (refreshKey: number) => (
+      <ThemeProvider scheme="light">
+        <DashboardView
+          repository={repository}
+          getNow={getNow}
+          onSeeAllTransactions={jest.fn()}
+          refreshKey={refreshKey}
+        />
+      </ThemeProvider>
+    );
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(view(0));
+    });
+    await ReactTestRenderer.act(async () => renderer.update(view(1)));
+
+    expect(getDashboardData).toHaveBeenCalledTimes(2);
+    // Silent: the ready dashboard stayed on screen, no loading state.
+    expect(
+      renderer.root.findAll(n => n.props.testID === 'dashboard-loading'),
+    ).toHaveLength(0);
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+
   it('links "See all" to the transactions screen', async () => {
     const { renderer, onSeeAll } = await renderDashboard(resolved);
     await ReactTestRenderer.act(async () => {

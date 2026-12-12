@@ -18,6 +18,7 @@ export type MainTabParamList = {
 // open above the tab bar.
 export type RootStackParamList = {
   MainTabs: NavigatorScreenParams<MainTabParamList>;
+  AddExpense: undefined;
 };
 
 export type RootStackScreenProps<T extends keyof RootStackParamList> =

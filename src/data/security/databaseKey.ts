@@ -1,16 +1,8 @@
 import * as Keychain from 'react-native-keychain';
-
-// React Native's types don't declare Web Crypto; this is the one function we use.
-declare const crypto: {
-  getRandomValues<T extends ArrayBufferView>(array: T): T;
-};
+import { randomBytes, toHex } from './random';
 
 const SERVICE = 'in.arthapp.app.database-key';
 const KEY_BYTES = 32; // 256-bit key for SQLCipher
-
-function toHex(bytes: Uint8Array): string {
-  return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
-}
 
 /**
  * Returns the database encryption key, creating it on first launch.
@@ -26,9 +18,7 @@ export async function getOrCreateDatabaseKey(): Promise<string> {
     return existing.password;
   }
 
-  // crypto.getRandomValues is provided by react-native-get-random-values
-  // (imported in index.js), backed by the OS's secure random source.
-  const key = toHex(crypto.getRandomValues(new Uint8Array(KEY_BYTES)));
+  const key = toHex(randomBytes(KEY_BYTES));
   const saved = await Keychain.setGenericPassword('arth', key, {
     service: SERVICE,
     accessible: Keychain.ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
