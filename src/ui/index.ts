@@ -1,0 +1,12 @@
+// The Arth design system. Screens import UI only from here (see CLAUDE.md).
+export { ThemeProvider, useAppTheme } from './theme/ThemeProvider';
+export type { ColorTokens, TextVariant, Theme } from './theme/tokens';
+export { AmountText } from './primitives/AmountText';
+export { BarChart, type BarDatum } from './primitives/BarChart';
+export { Card } from './primitives/Card';
+export { ListRow } from './primitives/ListRow';
+export { Monogram } from './primitives/Monogram';
+export { ProgressBar } from './primitives/ProgressBar';
+export { Screen } from './primitives/Screen';
+export { SectionHeader } from './primitives/SectionHeader';
+export { Text, type TextTone } from './primitives/Text';
