@@ -39,5 +39,6 @@ What gets easier, what gets harder, and what we must now do.
 | [0002](0002-defer-monorepo-move-to-phase-4.md) | Keep the app at the repo root until Phase 4 | Accepted |
 | [0003](0003-defer-react-native-paper-to-phase-3.md) | Defer React Native Paper to Phase 3 | Accepted |
 | [0004](0004-encrypted-local-storage.md) | Encrypted on-device storage with op-sqlite (SQLCipher) | Accepted |
+| [0005](0005-automatic-capture-without-bank-links.md) | Capturing spends automatically, without bank links | Proposed |
 
 The earlier proposals in `TECHNICAL_ARCHITECTURE.md` (D1–D11) become ADRs when each one is acted on.
