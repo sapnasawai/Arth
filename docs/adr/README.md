@@ -29,7 +29,15 @@ Each option and why it wasn't chosen.
 
 ## Consequences
 What gets easier, what gets harder, and what we must now do.
+
+## Risks
+What could go wrong with this decision, and how we'd notice.
+
+## References
+Docs, sources (with date checked), related ADRs and PRs.
 ```
+
+ADRs 0001–0005 predate the Risks and References sections; they cover these points in Context and Consequences.
 
 ## Index
 
