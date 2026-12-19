@@ -1,6 +1,6 @@
 # Arth — AI Engineering
 
-> Status: **Draft for approval** · Last updated: 2026-11-30
+> Status: **Draft for approval** · Last updated: 2026-12-19
 
 How Claude Code is used to build Arth: AI does repetitive work; you own the decisions and understand the result.
 
@@ -13,6 +13,18 @@ How Claude Code is used to build Arth: AI does repetitive work; you own the deci
 | Approve production deploys and store releases | Run lint/tests/builds locally; prepare release notes |
 | Explain each feature back (learning check) | Explain concepts in plain language; quiz you on request |
 | Handle real credentials and production access | Never touches them |
+
+### Where project knowledge lives
+| Kind of knowledge | Where |
+|---|---|
+| Rules and conventions | `CLAUDE.md` |
+| Current state, pending owner decisions, known issues, last handover | `docs/STATUS.md` |
+| Significant decisions (problem, options, reasoning, risks, consequences, references) | `docs/adr/` |
+| Domain rules and correctness gaps | `docs/FINANCIAL_DOMAIN.md` |
+| External evidence with sources and dates | `docs/research/` |
+| Learning | `docs/learning/` |
+
+Claude's machine-local auto-memory is only a cache for personal working preferences and machine quirks. Anything the project depends on goes in the repo, where it's reviewed, versioned and survives a new laptop or a new tool.
 
 ## 2. Building blocks
 

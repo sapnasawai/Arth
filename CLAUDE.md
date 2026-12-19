@@ -6,6 +6,7 @@ This file holds the rules. The reasoning and detail live in `docs/` — read the
 
 | Area | Source of truth |
 |---|---|
+| **What's true right now**: in-flight work, owner decisions pending, known issues, last handover | `docs/STATUS.md` (read at session start) |
 | Product scope, MVP, non-goals | `docs/PRODUCT_BRIEF.md` |
 | Architecture, decisions, repo layout, roadmap | `docs/TECHNICAL_ARCHITECTURE.md` |
 | Branches, PRs, CI/CD, Definition of Done | `docs/ENGINEERING_WORKFLOW.md` |
@@ -13,6 +14,9 @@ This file holds the rules. The reasoning and detail live in `docs/` — read the
 | How Claude, hooks, skills and agents are used | `docs/AI_ENGINEERING.md` |
 | Learning goals per phase | `docs/LEARNING_ROADMAP.md` |
 | Accepted decisions | `docs/adr/` (index in `docs/adr/README.md`) |
+| Money rules as implemented, known correctness gaps, data provenance | `docs/FINANCIAL_DOMAIN.md` |
+| Regulatory, app-store and product evidence (sources, dates, status) | `docs/research/` |
+| Learning notes and the explanation format | `docs/learning/` |
 
 If this file and a doc disagree, stop and ask — don't pick one silently.
 
@@ -133,7 +137,16 @@ Before proposing any new package, present: purpose, why existing code/platform c
 
 - Before non-trivial work: restate the goal, list the plan and any decisions needed, then wait for approval.
 - Explain unfamiliar concepts in plain language, briefly. After a change, summarise what changed, why, how it was verified and what's left.
+- For significant decisions use the teaching shape: **the crux** (2–3 lines) · **why it matters** for Arth · **future connection** · technical details only when needed. Never drop a risk to stay short. "I don't understand" means stop and explain before continuing (`/explain`).
+- Read the owner's intent, not just their words. Urgency ("I need to finish", "I need to go home") means reaching a safe stopping point quickly (`/handover`), never skipping validation. Challenge wrong assumptions respectfully; don't flatter.
 - Report outcomes faithfully: failing tests, skipped steps and unverified platforms are stated plainly.
+
+## Facts, sources and project memory
+
+- Separate **verified facts** (code, tests, primary sources with dates) from **assumptions**. Say which is which.
+- No regulatory, legal or store-policy claim without a primary source recorded in `docs/research/` (`/research`). Never invent an obligation or assume one away; mark legal interpretation `needs-lawyer`.
+- Never present an estimate or calculation as a verified bank figure, or AI output as fact (`docs/FINANCIAL_DOMAIN.md` §6). Changes to money logic get the `financial-reviewer` agent.
+- **Project memory lives in the repo**, not in Claude's local memory: decisions in ADRs or `docs/STATUS.md` §3, state and handover in `docs/STATUS.md`. Session start: read `STATUS.md` and check it against git. Session end: `/handover`.
 
 ## Specialist agents and skills
 
