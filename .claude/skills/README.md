@@ -1,3 +1,9 @@
+# Claude Code skills
+
+## Project skills (written for Arth)
+
+`explain`, `adr`, `dep-review`, `research` and `handover`. Each is a single `SKILL.md`: markdown only, with no scripts, no `allowed-tools` and no hooks. See `docs/AI_ENGINEERING.md` §2 for what each one does.
+
 # Vendored Claude Code skills
 
 These skills are **copied into the repo** rather than installed as plugins. That pins the exact reviewed version, puts every line through PR review, shares the skills with everyone working on Arth, and brings in no hooks, MCP servers or scripts. Claude loads them automatically when a task matches the skill's description.

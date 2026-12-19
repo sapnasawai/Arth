@@ -41,21 +41,26 @@ Kept short (< 200 lines) and updated in the same PR that changes a convention.
 Hooks are small scripts in `.claude/hooks/`, reviewed like any other code.
 
 ### Skills (reusable, project-specific procedures, `.claude/skills/`)
-| Skill | What it does |
-|---|---|
-| `/adr` | Drafts a new ADR from a discussion, with alternatives section |
-| `/new-feature` | Scaffolds a feature folder, test file and doc stub following our conventions |
-| `/dep-review <pkg>` | Produces the dependency checklist (licence, maintenance, size, native code, alternatives) before any install |
-| `/threat-model` | STRIDE walkthrough for a feature, appended to the PR |
-| `/explain` | Mentor mode: explains the current diff/concept, then asks you 3 check-questions |
-| `/synthetic-data` | Generates realistic fake Indian transactions for tests |
+| Skill | What it does | Status |
+|---|---|---|
+| `/explain` | Mentor mode: crux · why it matters · future connection · details, then check-questions | ✅ 2026-12-19 |
+| `/adr` | Frames options and trade-offs, then drafts the ADR once the owner decides. Also covers architecture review. | ✅ 2026-12-19 |
+| `/dep-review <pkg>` | The dependency checklist (licence, maintenance, New Arch, permissions, data flows, alternatives) before any install | ✅ 2026-12-19 |
+| `/research` | Regulatory (India), store-policy and product/competitor research to the evidence standard in `docs/research/` | ✅ 2026-12-19 |
+| `/handover` | Session start (recover context) and session end (safe stop, update `docs/STATUS.md`) | ✅ 2026-12-19 |
+| `/new-feature` | Scaffolds a feature folder, test file and doc stub | Planned, when the next new feature folder is needed |
+| `/synthetic-data` | Realistic fake Indian transactions for tests | Planned, with CSV import or capture parsing |
+| `/threat-model` | STRIDE walkthrough for a feature | Folded into the `security-reviewer` agent |
+
+The vendored UI, animation and accessibility skills are listed in `.claude/skills/README.md`.
 
 ### Subagents (specialised reviewers, `.claude/agents/`)
-- **code-reviewer** — correctness, readability, test gaps.
-- **security-reviewer** — runs the security baseline checklist against a diff (authz, logging of PII, secrets, input validation).
-- **test-writer** — proposes edge cases (leap years, month boundaries, ₹0 budgets, negative refunds, duplicate imports).
+- **financial-reviewer** ✅: money representation, rounding, kinds, balances, time boundaries, edge-case tests, and provenance wording (`docs/FINANCIAL_DOMAIN.md`).
+- **security-reviewer** ✅: the `SECURITY_BASELINE.md` checklist against a change (storage, untrusted input, permissions, data flows, payments boundary, supply chain).
+- **code-reviewer**: not created. The built-in `/code-review` already covers general correctness. Revisit if it misses Arth-specific issues.
+- **test-writer**: planned, when test-writing becomes a bottleneck.
 
-Agents only review and suggest; they don't merge or deploy.
+Agents are read-only: their `tools` list has no Edit, Write or Bash, so they can only read and report. They don't merge or deploy.
 
 ### GitHub automation (later, optional)
 - Claude review on PRs via GitHub Action — costs API usage; evaluate after Phase 4.
