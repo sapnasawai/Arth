@@ -32,6 +32,8 @@ interface TransactionRowProps {
   hidden?: boolean;
   /** Off inside day-grouped lists, where the section header already shows the date. */
   showDate?: boolean;
+  /** Makes the row a button (e.g. open the editor). */
+  onPress?: () => void;
 }
 
 /** One transaction: marker, name, category (and date), signed amount. */
@@ -39,6 +41,7 @@ export function TransactionRow({
   transaction: tx,
   hidden = false,
   showDate = true,
+  onPress,
 }: TransactionRowProps) {
   const { title, kindLabel, color, inflow } = describe(tx);
   const date = formatShortDate(tx.occurredAt);
@@ -53,6 +56,7 @@ export function TransactionRow({
 
   return (
     <ListRow
+      onPress={onPress}
       title={title}
       subtitle={parts.join(' · ') || undefined}
       accessibilityLabel={[title, ...parts, spoken].join(', ')}

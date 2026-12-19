@@ -8,6 +8,8 @@ interface ButtonProps {
   disabled?: boolean;
   accessibilityLabel?: string;
   testID?: string;
+  /** `danger`: outlined in the negative colour, for destructive actions like Delete. */
+  variant?: 'primary' | 'danger';
 }
 
 /** Primary action button: full width, accent colour, dimmed when disabled. */
@@ -17,7 +19,9 @@ export function Button({
   disabled = false,
   accessibilityLabel,
   testID,
+  variant = 'primary',
 }: ButtonProps) {
+  const danger = variant === 'danger';
   const { colors, radii, spacing } = useAppTheme();
   return (
     <Pressable
@@ -30,14 +34,16 @@ export function Button({
       style={({ pressed }) => [
         styles.base,
         {
-          backgroundColor: colors.accent,
+          backgroundColor: danger ? 'transparent' : colors.accent,
+          borderWidth: danger ? 1 : 0,
+          borderColor: colors.negative,
           borderRadius: radii.md,
           paddingVertical: spacing.md,
           opacity: disabled ? 0.4 : pressed ? 0.85 : 1,
         },
       ]}
     >
-      <Text variant="heading" tone="onAccent">
+      <Text variant="heading" tone={danger ? 'negative' : 'onAccent'}>
         {label}
       </Text>
     </Pressable>

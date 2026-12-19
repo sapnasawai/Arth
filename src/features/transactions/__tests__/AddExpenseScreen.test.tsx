@@ -3,7 +3,7 @@
  */
 
 import ReactTestRenderer from 'react-test-renderer';
-import { Text } from 'react-native';
+import { Alert, Text } from 'react-native';
 import type {
   QuickAddDefaults,
   TransactionRepository,
@@ -26,18 +26,29 @@ function fakeRepo(overrides: Partial<TransactionRepository> = {}) {
   return {
     listTransactions: jest.fn(async () => []),
     getQuickAddDefaults: jest.fn(async () => DEFAULTS),
+    getExpense: jest.fn(),
+    updateExpense: jest.fn(async () => ({} as never)),
+    deleteExpense: jest.fn(async () => {}),
     addExpense: jest.fn(async () => ({} as never)),
     ...overrides,
   } satisfies TransactionRepository;
 }
 
-async function render(repo: TransactionRepository) {
+async function render(
+  repo: TransactionRepository,
+  editing?: Parameters<typeof AddExpenseView>[0]['editing'],
+) {
   const onDone = jest.fn();
   let r!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
     r = ReactTestRenderer.create(
       <ThemeProvider scheme="light">
-        <AddExpenseView repository={repo} onDone={onDone} getNow={() => NOW} />
+        <AddExpenseView
+          repository={repo}
+          onDone={onDone}
+          getNow={() => NOW}
+          editing={editing}
+        />
       </ThemeProvider>,
     );
   });
@@ -136,5 +147,83 @@ describe('AddExpenseView', () => {
     expect(text()).not.toContain('disk full');
     expect(onDone).not.toHaveBeenCalled();
     expect(saveButton().props.disabled).toBe(false);
+  });
+});
+
+describe('AddExpenseView in edit mode', () => {
+  const SPEND = {
+    id: 'spend-1',
+    accountId: 'bank',
+    currency: 'INR' as const,
+    kind: 'expense' as const,
+    amount: 1_250_50,
+    categoryId: 'groceries' as const,
+    merchant: 'Weekly vegetables',
+    occurredAt: '2026-12-01T06:00:00Z',
+  };
+  const valueOf = (r: ReactTestRenderer.ReactTestRenderer, id: string) =>
+    r.root.find(
+      n => n.props.testID === id && typeof n.props.onChangeText === 'function',
+    ).props.value;
+
+  it('opens with the spend’s amount, category, account and note', async () => {
+    const { r, chip, text } = await render(fakeRepo(), SPEND);
+    expect(valueOf(r, 'amount-input')).toBe('1250.50');
+    expect(valueOf(r, 'note-input')).toBe('Weekly vegetables');
+    expect(chip('Groceries').props.accessibilityState.selected).toBe(true);
+    expect(chip('Savings').props.accessibilityState.selected).toBe(true);
+    expect(text()).toContain('Save changes');
+  });
+
+  it('shows an empty note when the spend was named after its category', async () => {
+    const { r } = await render(fakeRepo(), { ...SPEND, merchant: 'Groceries' });
+    expect(valueOf(r, 'note-input')).toBe('');
+  });
+
+  it('saves changes but keeps the original date', async () => {
+    const repo = fakeRepo();
+    const { type, press, saveButton, onDone } = await render(repo, SPEND);
+    await type('amount-input', '99');
+    await press(saveButton());
+
+    expect(repo.updateExpense).toHaveBeenCalledWith('spend-1', {
+      amount: 99_00,
+      categoryId: 'groceries',
+      accountId: 'bank',
+      merchant: 'Weekly vegetables',
+      occurredAt: SPEND.occurredAt,
+    });
+    expect(repo.addExpense).not.toHaveBeenCalled();
+    expect(onDone).toHaveBeenCalled();
+  });
+
+  it('asks before deleting, and deletes only on confirm', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const repo = fakeRepo();
+    const { r, press, onDone } = await render(repo, SPEND);
+    const deleteButton = r.root.find(
+      n =>
+        n.props.testID === 'delete-expense' &&
+        typeof n.props.onPress === 'function',
+    );
+
+    await press(deleteButton);
+    const buttons = alert.mock.calls[0][2]!;
+    expect(alert.mock.calls[0][0]).toBe('Delete this spend?');
+    expect(repo.deleteExpense).not.toHaveBeenCalled();
+
+    await ReactTestRenderer.act(async () => {
+      await buttons.find(b => b.style === 'destructive')!.onPress!();
+    });
+    expect(repo.deleteExpense).toHaveBeenCalledWith('spend-1');
+    expect(onDone).toHaveBeenCalled();
+    alert.mockRestore();
+  });
+
+  it('has no Delete button when adding', async () => {
+    const { r } = await render(fakeRepo());
+    expect(
+      r.root.findAll(n => n.props.testID === 'delete-expense'),
+    ).toHaveLength(0);
   });
 });

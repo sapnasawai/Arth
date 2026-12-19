@@ -1,6 +1,6 @@
 import { assertPaise } from '../../core/money';
 import type { Account, CategoryId, Paise, Transaction } from '../../core/types';
-import type { SqlDatabase } from '../db/SqlDatabase';
+import type { SqlDatabase, SqlExecutor } from '../db/SqlDatabase';
 import { newId } from '../security/random';
 import {
   insertAccount,
@@ -18,6 +18,8 @@ export interface NewExpense {
   occurredAt: string;
 }
 
+export type Expense = Extract<Transaction, { kind: 'expense' }>;
+
 export interface QuickAddDefaults {
   accounts: Account[];
   categoryId: CategoryId | null;
@@ -29,6 +31,61 @@ export interface TransactionRepository {
   listTransactions(): Promise<Transaction[]>;
   getQuickAddDefaults(): Promise<QuickAddDefaults>;
   addExpense(expense: NewExpense): Promise<Transaction>;
+  /** One expense, for editing. Throws if missing or not an expense. */
+  getExpense(id: string): Promise<Expense>;
+  /** Replaces an expense's details, moving balances to match. Expenses only. */
+  updateExpense(id: string, expense: NewExpense): Promise<Transaction>;
+  /** Deletes an expense and gives its amount back to the account. Expenses only. */
+  deleteExpense(id: string): Promise<void>;
+}
+
+function validated(expense: NewExpense) {
+  const amount = assertPaise(expense.amount);
+  const merchant = expense.merchant.trim();
+  if (amount <= 0 || merchant.length === 0) {
+    throw new RangeError(
+      'An expense needs a positive amount and a description',
+    );
+  }
+  return { amount, merchant };
+}
+
+/**
+ * Applies (sign = 1) or reverses (sign = -1) an expense's effect on its
+ * account. Spending lowers cash/bank/wallet balances and raises a card's
+ * amount owed. Throws for an unknown account.
+ */
+async function applyExpenseToBalance(
+  sql: SqlExecutor,
+  accountId: string,
+  amount: number,
+  sign: 1 | -1,
+): Promise<void> {
+  const row = (
+    await sql.execute('SELECT * FROM accounts WHERE id = ?', [accountId])
+  ).rows[0];
+  if (!row) {
+    throw new RangeError('Unknown account');
+  }
+  const perSpend = rowToAccount(row).kind === 'credit_card' ? amount : -amount;
+  await sql.execute(
+    'UPDATE accounts SET balance_paise = balance_paise + ? WHERE id = ?',
+    [sign * perSpend, accountId],
+  );
+}
+
+async function loadExpense(sql: SqlExecutor, id: string): Promise<Expense> {
+  const row = (
+    await sql.execute('SELECT * FROM transactions WHERE id = ?', [id])
+  ).rows[0];
+  if (!row) {
+    throw new RangeError('Unknown transaction');
+  }
+  const tx = rowToTransaction(row);
+  if (tx.kind !== 'expense') {
+    throw new RangeError('Only expenses can be edited or deleted');
+  }
+  return tx;
 }
 
 const DEFAULT_ACCOUNT: Omit<Account, 'id'> = {
@@ -80,13 +137,7 @@ export function createTransactionRepository(
     },
 
     async addExpense(expense) {
-      const amount = assertPaise(expense.amount);
-      const merchant = expense.merchant.trim();
-      if (amount <= 0 || merchant.length === 0) {
-        throw new RangeError(
-          'An expense needs a positive amount and a description',
-        );
-      }
+      const { amount, merchant } = validated(expense);
       const tx: Transaction = {
         id: newId(),
         accountId: expense.accountId,
@@ -101,24 +152,58 @@ export function createTransactionRepository(
       const db = await getDb();
       // Record the spend and move the account balance together, or not at all.
       await db.transaction(async sql => {
-        const account = (
-          await sql.execute('SELECT * FROM accounts WHERE id = ?', [
-            expense.accountId,
-          ])
-        ).rows[0];
-        if (!account) {
-          throw new RangeError('Unknown account');
-        }
+        await applyExpenseToBalance(sql, expense.accountId, amount, 1);
         await insertTransaction(sql, tx, now());
-        // Card balances are amounts owed, so spending on a card increases them.
-        const delta =
-          rowToAccount(account).kind === 'credit_card' ? amount : -amount;
-        await sql.execute(
-          'UPDATE accounts SET balance_paise = balance_paise + ? WHERE id = ?',
-          [delta, expense.accountId],
-        );
       });
       return tx;
+    },
+
+    async getExpense(id) {
+      return loadExpense(await getDb(), id);
+    },
+
+    async updateExpense(id, expense) {
+      const { amount, merchant } = validated(expense);
+      const db = await getDb();
+      let updated: Transaction | undefined;
+      // Undo the old spend's effect and apply the new one in one step, so an
+      // edit that changes the amount or the account never leaves balances off.
+      await db.transaction(async sql => {
+        const old = await loadExpense(sql, id);
+        await applyExpenseToBalance(sql, old.accountId, old.amount, -1);
+        await applyExpenseToBalance(sql, expense.accountId, amount, 1);
+        await sql.execute(
+          `UPDATE transactions
+           SET account_id = ?, amount_paise = ?, category_id = ?, merchant = ?, occurred_at = ?
+           WHERE id = ?`,
+          [
+            expense.accountId,
+            amount,
+            expense.categoryId,
+            merchant,
+            expense.occurredAt,
+            id,
+          ],
+        );
+        updated = {
+          ...old,
+          accountId: expense.accountId,
+          amount,
+          categoryId: expense.categoryId,
+          merchant,
+          occurredAt: expense.occurredAt,
+        };
+      });
+      return updated as Transaction;
+    },
+
+    async deleteExpense(id) {
+      const db = await getDb();
+      await db.transaction(async sql => {
+        const old = await loadExpense(sql, id);
+        await applyExpenseToBalance(sql, old.accountId, old.amount, -1);
+        await sql.execute('DELETE FROM transactions WHERE id = ?', [id]);
+      });
     },
   };
 }

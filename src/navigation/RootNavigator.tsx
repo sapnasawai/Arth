@@ -7,7 +7,10 @@ import {
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useMemo } from 'react';
 import { useAppTheme, type Theme } from '../ui';
-import { AddExpenseScreen } from '../features/transactions/screens/AddExpenseScreen';
+import {
+  AddExpenseScreen,
+  EditExpenseScreen,
+} from '../features/transactions/screens/AddExpenseScreen';
 import { MainTabs } from './MainTabs';
 import type { RootStackParamList } from './types';
 
@@ -48,6 +51,11 @@ export function RootNavigator() {
           component={AddExpenseScreen}
           // A modal slides up over the tabs; swiping down or saving closes it.
           options={{ presentation: 'modal', title: 'Add spend' }}
+        />
+        <Stack.Screen
+          name="EditExpense"
+          component={EditExpenseScreen}
+          options={{ presentation: 'modal', title: 'Edit spend' }}
         />
       </Stack.Navigator>
     </NavigationContainer>
