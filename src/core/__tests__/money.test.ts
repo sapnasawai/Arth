@@ -2,6 +2,7 @@ import {
   assertPaise,
   formatInr,
   formatInrCompact,
+  formatPaiseForInput,
   parseRupeesInput,
   sumPaise,
 } from '../money';
@@ -90,5 +91,17 @@ describe('parseRupeesInput', () => {
     ['1,00,00,000.01'], // over ₹1 crore
   ])('rejects %p', input => {
     expect(parseRupeesInput(input)).toBeNull();
+  });
+});
+
+describe('formatPaiseForInput', () => {
+  it.each([
+    [20_00, '20'],
+    [20_50, '20.50'],
+    [5, '0.05'],
+    [1_25_000_00, '125000'],
+  ])('formats %i as %p and parses back to the same paise', (paise, text) => {
+    expect(formatPaiseForInput(paise)).toBe(text);
+    expect(parseRupeesInput(text)).toBe(paise);
   });
 });

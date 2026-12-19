@@ -20,6 +20,7 @@ import {
   createTransactionRepository,
   type TransactionRepository,
 } from '../../../data/repositories/transactionRepository';
+import type { MainTabScreenProps } from '../../../navigation/types';
 import { AmountText, Text, TextField, useAppTheme } from '../../../ui';
 import { TransactionRow } from '../components/TransactionRow';
 import { useTransactions } from '../hooks/useTransactions';
@@ -32,6 +33,8 @@ interface TransactionsViewProps {
   getNow?: () => string;
   /** Bump to re-read quietly (e.g. after a spend was added). */
   refreshKey?: number;
+  /** Called when the user taps a spend (expenses only are editable). */
+  onEditExpense?: (transactionId: string) => void;
 }
 
 /** Every transaction, grouped by day with the day's total, plus search. */
@@ -39,6 +42,7 @@ export function TransactionsView({
   repository,
   getNow = systemNow,
   refreshKey = 0,
+  onEditExpense,
 }: TransactionsViewProps) {
   const { colors, spacing } = useAppTheme();
   const { state, reload, refresh } = useTransactions(repository);
@@ -165,7 +169,15 @@ export function TransactionsView({
           </View>
         )}
         renderItem={({ item }) => (
-          <TransactionRow transaction={item} showDate={false} />
+          <TransactionRow
+            transaction={item}
+            showDate={false}
+            onPress={
+              item.kind === 'expense' && onEditExpense
+                ? () => onEditExpense(item.id)
+                : undefined
+            }
+          />
         )}
         ListEmptyComponent={
           <View style={[styles.empty, { padding: spacing.xl }]}>
@@ -184,7 +196,9 @@ export function TransactionsView({
   );
 }
 
-export function TransactionsScreen() {
+export function TransactionsScreen({
+  navigation,
+}: MainTabScreenProps<'Transactions'>) {
   // Re-read whenever this tab regains focus (e.g. after adding a spend),
   // except the first time, when the hook is already loading.
   const [refreshKey, setRefreshKey] = useState(0);
@@ -198,7 +212,13 @@ export function TransactionsScreen() {
     }, []),
   );
   return (
-    <TransactionsView repository={localRepository} refreshKey={refreshKey} />
+    <TransactionsView
+      repository={localRepository}
+      refreshKey={refreshKey}
+      onEditExpense={transactionId =>
+        navigation.navigate('EditExpense', { transactionId })
+      }
+    />
   );
 }
 

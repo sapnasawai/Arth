@@ -169,3 +169,86 @@ describe('newId', () => {
     expect(ids.size).toBe(1000);
   });
 });
+
+describe('updateExpense / deleteExpense', () => {
+  async function withSpend() {
+    const ctx = await setup();
+    await insertAccount(ctx.db, {
+      id: 'cash',
+      name: 'Cash',
+      kind: 'cash',
+      currency: 'INR',
+      balance: 500_00,
+    });
+    await insertAccount(ctx.db, {
+      id: 'card',
+      name: 'Card',
+      kind: 'credit_card',
+      currency: 'INR',
+      balance: 1_000_00,
+    });
+    const saved = await ctx.repo.addExpense(expense('cash')); // cash 500 → 480
+    return { ...ctx, saved };
+  }
+
+  it('changes the amount and moves the balance by the difference', async () => {
+    const { repo, balanceOf, saved } = await withSpend();
+    const updated = await repo.updateExpense(saved.id, {
+      ...expense('cash'),
+      amount: 50_00,
+      merchant: 'Lunch',
+    });
+
+    expect(updated).toMatchObject({
+      id: saved.id,
+      amount: 50_00,
+      merchant: 'Lunch',
+    });
+    expect(await balanceOf('cash')).toBe(450_00);
+    const [listed] = await repo.listTransactions();
+    expect(listed).toEqual(updated);
+  });
+
+  it('moves a spend from cash to a card: cash refunded, card owed more', async () => {
+    const { repo, balanceOf, saved } = await withSpend();
+    await repo.updateExpense(saved.id, expense('card'));
+    expect(await balanceOf('cash')).toBe(500_00);
+    expect(await balanceOf('card')).toBe(1_020_00);
+  });
+
+  it('deletes a spend and gives the amount back', async () => {
+    const { repo, balanceOf, saved } = await withSpend();
+    await repo.deleteExpense(saved.id);
+    expect(await repo.listTransactions()).toEqual([]);
+    expect(await balanceOf('cash')).toBe(500_00);
+  });
+
+  it('leaves everything unchanged when an edit is invalid', async () => {
+    const { repo, balanceOf, saved } = await withSpend();
+    await expect(
+      repo.updateExpense(saved.id, { ...expense('missing') }),
+    ).rejects.toThrow('Unknown account');
+    await expect(
+      repo.updateExpense(saved.id, { ...expense('cash'), amount: 0 }),
+    ).rejects.toThrow();
+    await expect(repo.deleteExpense('nope')).rejects.toThrow(
+      'Unknown transaction',
+    );
+
+    expect(await balanceOf('cash')).toBe(480_00);
+    expect((await repo.listTransactions())[0]).toEqual(saved);
+  });
+
+  it('refuses to edit or delete income', async () => {
+    const { db, repo } = await withSpend();
+    await db.execute(
+      `INSERT INTO transactions (id, account_id, kind, amount_paise, currency, source, occurred_at, created_at)
+       VALUES ('inc', 'cash', 'income', 100, 'INR', 'Test Employer', ?, ?)`,
+      [NOW, NOW],
+    );
+    await expect(repo.deleteExpense('inc')).rejects.toThrow('Only expenses');
+    await expect(repo.updateExpense('inc', expense('cash'))).rejects.toThrow(
+      'Only expenses',
+    );
+  });
+});

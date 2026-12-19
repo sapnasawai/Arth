@@ -109,3 +109,17 @@ export function parseRupeesInput(input: string): Paise | null {
   }
   return paise;
 }
+
+/**
+ * Paise as plain text for an input field, the inverse of parseRupeesInput:
+ * 2000 → "20", 2050 → "20.50". No grouping or symbol, so editing is easy.
+ */
+export function formatPaiseForInput(paise: Paise): string {
+  assertPaise(paise);
+  const rupees = Math.floor(Math.abs(paise) / 100);
+  const rest = Math.abs(paise) % 100;
+  const sign = paise < 0 ? '-' : '';
+  return rest === 0
+    ? `${sign}${rupees}`
+    : `${sign}${rupees}.${String(rest).padStart(2, '0')}`;
+}

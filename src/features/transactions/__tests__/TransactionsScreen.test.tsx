@@ -40,6 +40,9 @@ function repoWith(transactions: Transaction[]): TransactionRepository {
     listTransactions: jest.fn(async () => transactions),
     getQuickAddDefaults: jest.fn(),
     addExpense: jest.fn(),
+    getExpense: jest.fn(),
+    updateExpense: jest.fn(),
+    deleteExpense: jest.fn(),
   };
 }
 
@@ -50,12 +53,19 @@ afterEach(async () => {
   mounted = undefined;
 });
 
-async function render(repository: TransactionRepository) {
+async function render(
+  repository: TransactionRepository,
+  onEditExpense?: (id: string) => void,
+) {
   let r!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
     r = ReactTestRenderer.create(
       <ThemeProvider scheme="light">
-        <TransactionsView repository={repository} getNow={() => NOW} />
+        <TransactionsView
+          repository={repository}
+          getNow={() => NOW}
+          onEditExpense={onEditExpense}
+        />
       </ThemeProvider>,
     );
   });
@@ -110,6 +120,33 @@ describe('TransactionsView', () => {
 
     await search('pizza');
     expect(text()).toContain('No matches');
+  });
+
+  it('opens the editor when a spend is tapped, but not for income', async () => {
+    const onEdit = jest.fn();
+    const income: Transaction = {
+      id: 'inc',
+      accountId: 'cash',
+      currency: 'INR',
+      kind: 'income',
+      amount: 100,
+      occurredAt: '2026-12-12T05:00:00Z',
+      source: 'Test Employer',
+    };
+    const { r } = await render(repoWith([...SAMPLE, income]), onEdit);
+    const rowButton = (label: string) =>
+      r.root.findAll(
+        n =>
+          n.props.accessibilityRole === 'button' &&
+          typeof n.props.onPress === 'function' &&
+          String(n.props.accessibilityLabel).startsWith(label),
+      );
+
+    await ReactTestRenderer.act(async () =>
+      rowButton('Chai')[0].props.onPress(),
+    );
+    expect(onEdit).toHaveBeenCalledWith('1');
+    expect(rowButton('Test Employer')).toHaveLength(0);
   });
 
   it('shows a friendly empty state for a brand-new user, without search', async () => {
