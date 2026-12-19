@@ -1,6 +1,6 @@
 # Arth — Product Brief
 
-> Status: **Draft for approval** · Owner: Sapna Sawai · Last updated: 2026-11-30
+> Status: **Draft for approval** · Owner: Sapna Sawai · Last updated: 2026-12-19
 
 ## 1. Vision
 
@@ -27,8 +27,9 @@ Arth (अर्थ — "wealth, meaning, purpose") helps people in India underst
 |---|---|---|
 | Accounts | User creates accounts (bank, card, cash, wallet) manually | ✅ |
 | Transactions | Manual entry + list/search/filter | ✅ |
-| Import | CSV/XLSX statement import with column mapping, duplicate detection | ✅ (CSV first) |
+| Import | CSV/XLSX statement import with column mapping, duplicate detection | ⏸ Deferred: still planned (CSV first), after quick-add and transaction tracking |
 | Categorisation | Rule-based auto-categorisation (merchant/UPI-handle rules), user corrections become rules | ✅ |
+| Scan & Pay | Scan a UPI QR in Arth, hand the payment to the user's own UPI app, and record the spend. **Payment initiation only** (see §6). | Planned: ADR 0005, proposed in PR #16 |
 | Budgets | Monthly budget overall and per category | ✅ |
 | **Daily spending limit** | `(monthly budget − spent so far − committed upcoming bills) ÷ days remaining`, recalculated daily | ✅ (headline feature) |
 | Recurring bills | Rent, EMIs, subscriptions — reduce the safe-to-spend number before they hit | ✅ (manual) |
@@ -44,20 +45,27 @@ Arth (अर्थ — "wealth, meaning, purpose") helps people in India underst
 
 The MVP is a mobile app (Android + iOS) where a user can:
 
-1. Sign up, sign in, and lock the app with biometrics.
+1. Lock the app with biometrics or a PIN (a local app lock). User accounts (sign-up and sign-in) come with the backend, not in the MVP (owner decision 2026-12-12).
 2. Create accounts and add transactions manually.
-3. Import a CSV bank statement (synthetic during development).
+3. *(Deferred, still planned)* Import a CSV bank statement (synthetic during development). Fast quick-add and transaction tracking come first (owner decision 2026-12-19).
 4. See transactions auto-categorised, and correct them.
 5. Set a monthly budget and recurring bills.
 6. See a daily safe-to-spend number on the home screen.
 7. See a simple monthly summary with 2–3 rule-based insights.
 8. Export and permanently delete all their data.
 
-**Explicitly not in MVP:** bank connections, SMS reading, payments of any kind, investment advice, credit products, AI chat.
+**Explicitly not in MVP:** bank connections, SMS reading, processing or holding payments, investment advice, credit products, AI chat.
+
+**Order of work** (owner decision 2026-12-12): quick-add → transactions list → settings (budget, theme, privacy, export, delete) → app lock → small-spend insights.
 
 ## 6. Non-goals
 
-- Arth never moves money. It is read-only and informational. (Moving money or giving credit would bring RBI licensing requirements.)
+- Arth never processes, holds or moves money. (Moving money or giving credit would bring RBI licensing requirements.)
+- **Payment initiation is not payment processing.**
+  - Arth may *initiate* a UPI payment: it hands a `upi://pay` link to an external UPI app the user chooses. The user checks and approves it there with their UPI PIN, and that app and the banks process it.
+  - Arth never sees the PIN, never holds funds, and is not part of clearing or settlement.
+  - Apart from this hand-off, Arth is informational.
+  - Whether initiating payments this way creates any NPCI or RBI obligation is **not yet verified** (regulatory register R7).
 - Arth does not give regulated investment advice (SEBI).
 - Arth does not sell user data or show ads based on financial data.
 
