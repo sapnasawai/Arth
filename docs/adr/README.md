@@ -37,7 +37,7 @@ What could go wrong with this decision, and how we'd notice.
 Docs, sources (with date checked), related ADRs and PRs.
 ```
 
-ADRs 0001–0005 predate the Risks and References sections; they cover these points in Context and Consequences.
+ADRs written before these two sections were added cover risks and references inside Context and Consequences.
 
 ## Index
 

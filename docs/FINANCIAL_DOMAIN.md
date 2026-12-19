@@ -45,7 +45,13 @@
 These are tracked in `STATUS.md` §5. Each fix needs tests for the edge case named.
 
 - **F1. No transfers.** Moving money between the user's own accounts (paying a card bill, an ATM withdrawal, topping up a wallet) is neither spending nor income. Recording it as an expense counts the spend twice: once at the shop on the card, then again when the bill is paid. A `transfer` kind (from account → to account, excluded from spend) is needed before any import or auto-capture, because those sources are full of transfers.
-- **F2. Bills drop out on their due day whether or not they were paid.** `bill.dueDay > today` assumes that by the due day the payment has been logged as a transaction. If it wasn't, the bill vanishes from "upcoming" and the daily allowance **rises** that day, overstating safe-to-spend. If the user pays early and logs it, the bill is counted twice until the due day. That understates safe-to-spend, which is the safe direction. Likely fix: mark a bill paid by linking it to a transaction, and keep it upcoming until then.
+- **F2. Bills drop out on their due day whether or not they were paid.** `bill.dueDay > today` assumes that by the due day the payment has been logged as a transaction. If it wasn't, the bill vanishes from "upcoming" and the daily allowance **rises** that day, overstating safe-to-spend. If the user pays early and logs it, the bill is counted twice until the due day. That understates safe-to-spend, which is the safe direction. **Latent:** users can't create bills yet, and release builds start with no bills. **Decided direction (owner, 2026-12-19):**
+  - "Paid" means the user confirmed it. Automatic matching may later suggest a payment, but never decides.
+  - Unpaid bills stay committed until the end of the month and show as overdue after their due date.
+  - Expected and actual amounts are stored separately, and any difference is shown.
+  - Monthly bills only.
+  - A payment counts once, toward both the overall and the category budget.
+  - Still open: month-end carry-over, late and partial payments, amount changes, and linking a spend that's already logged (`STATUS.md` O5–O9).
 - **F3. Due days 29–31.** In shorter months, `dueDay > today` stays true all month (for example, day 31 in a 30-day month). Clamp to the month's last day.
 - **F4. Balances are estimates.** A balance is a typed-in starting value plus logged spends. It drifts from the bank whenever a spend isn't logged. The UI calls it "Total available balance" without saying it's an estimate (see §6).
 - **F5. Refund timing.** A refund counts in the month it arrives, not the month of the purchase. This is common in budgeting apps, but it should be an explicit choice.
@@ -72,4 +78,4 @@ Arth never shows a bank-verified balance today, because no bank data source exis
 - **UPI intent / deep link:** a `upi://pay?...` link that opens the user's UPI app with the payee pre-filled. The user approves with their UPI PIN *inside that app*. Arth never sees the PIN and never moves money.
 - **MCC:** merchant category code, a 4-digit code describing a merchant's business. Arth uses it to guess a category.
 - **BharatQR / EMVCo QR:** an interoperable merchant QR format with a checksum (CRC-16).
-- **Account Aggregator (AA):** an RBI framework for sharing bank data with user consent. Arth doesn't use it. See ADR 0005 and the regulatory register.
+- **Account Aggregator (AA):** an RBI framework for sharing bank data with user consent. Arth doesn't use it. See ADR 0005 (PR #16) and the regulatory register.

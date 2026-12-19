@@ -11,10 +11,10 @@ Where to look (official only):
 | # | Requirement area | Why it may apply to Arth | Needed by | Status |
 |---|---|---|---|---|
 | P1 | **Financial features declaration** (Play) and any finance-app rules (both stores) | Arth is a personal finance app. Find out exactly which categories and declarations apply to a tracker with no lending or money movement. | Before first upload | not researched |
-| P2 | **Data safety form** (Play) and **App Privacy labels** (Apple) | Must match what the app actually collects. Today it's on-device only. ML Kit (if adopted for QR) may add declarations (ADR 0005). | Before first upload, and after every data-flow change | not researched |
+| P2 | **Data safety form** (Play) and **App Privacy labels** (Apple) | Must match what the app actually collects. Today it's on-device only. ML Kit (if adopted for QR) may add declarations (ADR 0005, PR #16). | Before first upload, and after every data-flow change | not researched |
 | P3 | **Privacy policy** | Required by both stores. Content must match reality and DPDP (R1). | Before first upload | not researched |
 | P4 | **Account deletion** | Both stores have rules when apps offer account creation. Arth has no accounts yet (local app lock), so check whether "delete all data" is enough. | When sign-in arrives | not researched |
-| P5 | **Notification access** (Android, ADR 0005 step 2) | Sensitive access. Check whether it's restricted, and what prominent disclosure and core-functionality rules require. | Before that feature starts | not researched |
+| P5 | **Notification access** (Android, ADR 0005 step 2, PR #16) | Sensitive access. Check whether it's restricted, and what prominent disclosure and core-functionality rules require. | Before that feature starts | not researched |
 | P6 | **SMS / Call Log permissions** (Play) | Owner decision: not used. Confirm we never request them, including through a dependency. | Every dependency review | not researched |
 | P7 | **Camera permission** and purpose strings (iOS `NSCameraUsageDescription`, Android runtime permission) | Scan & Pay | Before the Scan & Pay UI | not researched |
 | P8 | **Payments rules** (Apple guideline on payments, Play Payments policy) | Scan & Pay hands off to UPI apps for real-world goods. Confirm this is outside in-app purchase rules. | Before Scan & Pay ships | not researched |

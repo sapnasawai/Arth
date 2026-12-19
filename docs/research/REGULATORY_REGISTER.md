@@ -11,11 +11,11 @@
 | R1 | The DPDP Act 2023 and the DPDP Rules 2025 require notice and consent, purpose limitation, security safeguards, breach notification, access/correction/erasure rights and a grievance officer. The rules are being phased in. | `SECURITY_BASELINE.md` §2 | Law | Yes, once real users' data is processed | **High** (before any real user) | unverified |
 | R2 | CERT-In Directions (2022): report certain incidents within 6 hours, keep ICT logs for 180 days in India, sync clocks to NTP. | `SECURITY_BASELINE.md` §2, §6 | Regulator direction | Conditional: which entities and systems are covered? | Medium (before backend) | unverified |
 | R3 | Arth isn't an RBI-regulated entity while it only displays user-provided data. | `SECURITY_BASELINE.md` §2, `PRODUCT_BRIEF.md` §6 | Law / regulator scope | Yes | **High** | unverified, likely `needs-lawyer` |
-| R4 | Getting bank data through Account Aggregator needs Arth to be, or partner with, a regulated Financial Information User. | `SECURITY_BASELINE.md` §2, ADR 0005 | Regulator framework | Future | Low (not planned) | unverified |
+| R4 | Getting bank data through Account Aggregator needs Arth to be, or partner with, a regulated Financial Information User. | `SECURITY_BASELINE.md` §2, ADR 0005 (PR #16) | Regulator framework | Future | Low (not planned) | unverified |
 | R5 | Moving money or lending needs licences. | `PRODUCT_BRIEF.md` §6 | Law | No, out of scope | Low | unverified |
 | R6 | Giving investment advice is SEBI-regulated. | `PRODUCT_BRIEF.md` §6 | Law | Conditional: where do AI "insights" end and advice begin? | Medium (before AI insights) | unverified |
-| R7 | Handing a `upi://pay` intent to the user's UPI app, where the user approves with their PIN, doesn't make Arth a payment system participant, and NPCI rules on third-party apps starting UPI intents "should be checked". | ADR 0005 | NPCI rules | **Yes**: Scan & Pay | **High** (before Scan & Pay ships) | unverified |
-| R8 | Becoming a UPI payment app (TPAP) needs NPCI approval and a sponsor bank. | ADR 0005 | NPCI rules | No, rejected option | Low | unverified |
+| R7 | Handing a `upi://pay` intent to the user's UPI app, where the user approves with their PIN, doesn't make Arth a payment system participant, and NPCI rules on third-party apps starting UPI intents "should be checked". | ADR 0005 (PR #16) | NPCI rules | **Yes**: Scan & Pay | **High** (before Scan & Pay ships) | unverified |
+| R8 | Becoming a UPI payment app (TPAP) needs NPCI approval and a sponsor bank. | ADR 0005 (PR #16) | NPCI rules | No, rejected option | Low | unverified |
 
 ## Questions not yet in any doc
 
