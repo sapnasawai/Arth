@@ -87,7 +87,10 @@ Agents only review and suggest; they don't merge or deploy.
 
 `.claude/settings.json`:
 - **Read deny rules** for secret files (keystores, `.env*`, signing material, cloud and SSH credentials). A Read deny also blocks Edit and Write on the same paths.
-- **One `PreToolUse` guard hook** (`.claude/hooks/guard-bash.js`, unit-tested in `.claude/hooks/__tests__/`) that blocks pushing to `main`/`master`, force-pushing or deleting remote branches, and merging PRs.
+- **One `PreToolUse` guard hook** that blocks pushing to `main`/`master`, force-pushing or deleting remote branches, and merging PRs. Tests are in `.claude/hooks/__tests__/`.
+  - `guard-bash.sh` is the entry point. It finds Node even when nvm isn't on PATH (as in the desktop app), then runs the precise check in `guard-bash.js`.
+  - It **fails closed**: unreadable input or a crashing guard blocks the command.
+  - With no Node at all, a cautious fallback blocks every `git push` and PR merge. A hook that simply failed to start would otherwise switch off silently.
 
 Not done yet, and why:
 - **Format hook:** CI already enforces Prettier.

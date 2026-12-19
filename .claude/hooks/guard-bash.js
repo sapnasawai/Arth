@@ -4,6 +4,8 @@
  * (push to main, force-push, merging PRs). Exit code 2 tells Claude Code to
  * deny the call and show stderr to Claude as the reason.
  *
+ * Run through guard-bash.sh, which finds Node and fails closed without it.
+ *
  * This is a guardrail against mistakes, not a security boundary: a command
  * written in an unusual form (e.g. inside a script file) can slip past it.
  * Branch protection on GitHub is the real control for `main`.
@@ -105,6 +107,13 @@ function currentBranchOf(cwd) {
   }
 }
 
+function block(reason) {
+  process.stderr.write(`Blocked by .claude/hooks/guard-bash.js: ${reason}\n`);
+  process.exit(2);
+}
+
+// Fails closed: anything unexpected blocks the command (exit 2) instead of
+// letting it through, because a guard that errors silently is no guard.
 function main() {
   let input = '';
   process.stdin.setEncoding('utf8');
@@ -112,22 +121,23 @@ function main() {
     input += chunk;
   });
   process.stdin.on('end', () => {
-    let payload;
     try {
-      payload = JSON.parse(input);
-    } catch {
-      return; // Not our input shape: make no decision.
-    }
-    const command = payload?.tool_input?.command;
-    if (typeof command !== 'string') {
-      return;
-    }
-    const reason = checkCommand(command, currentBranchOf(payload.cwd));
-    if (reason) {
-      process.stderr.write(
-        `Blocked by .claude/hooks/guard-bash.js: ${reason}\n`,
-      );
-      process.exit(2);
+      let payload;
+      try {
+        payload = JSON.parse(input);
+      } catch {
+        block('could not read the hook input, so the command was blocked.');
+      }
+      const command = payload?.tool_input?.command;
+      if (typeof command !== 'string') {
+        block('the hook input had no command, so it was blocked.');
+      }
+      const reason = checkCommand(command, currentBranchOf(payload.cwd));
+      if (reason) {
+        block(reason);
+      }
+    } catch (error) {
+      block(`the guard failed (${String(error)}), so the command was blocked.`);
     }
   });
 }
