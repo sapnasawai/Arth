@@ -1,18 +1,18 @@
 # Arth — Technical Architecture
 
-> Status: **Draft for approval** · Last updated: 2026-12-12
+> Status: **Draft for approval** · Last updated: 2026-12-19
 >
-> Every decision below is a **proposal**. Once approved, each one becomes an Architecture Decision Record (ADR) in `docs/adr/` — accepted so far: [ADR 0001–0003](adr/README.md). Dependencies are introduced only in the phase that needs them, and each one gets its own short review (purpose, licence, maintenance, alternatives) before install.
+> Every decision below is a **proposal**. Once approved, each one becomes an Architecture Decision Record (ADR) in `docs/adr/` — accepted so far: [ADR 0001–0004](adr/README.md). Dependencies are introduced only in the phase that needs them, and each one gets its own short review (purpose, licence, maintenance, alternatives) before install.
 
-## 1. Current state (updated 2026-12-12)
+## 1. Current state (updated 2026-12-19)
 
 | Item | Finding | Action |
 |---|---|---|
-| App | React Native **0.88.1** CLI, React 19.3, TypeScript 6, New Architecture + Hermes enabled; navigation shell with four placeholder tabs ([ADR 0001](adr/0001-navigation-animation-gesture-libraries.md)) | Keep; app stays at repo root until Phase 4 ([ADR 0002](adr/0002-defer-monorepo-move-to-phase-4.md)) |
-| Node | Local v24.15.0; `engines` requires ≥ 22.11 | Add `.nvmrc` to pin one version |
+| App | React Native **0.88.1** CLI, React 19.3, TypeScript 6, New Architecture + Hermes enabled; four tabs ([ADR 0001](adr/0001-navigation-animation-gesture-libraries.md)): Home (dashboard) and Transactions are built, Budgets and Settings are placeholders. Add and edit expense screens. Encrypted on-device storage ([ADR 0004](adr/0004-encrypted-local-storage.md)) | Keep; app stays at repo root until Phase 4 ([ADR 0002](adr/0002-defer-monorepo-move-to-phase-4.md)) |
+| Node | `.nvmrc` pins Node 24 (used locally and in CI); `engines` requires ≥ 22.11 | Done |
 | App ID | `in.arthapp.app` on Android and iOS (set 2026-12-12) | Fixed — can never change after the first store upload |
-| Tests | App smoke test + navigation tests (Jest) | Grow with each feature |
-| CI | GitHub Actions: type-check, lint, test on PRs and `main` | Add gitleaks, Android build (Phase 0) |
+| Tests | Jest unit and component tests for `src/core`, `src/data` (SQL against Node's built-in SQLite), `src/ui`, navigation and both feature screens | Grow with each feature |
+| CI | GitHub Actions: type-check, lint, format check and test on PRs and `main` | Add gitleaks, Android build (Phase 0) |
 | GitHub | Repo is **public**; `main` protected against force-push, but CI isn't a required check and admins can bypass | Require the CI check; include admins |
 
 ## 2. System overview
