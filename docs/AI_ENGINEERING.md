@@ -100,6 +100,18 @@ Agents are read-only: their `tools` list has no Edit, Write or Bash, so they can
 | Over-large changes you can't review | PR size target < 400 lines; one concern per PR |
 | Learning bypass | "Explain back" step in Definition of Done |
 
-## 5. What gets set up in Phase 0
+## 5. Enforcement: what's set up (2026-12-19)
 
-`CLAUDE.md`, `.claude/settings.json`, the two guard hooks and the format hook, and the `/adr` and `/dep-review` skills. Others are added when first needed — not all at once.
+`.claude/settings.json`:
+- **Read deny rules** for secret files (keystores, `.env*`, signing material, cloud and SSH credentials). A Read deny also blocks Edit and Write on the same paths.
+- **One `PreToolUse` guard hook** that blocks pushing to `main`/`master`, force-pushing or deleting remote branches, and merging PRs. Tests are in `.claude/hooks/__tests__/`.
+  - `guard-bash.sh` is the entry point. It finds Node even when nvm isn't on PATH (as in the desktop app), then runs the precise check in `guard-bash.js`.
+  - It **fails closed**: unreadable input or a crashing guard blocks the command.
+  - With no Node at all, a cautious fallback blocks every `git push` and PR merge. A hook that simply failed to start would otherwise switch off silently.
+
+Not done yet, and why:
+- **Format hook:** CI already enforces Prettier.
+- **"Verify" Stop hook:** running the full suite after every reply would be slow and noisy. The Definition of Done covers it.
+- **Hooks that scan writes for secrets:** gitleaks in CI is the better control and is still planned (`ENGINEERING_WORKFLOW.md` §5).
+
+Hooks and deny rules are guardrails against mistakes, not security boundaries. They match the command text, so a command written in an unusual form (inside a script file, say) can get past them, and Read deny rules don't stop a shell command from reading a file. GitHub branch protection and CI remain the real controls. Personal overrides go in `.claude/settings.local.json`, which is git-ignored.
