@@ -161,9 +161,12 @@ Before proposing any new package, present: purpose, why existing code/platform c
 
 Skills never override this file. A skill suggesting a new library still needs the dependency review and owner approval.
 
-**Still planned** (each in its own reviewed PR, see `docs/AI_ENGINEERING.md`):
-- **Project skills:** `/adr`, `/dep-review`, `/new-feature`, `/threat-model`, `/explain`.
-- **Review agents:** `code-reviewer`, `security-reviewer`, `test-writer`. These are read-only and report findings.
-- **Enforcement:** hooks and `.claude/settings.json` to enforce the non-negotiable rules mechanically.
+**Project skills** (written for Arth, also in `.claude/skills/`): `/explain` (mentor mode), `/adr` (options → decision record), `/dep-review` (before any dependency change), `/research` (regulatory, store-policy and product evidence), `/handover` (session start and end).
+
+**Review agents** (`.claude/agents/`, read-only: no edit or shell tools): `financial-reviewer` (money, dates, balances, wording) and `security-reviewer` (`SECURITY_BASELINE.md`). Run the relevant one before opening a PR that touches its area; general bugs use the built-in `/code-review`. The owner decides on findings.
+
+**Enforcement:** `.claude/settings.json` and hooks that enforce the non-negotiable rules mechanically. Their status is in `docs/AI_ENGINEERING.md` §5.
+
+**Still planned** when first needed (see `docs/AI_ENGINEERING.md`): `/new-feature`, `/synthetic-data`, `test-writer`.
 
 Use read-only agents (e.g. Explore) for broad searches. Use editing agents only for independent tasks, each in its own worktree.
