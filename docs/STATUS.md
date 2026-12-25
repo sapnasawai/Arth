@@ -23,6 +23,7 @@
 | O7 | F2: partial payment | If ₹9,500 of a ₹10,000 bill is paid, is the bill paid, or is ₹500 still committed? | 2026-12-19 |
 | O8 | F2: changing a bill's amount | If the expected amount changes mid-month, does an already confirmed payment keep the amount it was matched against? | 2026-12-19 |
 | O9 | F2: a spend already logged | A user logs rent with quick-add and never marks the bill paid, so both count, which breaks "never counted twice". Claude proposes that "Mark paid" lets the user pick an existing spend as well as record a new one. | 2026-12-19 |
+| O10 | **Re-decide Scan & Pay (ADR 0005 step 1)** after the 2026-12-25 research | NPCI cl. 7.9 bars intent payments to P2P QRs and to offline non-verified merchants (most shop QRs), cl. 2.5 expects merchant apps, and cl. 2.8 forbids altering QR values. Options: **(a) Scan to log**: scan a QR only to pre-fill a spend, no payment started. **(b) Pass-through hand-off**: open the scanned `upi://` link unchanged and accept that most payments will fail; needs a lawyer's view (R7) first. **(c) Drop scanning for now** and prioritise Android notification capture (step 2). The camera-library choice (O1) waits on this. | 2026-12-25 |
 
 ## 3. Owner decisions not yet reflected in the docs they affect
 

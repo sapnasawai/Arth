@@ -192,6 +192,12 @@ export interface UpiPaymentRequest {
 }
 
 /**
+ * ⚠️ Not to be wired into the app until the owner re-decides Scan & Pay
+ * (ADR 0005 update, 2026-12-25). NPCI's UPI Consolidated Circular cl. 2.8 says
+ * QR and intent values must not be altered. Rebuilding the link and adding our
+ * own `tr` does exactly that. Cl. 7.9 also bars intent payments to P2P QRs and
+ * to offline non-verified merchants. See docs/research/REGULATORY_REGISTER.md R7.
+ *
  * The `upi://pay` link handed to the user's UPI app (GPay, PhonePe, Paytm…),
  * which shows the payment and asks for the UPI PIN. Arth never moves money.
  */
