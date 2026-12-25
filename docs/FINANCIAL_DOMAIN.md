@@ -31,6 +31,12 @@
 
 **Recurring bills** have an amount and a due day (1–31).
 
+**Captured spends** (ADR 0006) are parsed from allow-listed payment-app notifications:
+- **Storage:** they hold only amount (paise), payee text, posted time (UTC) and source app; never the raw text. They start `pending`.
+- **Pending ones count in no total and move no balance** (owner decision O11).
+- **Confirming one** creates an ordinary `expense`, with the **payment time** as `occurredAt` and the user-chosen category and account, atomically with its balance change (shared `insertExpenseWithBalance`).
+- **The parser is strict.** It needs exactly one validly grouped ₹ amount (no `k`/`lakh` multipliers, at most 2 decimals) and a spend word. It drops anything that hints at incoming money, requests, failures, reversals, cancellations, scheduled or AutoPay debits, or **transfers between the user's own accounts or card-bill payments** (see F1).
+
 ## 4. Derived numbers
 
 | Number | Definition | Code |
@@ -44,7 +50,7 @@
 
 These are tracked in `STATUS.md` §5. Each fix needs tests for the edge case named.
 
-- **F1. No transfers.** Moving money between the user's own accounts (paying a card bill, an ATM withdrawal, topping up a wallet) is neither spending nor income. Recording it as an expense counts the spend twice: once at the shop on the card, then again when the bill is paid. A `transfer` kind (from account → to account, excluded from spend) is needed before any import or auto-capture, because those sources are full of transfers.
+- **F1. No transfers.** Moving money between the user's own accounts (paying a card bill, an ATM withdrawal, topping up a wallet) is neither spending nor income. Recording it as an expense counts the spend twice: once at the shop on the card, then again when the bill is paid. A `transfer` kind (from account → to account, excluded from spend) is needed before any import or auto-capture, because those sources are full of transfers. *Mitigation since 2026-12-25 (notification capture, ADR 0006):* the parser **drops** likely transfers and card-bill payments instead of capturing them as spends. They're missed (the user can add them by hand), not double-counted, until a `transfer` kind exists.
 - **F2. Bills drop out on their due day whether or not they were paid.** `bill.dueDay > today` assumes that by the due day the payment has been logged as a transaction. If it wasn't, the bill vanishes from "upcoming" and the daily allowance **rises** that day, overstating safe-to-spend. If the user pays early and logs it, the bill is counted twice until the due day. That understates safe-to-spend, which is the safe direction. **Latent:** users can't create bills yet, and release builds start with no bills. **Decided direction (owner, 2026-12-19):**
   - "Paid" means the user confirmed it. Automatic matching may later suggest a payment, but never decides.
   - Unpaid bills stay committed until the end of the month and show as overdue after their due date.
@@ -55,7 +61,12 @@ These are tracked in `STATUS.md` §5. Each fix needs tests for the edge case nam
 - **F3. Due days 29–31.** In shorter months, `dueDay > today` stays true all month (for example, day 31 in a 30-day month). Clamp to the month's last day.
 - **F4. Balances are estimates.** A balance is a typed-in starting value plus logged spends. It drifts from the bank whenever a spend isn't logged. The UI calls it "Total available balance" without saying it's an estimate (see §6).
 - **F5. Refund timing.** A refund counts in the month it arrives, not the month of the purchase. This is common in budgeting apps, but it should be an explicit choice.
-- **Not yet relevant:** duplicate detection and reconciliation (no import yet), multi-currency, and splitting one payment across categories.
+- **Duplicate detection (captured spends):**
+  - Only an exact repeat (same app, amount and posted time) is dropped.
+  - The same amount within 2 minutes is **flagged** as a possible duplicate, and so is a hand-logged spend with the same amount within 15 minutes.
+  - Nothing is merged automatically.
+  - A spend logged by hand much later than the payment won't be flagged, so the review screen must say that.
+- **Not yet relevant:** reconciliation, multi-currency, and splitting one payment across categories.
 
 ## 6. Data provenance (rule going forward)
 
