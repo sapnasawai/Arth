@@ -15,7 +15,6 @@
 
 | # | Decision | Context | Since |
 |---|---|---|---|
-| O1 | Camera/QR library for Scan & Pay | `react-native-camera-kit` (1 package, both platforms) vs `react-native-vision-camera` (4 packages on Android). Claude leans to camera-kit. A full `/dep-review` is still needed. | 2026-12-19 |
 | O2 | Accept ADR 0005 (automatic capture) | Direction agreed in principle. Its regulatory claims are unverified (see `research/REGULATORY_REGISTER.md`). | 2026-12-19 |
 | O4 | Approve the planning docs | `PRODUCT_BRIEF`, `TECHNICAL_ARCHITECTURE`, `ENGINEERING_WORKFLOW`, `SECURITY_BASELINE`, `AI_ENGINEERING` and `LEARNING_ROADMAP` all still say "Draft for approval". | 2026-11-30 |
 | O5 | F2: bills unpaid at month end | Does last month's unpaid bill carry into the new month as overdue, or end with the month? | 2026-12-19 |
@@ -23,7 +22,10 @@
 | O7 | F2: partial payment | If ₹9,500 of a ₹10,000 bill is paid, is the bill paid, or is ₹500 still committed? | 2026-12-19 |
 | O8 | F2: changing a bill's amount | If the expected amount changes mid-month, does an already confirmed payment keep the amount it was matched against? | 2026-12-19 |
 | O9 | F2: a spend already logged | A user logs rent with quick-add and never marks the bill paid, so both count, which breaks "never counted twice". Claude proposes that "Mark paid" lets the user pick an existing spend as well as record a new one. | 2026-12-19 |
-| O10 | **Re-decide Scan & Pay (ADR 0005 step 1)** after the 2026-12-25 research | NPCI cl. 7.9 bars intent payments to P2P QRs and to offline non-verified merchants (most shop QRs), cl. 2.5 expects merchant apps, and cl. 2.8 forbids altering QR values. Options: **(a) Scan to log**: scan a QR only to pre-fill a spend, no payment started. **(b) Pass-through hand-off**: open the scanned `upi://` link unchanged and accept that most payments will fail; needs a lawyer's view (R7) first. **(c) Drop scanning for now** and prioritise Android notification capture (step 2). The camera-library choice (O1) waits on this. | 2026-12-25 |
+| O11 | **Captured spends: confirm or auto-add?** (ADR 0006) | **(a) Review list:** captured spends wait for a one-tap confirm before they count. **(b) Auto-add with undo:** they count immediately, marked "auto-captured". Claude recommends **(a) for the first version**: the parser is new, real formats are unknown, and (a) matches the bills rule "paid only when the user confirms". Switch to (b) once the parser has proven accurate. | 2026-12-25 |
+| O12 | Hand-over from the native listener to the app (ADR 0006) | Proposed: a Keystore-encrypted native queue, drained and parsed in TypeScript when the app opens. The fallback is parsing in Kotlin. Mostly technical; the owner may defer to Claude. | 2026-12-25 |
+| O13 | Which apps' notifications to read, first version (ADR 0006) | Proposed: Google Pay, PhonePe, Paytm and BHIM, plus bank apps later. Package names are still to be verified from their Play Store pages. Fewer apps means less access and a stronger privacy story. | 2026-12-25 |
+| O14 | Real-format coverage | Can the owner provide **format templates** from their own phone, rewritten with fake amounts and names, so the parser knows real layouts? Real notification text must never enter the repo. | 2026-12-25 |
 
 ## 3. Owner decisions not yet reflected in the docs they affect
 
@@ -41,6 +43,12 @@ Until now these lived only in Claude's machine-local memory. They're recorded he
   - Monthly bills only, for the first version.
   - A bill payment counts toward the overall budget and the bill's category, and is never counted twice.
   - These become an ADR when the fix is designed.
+- **2026-12-25, Scan & Pay paused (O10 → option c):**
+  - NPCI's UPI Consolidated Circular bars intent payments to P2P QRs and to offline non-verified merchants (cl. 7.9). See `research/REGULATORY_REGISTER.md` R7.
+  - The owner chose to **pause Scan & Pay** and make **Android notification capture** (ADR 0005 step 2) the next automatic feature.
+  - The camera/QR library decision (former O1) is no longer needed for now.
+  - `buildUpiPaymentUrl` stays unwired.
+  - Step 2 starts with `/research` on Play's notification-access rules (P5), then a design ADR.
 - **Lesson:** prefer unstacked PRs. Stacked PRs #5–#7 merged into their base branches and needed recovery PR #8 (already in `CLAUDE.md`).
 
 ## 4. Documentation conflicts
