@@ -6,7 +6,7 @@
 
 > **Update 2026-12-25: research changes step 1.** NPCI's UPI Consolidated Circular (18 Sep 2026) bars intent payments to personal (P2P) QRs and to offline non-verified merchants (cl. 7.9). It also expects intents to come from a merchant's own app (cl. 2.5) and forbids altering QR and intent values (cl. 2.8). So the "Pay via Arth" hand-off would be **declined for most QRs people scan**, and rebuilding the link (as `buildUpiPaymentUrl` does) conflicts with cl. 2.8. Whether Arth would be operating a payment system is `needs-lawyer`. Details are in `docs/research/REGULATORY_REGISTER.md` (R7, Q3, Q5).
 >
-> **The owner must re-decide step 1.** The options are in that file and in `STATUS.md` §2. Steps 2–4 are unaffected so far.
+> **Owner decision 2026-12-25:** step 1 (Scan & Pay) is **paused**. Step 2 (Android notification capture) is next, after `/research` on Play's notification-access policy (P5) and its own design ADR. Steps 3–4 are unchanged.
 
 ## Context
 
