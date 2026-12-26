@@ -61,7 +61,10 @@ export function MonthlySummaryView({
     paise < 0 && !hidden ? `${formatInr(-paise)} refunded` : inr(paise);
   const current = monthKeyOf(now);
   const first = earliestMonth(transactions) ?? current;
-  const [month, setMonth] = useState<MonthKey>(current);
+  const [selected, setSelected] = useState<MonthKey>(current);
+  // If the device clock moves back while the screen is open, the selected
+  // month could be "in the future"; show the current month instead.
+  const month = selected > current ? current : selected;
   const canGoBack = month > first;
   const canGoForward = month < current;
 
@@ -71,10 +74,20 @@ export function MonthlySummaryView({
         ignoreMerchants: CATEGORY_IDS.map(categoryLabel),
       })
     : [];
-  const versus = a.partial ? 'the same days last month' : 'last month';
+  // What the month is compared with, after "than"/"as", and as a time phrase.
+  const versus = !a.partial
+    ? 'last month'
+    : a.previousWhole
+    ? `all of ${monthAbbr(a.previousMonth)}`
+    : 'the same days last month';
+  const over = versus === 'last month' ? versus : `over ${versus}`;
 
   function changeText(amount: number, previous: number): string {
-    if (previous <= 0) {
+    if (previous < 0) {
+      // Last time this was a net refund: a "more/less" comparison means nothing.
+      return `${inr(-previous)} refunded ${over}`;
+    }
+    if (previous === 0) {
       return amount > 0 ? `none ${versus}` : '';
     }
     const diff = amount - previous;
@@ -86,19 +99,23 @@ export function MonthlySummaryView({
     } than ${versus}`;
   }
 
-  const spentLine =
-    a.previousSpent <= 0
-      ? `Nothing was logged for ${versus}.`
-      : `Spent ${changeText(a.spent, a.previousSpent)} (${inr(
-          a.previousSpent,
-        )}).`;
+  const spentLine = !a.previousHasRecords
+    ? `No spending logged ${over}.`
+    : a.previousSpent < 0
+    ? `${inr(-a.previousSpent)} refunded ${over}.`
+    : a.previousSpent === 0
+    ? `Spends and refunds cancelled out ${over}.`
+    : `Spent ${changeText(a.spent, a.previousSpent)} (${inr(
+        a.previousSpent,
+      )}).`;
+
+  // Never "0%" next to a real amount.
+  const percent = (share: number) =>
+    share > 0 && share < 0.005 ? '<1%' : `${Math.round(share * 100)}%`;
 
   const categoryCaption = (c: AnalyticsCategory) =>
     c.net > 0
-      ? [
-          `${Math.round(c.share * 100)}% of spending`,
-          changeText(c.net, c.previous),
-        ]
+      ? [`${percent(c.share)} of spending`, changeText(c.net, c.previous)]
           .filter(Boolean)
           .join(' · ')
       : `${inr(-c.net)} refunded`;
@@ -162,7 +179,7 @@ export function MonthlySummaryView({
           'Previous month',
           '‹',
           canGoBack,
-          () => setMonth(m => shiftMonth(m, -1)),
+          () => setSelected(shiftMonth(month, -1)),
           'month-previous',
         )}
         <Text
@@ -177,7 +194,7 @@ export function MonthlySummaryView({
           'Next month',
           '›',
           canGoForward,
-          () => setMonth(m => shiftMonth(m, 1)),
+          () => setSelected(shiftMonth(month, 1)),
           'month-next',
         )}
       </View>

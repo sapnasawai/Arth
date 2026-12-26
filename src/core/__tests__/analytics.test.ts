@@ -189,6 +189,65 @@ describe('monthAnalytics', () => {
     );
   });
 
+  it('uses the same 1st-to-today window for the current month everywhere', () => {
+    const a = monthAnalytics(
+      [
+        spend(5_000_00, at('2026-12-10')),
+        income(1_000_00, at('2026-12-01')),
+        // Dated later this month (e.g. a clock ahead): not "so far" anywhere.
+        spend(20_000_00, at('2026-12-20')),
+        income(9_000_00, at('2026-12-28')),
+      ],
+      '2026-12',
+      NOW,
+    );
+    expect(a.spent).toBe(5_000_00);
+    expect(a.trend[5]).toEqual({
+      month: '2026-12',
+      spent: a.spent,
+      income: a.income,
+    });
+    expect(a.trend[5].income).toBe(1_000_00);
+  });
+
+  it('says whether the compared window had any records and was a whole month', () => {
+    const none = monthAnalytics(
+      [spend(100_00, at('2026-12-02'))],
+      '2026-12',
+      NOW,
+    );
+    expect(none).toMatchObject({
+      previousMonth: '2026-11',
+      previousWhole: false,
+      previousHasRecords: false,
+      previousSpent: 0,
+    });
+    const cancelled = monthAnalytics(
+      [spend(100_00, at('2026-11-02')), refund(100_00, at('2026-11-03'))],
+      '2026-12',
+      NOW,
+    );
+    expect(cancelled).toMatchObject({
+      previousHasRecords: true,
+      previousSpent: 0,
+    });
+    // Income alone is not spending activity.
+    expect(
+      monthAnalytics([income(100_00, at('2026-11-02'))], '2026-12', NOW)
+        .previousHasRecords,
+    ).toBe(false);
+    expect(monthAnalytics([], '2026-11', NOW).previousWhole).toBe(true);
+    expect(
+      monthAnalytics([], '2027-03', '2027-03-31T10:00:00Z').previousWhole,
+    ).toBe(true);
+    expect(
+      monthAnalytics([], '2027-03', '2027-03-28T10:00:00Z').previousWhole,
+    ).toBe(true); // 28 Feb is February's last day
+    expect(
+      monthAnalytics([], '2027-03', '2027-03-27T10:00:00Z').previousWhole,
+    ).toBe(false);
+  });
+
   it('compares a past full month with the whole previous month', () => {
     const a = monthAnalytics(
       [

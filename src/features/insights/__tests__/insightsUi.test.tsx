@@ -239,6 +239,84 @@ describe('MonthlySummaryView', () => {
     ).toBeTruthy();
   });
 
+  it('words the comparison honestly when last month had no spends, only refunds, or a clamped window', async () => {
+    const empty = await mount(
+      <MonthlySummaryView
+        transactions={[tx('e1', 100_00, '2026-12-05')]}
+        now={NOW}
+      />,
+    );
+    expect(empty.text()).toContain(
+      'No spending logged over the same days last month.',
+    );
+
+    const refunded = await mount(
+      <MonthlySummaryView
+        transactions={[
+          tx('e1', 300_00, '2026-12-05'),
+          tx('r1', 200_00, '2026-11-05', 'refund'),
+        ]}
+        now={NOW}
+      />,
+    );
+    expect(refunded.text()).toContain(
+      '₹200 refunded over the same days last month.',
+    );
+    // The category was a net refund last time: no "none last month".
+    expect(
+      refunded.r.root.find(n => n.props.testID === 'category-food').props
+        .accessibilityLabel,
+    ).toBe(
+      'Food & dining, ₹300, 100% of spending · ₹200 refunded over the same days last month',
+    );
+
+    // 31 March 2027 compares all 28 days of February.
+    const clamped = await mount(
+      <MonthlySummaryView
+        transactions={[
+          tx('e1', 300_00, '2027-03-05'),
+          tx('e2', 100_00, '2027-02-27'),
+        ]}
+        now="2027-03-31T10:00:00Z"
+      />,
+    );
+    expect(clamped.text()).toContain('₹200 more than all of Feb');
+  });
+
+  it('shows "<1%" instead of 0% for a tiny but real share', async () => {
+    const { text } = await mount(
+      <MonthlySummaryView
+        transactions={[
+          tx('e1', 50_000_00, '2026-12-05'),
+          tx('e2', 10_00, '2026-12-06', 'expense', 'transport'),
+        ]}
+        now={NOW}
+      />,
+    );
+    expect(text()).toContain('<1% of spending');
+    expect(text()).toContain('100% of spending');
+    expect(text()).not.toMatch(/(^|[^\d])0% of spending/m);
+  });
+
+  it('falls back to the current month if the clock moves back a month', async () => {
+    const transactions = [tx('e1', 100_00, '2026-11-05')];
+    const { r } = await mount(
+      <MonthlySummaryView transactions={transactions} now={NOW} />,
+    );
+    expect(title(r)).toBe('Dec 2026');
+    await ReactTestRenderer.act(async () =>
+      r.update(
+        <ThemeProvider scheme="light">
+          <MonthlySummaryView
+            transactions={transactions}
+            now="2026-11-20T08:30:00Z"
+          />
+        </ThemeProvider>,
+      ),
+    );
+    expect(title(r)).toBe('Nov 2026');
+  });
+
   it('never claims overspending when no income has been logged', async () => {
     const { text } = await mount(
       <MonthlySummaryView

@@ -54,6 +54,16 @@ export interface MonthAnalytics {
   previousSpent: Paise;
   /** True when only the same days of the previous month are compared. */
   partial: boolean;
+  /** The month compared against. */
+  previousMonth: MonthKey;
+  /**
+   * True when the whole previous month is compared: always for a past month,
+   * and for the current one once today is past the previous month's last day
+   * (31 March compares all of February).
+   */
+  previousWhole: boolean;
+  /** Whether the compared window has any expense or refund at all. */
+  previousHasRecords: boolean;
   /** Net-positive categories largest first, then net-refunded ones. */
   categories: AnalyticsCategory[];
   /** Every day of the month, 1 to its last day. */
@@ -163,6 +173,13 @@ export function monthAnalytics(
   const previousDay = isCurrent
     ? Math.min(throughDay, previousLength)
     : previousLength;
+  const previousWhole = previousDay === previousLength;
+  const previousHasRecords = transactions.some(
+    tx =>
+      tx.kind !== 'income' &&
+      monthKeyOf(tx.occurredAt) === previousMonth &&
+      toIstDate(tx.occurredAt).day <= previousDay,
+  );
   const current = netByCategory(transactions, month, throughDay);
   const previous = netByCategory(transactions, previousMonth, previousDay);
 
@@ -220,11 +237,13 @@ export function monthAnalytics(
     shiftMonth(month, i - (TREND_MONTHS - 1)),
   );
   const totals = trendMonths.map(key => monthlyTotals(transactions, key));
-  const trend = trendMonths.map((key, i) => ({
-    month: key,
-    spent: totals[i].expenses,
-    income: totals[i].income,
-  }));
+  const trend = trendMonths.map((key, i) =>
+    // The current month uses the same 1st-to-today window as the totals, so
+    // "so far" is one number everywhere on the screen.
+    key === currentMonth
+      ? { month: key, spent: summary.spent, income: summary.income }
+      : { month: key, spent: totals[i].expenses, income: totals[i].income },
+  );
 
   return {
     month,
@@ -235,6 +254,9 @@ export function monthAnalytics(
     leftOver: summary.leftOver,
     previousSpent: summary.previousSpent,
     partial: summary.partial,
+    previousMonth,
+    previousWhole,
+    previousHasRecords,
     categories,
     daily,
     highestDay,
