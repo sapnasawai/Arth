@@ -15,6 +15,11 @@ describe('guard-bash checkCommand', () => {
     'npm test && git push origin main',
     'gh pr merge 16 --squash',
     'gh api -X PUT repos/o/r/pulls/16/merge',
+    'gh pr merge 16 --auto --merge',
+    'gh pr edit 16 --add-label owner-approved',
+    'gh pr edit 16 --add-label "auto-merge,owner-approved"',
+    'gh api -X POST repos/o/r/issues/16/labels -f "labels[]=owner-approved"',
+    'gh label create owner-approved',
   ])('blocks %s', command => {
     expect(checkCommand(command, 'feat/x')).not.toBeNull();
   });
@@ -31,6 +36,8 @@ describe('guard-bash checkCommand', () => {
     'git log origin/main --oneline',
     'gh pr view 16',
     'gh pr create --draft --title "docs: x"',
+    'gh pr edit 16 --add-label auto-merge',
+    'gh pr list --label owner-approved',
     'echo maintenance',
     'git commit -m "docs: explain why we never push origin main"',
   ])('allows %s', command => {

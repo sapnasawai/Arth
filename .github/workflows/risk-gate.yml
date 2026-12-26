@@ -1,0 +1,89 @@
+name: Risk gate
+
+# Decides, from the files a PR changes, whether it may merge without the
+# owner. Low risk: may auto-merge once CI passes, if labelled `auto-merge`.
+# High risk (money logic, storage, security, native, dependencies, CI, agent
+# rules): needs the owner's `owner-approved` label. See scripts/riskPaths.js.
+#
+# pull_request_target runs THIS FILE AS IT IS ON MAIN, so a PR can't weaken
+# its own gate. It never checks out or runs code from the PR: it only reads
+# the PR's file list and labels through the API.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, labeled, unlabeled, ready_for_review]
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: risk-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    name: Risk gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      risk: ${{ steps.classify.outputs.risk }}
+      passes: ${{ steps.classify.outputs.passes }}
+    steps:
+      - name: Checkout main (never the PR's code)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Classify changed files
+        id: classify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: |
+          # Renames count both paths: moving a file out of src/core is a change to src/core.
+          gh api "repos/$REPO/pulls/$PR/files" --paginate \
+            --jq '.[] | .filename, (.previous_filename // empty)' > "$RUNNER_TEMP/files.txt"
+          result=$(node scripts/riskPaths.js "$RUNNER_TEMP/files.txt" "$LABELS")
+          risk=$(echo "$result" | jq -r .risk)
+          passes=$(echo "$result" | jq -r .passes)
+          echo "risk=$risk" >> "$GITHUB_OUTPUT"
+          echo "passes=$passes" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Risk: $risk"
+            echo "$result" | jq -r '.reasons | if length > 0 then "High-risk files:\n" + (map("- `" + . + "`") | join("\n")) else "Only low-risk files changed." end'
+            if [ "$passes" != "true" ]; then
+              echo
+              echo "This PR needs the owner's review. The owner adds the \`owner-approved\` label after reviewing."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$passes" != "true" ]; then
+            echo "::error::High-risk PR: needs the owner-approved label after the owner reviews it."
+            exit 1
+          fi
+
+  enable-auto-merge:
+    name: Enable auto-merge (low risk only)
+    needs: gate
+    # Only same-repo, non-draft, low-risk PRs that someone labelled auto-merge.
+    if: >-
+      needs.gate.outputs.risk == 'low' &&
+      contains(github.event.pull_request.labels.*.name, 'auto-merge') &&
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Turn on GitHub auto-merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        # GitHub still waits for every required check (CI, Risk gate) before merging.
+        run: gh pr merge "$PR" --repo "$REPO" --auto --merge
