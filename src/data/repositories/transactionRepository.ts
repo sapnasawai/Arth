@@ -74,6 +74,32 @@ async function applyExpenseToBalance(
   );
 }
 
+/**
+ * Inserts an expense and moves its account balance, inside a transaction the
+ * caller already holds. Shared by quick-add and by confirming a captured spend,
+ * so both follow exactly the same money rules.
+ */
+export async function insertExpenseWithBalance(
+  sql: SqlExecutor,
+  expense: NewExpense,
+  createdAt: string,
+): Promise<Expense> {
+  const { amount, merchant } = validated(expense);
+  const tx: Expense = {
+    id: newId(),
+    accountId: expense.accountId,
+    currency: 'INR',
+    kind: 'expense',
+    amount,
+    categoryId: expense.categoryId,
+    merchant,
+    occurredAt: expense.occurredAt,
+  };
+  await applyExpenseToBalance(sql, expense.accountId, amount, 1);
+  await insertTransaction(sql, tx, createdAt);
+  return tx;
+}
+
 async function loadExpense(sql: SqlExecutor, id: string): Promise<Expense> {
   const row = (
     await sql.execute('SELECT * FROM transactions WHERE id = ?', [id])
@@ -137,25 +163,14 @@ export function createTransactionRepository(
     },
 
     async addExpense(expense) {
-      const { amount, merchant } = validated(expense);
-      const tx: Transaction = {
-        id: newId(),
-        accountId: expense.accountId,
-        currency: 'INR',
-        kind: 'expense',
-        amount,
-        categoryId: expense.categoryId,
-        merchant,
-        occurredAt: expense.occurredAt,
-      };
-
+      validated(expense); // fail fast, before opening the database
       const db = await getDb();
+      let saved: Expense | undefined;
       // Record the spend and move the account balance together, or not at all.
       await db.transaction(async sql => {
-        await applyExpenseToBalance(sql, expense.accountId, amount, 1);
-        await insertTransaction(sql, tx, now());
+        saved = await insertExpenseWithBalance(sql, expense, now());
       });
-      return tx;
+      return saved as Expense;
     },
 
     async getExpense(id) {

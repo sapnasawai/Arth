@@ -22,10 +22,7 @@
 | O7 | F2: partial payment | If ₹9,500 of a ₹10,000 bill is paid, is the bill paid, or is ₹500 still committed? | 2026-12-19 |
 | O8 | F2: changing a bill's amount | If the expected amount changes mid-month, does an already confirmed payment keep the amount it was matched against? | 2026-12-19 |
 | O9 | F2: a spend already logged | A user logs rent with quick-add and never marks the bill paid, so both count, which breaks "never counted twice". Claude proposes that "Mark paid" lets the user pick an existing spend as well as record a new one. | 2026-12-19 |
-| O11 | **Captured spends: confirm or auto-add?** (ADR 0006) | **(a) Review list:** captured spends wait for a one-tap confirm before they count. **(b) Auto-add with undo:** they count immediately, marked "auto-captured". Claude recommends **(a) for the first version**: the parser is new, real formats are unknown, and (a) matches the bills rule "paid only when the user confirms". Switch to (b) once the parser has proven accurate. | 2026-12-25 |
-| O12 | Hand-over from the native listener to the app (ADR 0006) | Proposed: a Keystore-encrypted native queue, drained and parsed in TypeScript when the app opens. The fallback is parsing in Kotlin. Mostly technical; the owner may defer to Claude. | 2026-12-25 |
-| O13 | Which apps' notifications to read, first version (ADR 0006) | Proposed: Google Pay, PhonePe, Paytm and BHIM, plus bank apps later. Package names are still to be verified from their Play Store pages. Fewer apps means less access and a stronger privacy story. | 2026-12-25 |
-| O14 | Real-format coverage | Can the owner provide **format templates** from their own phone, rewritten with fake amounts and names, so the parser knows real layouts? Real notification text must never enter the repo. | 2026-12-25 |
+| O14 | **Owner action:** real-format coverage | Can the owner provide **format templates** from their own phone, rewritten with fake amounts and names, so the parser knows real layouts? Real notification text must never enter the repo. | 2026-12-25 |
 
 ## 3. Owner decisions not yet reflected in the docs they affect
 
@@ -49,6 +46,11 @@ Until now these lived only in Claude's machine-local memory. They're recorded he
   - The camera/QR library decision (former O1) is no longer needed for now.
   - `buildUpiPaymentUrl` stays unwired.
   - Step 2 starts with `/research` on Play's notification-access rules (P5), then a design ADR.
+- **2026-12-25, notification capture design (ADR 0006 accepted with Claude's recommendations):**
+  - **O11:** captured spends wait in a review list for a one-tap confirm, and count in no total until confirmed. Revisit auto-add once the parser has proven accurate.
+  - **O12:** a Keystore-encrypted native queue, parsed in TypeScript when the app opens.
+  - **O13:** the first version reads only Google Pay, PhonePe, Paytm and BHIM. Package names were verified on Google Play on 2026-12-25.
+  - **O14:** the owner will provide format templates with fake values. Until then, the parser's phrasings are assumptions.
 - **Lesson:** prefer unstacked PRs. Stacked PRs #5–#7 merged into their base branches and needed recovery PR #8 (already in `CLAUDE.md`).
 
 ## 4. Documentation conflicts

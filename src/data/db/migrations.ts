@@ -48,6 +48,25 @@ export const MIGRATIONS: readonly string[][] = [
       value TEXT NOT NULL
     )`,
   ],
+  // 2 — Spends captured from payment notifications (ADR 0006). Only parsed
+  // fields are kept; the raw notification text is never stored.
+  [
+    `CREATE TABLE captured_spends (
+      id TEXT PRIMARY KEY NOT NULL,
+      source_package TEXT NOT NULL,
+      amount_paise INTEGER NOT NULL
+        CHECK (typeof(amount_paise) = 'integer' AND amount_paise > 0),
+      payee TEXT,
+      posted_at TEXT NOT NULL,
+      status TEXT NOT NULL CHECK (status IN ('pending', 'confirmed', 'dismissed')),
+      transaction_id TEXT REFERENCES transactions (id) ON DELETE SET NULL,
+      created_at TEXT NOT NULL,
+      -- Only a confirmed capture points at a transaction (which may later be
+      -- deleted by the user, leaving NULL).
+      CHECK (status = 'confirmed' OR transaction_id IS NULL)
+    )`,
+    'CREATE INDEX captured_spends_status ON captured_spends (status, posted_at)',
+  ],
 ];
 
 /** Brings the schema up to date. Each migration runs in its own transaction. */

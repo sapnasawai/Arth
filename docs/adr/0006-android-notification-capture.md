@@ -1,6 +1,6 @@
 # 0006. Android notification capture: design
 
-- **Status:** Proposed. Waiting on owner decisions O11–O14 in `docs/STATUS.md` §2.
+- **Status:** Accepted on 2026-12-25. The owner took the recommendations for O11–O13 (see `docs/STATUS.md` §3). O14 (format templates) is an open owner action.
 - **Date:** 2026-12-25
 - **Deciders:** Sapna Sawai (owner), with Claude as reviewer
 - **Builds on:** ADR 0005 step 2 (the owner chose it on 2026-12-25), ADR 0004 (encrypted storage), and `research/PUBLISHING_READINESS.md` P5 (go with conditions).
@@ -32,7 +32,12 @@ Constraints from the research:
    - Handles redacted or empty text (Android 15).
    - Payee names from notifications are display text, not verified identities.
 4. **Confirmation (decision O11).** Captured spends either wait in a "Review" list for a one-tap confirm, or are added automatically with an easy undo. See O11 for the recommendation.
-5. **Duplicates.** One payment can produce notifications from both the UPI app and the bank app. Items with the same amount within a short window are treated as one payment. A captured spend that matches a manually logged one (same amount and time window) is offered as "already logged?" and never silently double-counted.
+5. **Duplicates (revised 2026-12-25 after the financial review, before this ADR was merged).**
+   - **Only exact repeats are dropped:** the same app, amount and posted time, as when a notification is re-posted or the listener reconnects.
+   - **The same amount moments apart is kept and flagged** as a possible duplicate, because two genuine ₹20 chais can be 90 seconds apart. The original "treat as one payment" rule would have silently under-counted.
+   - A capture matching a hand-logged spend (same amount within 15 minutes) is offered as "already logged?".
+   - Nothing is ever merged automatically.
+   - **Transfers and card-bill payments** are dropped by the parser until a `transfer` kind exists (`FINANCIAL_DOMAIN.md` F1).
 6. **Consent flow.**
    - The feature is off by default and offered in normal use (for example after a few manual entries, and in Settings).
    - A dedicated disclosure screen names the apps it reads from, what it extracts, that it stays only on this phone, and how to turn it off.
@@ -47,6 +52,27 @@ Constraints from the research:
    - Debug builds also allow notifications from `com.android.shell`, so synthetic notifications posted with `adb shell cmd notification post …` exercise the full path on the emulator.
    - Parser fixtures are written by hand from **format templates with fake values**.
    - Real payment notifications are never copied into the repo, logs or fixtures.
+
+### Requirements for the native listener (from the security review, 2026-12-25)
+
+The TypeScript half (parser, `captured_spends`, capture repository) landed first. The Kotlin half must also:
+
+1. **Allow-list on the system package name.** Check `StatusBarNotification.getPackageName()` before reading any extras. Never check anything taken from the notification's content.
+2. **Debug test source:** `com.android.shell` is allowed only when both `BuildConfig.DEBUG` and `__DEV__` are true. Native code never rewrites a package name.
+3. **Drop notifications that carry other people's text:** chat notifications (`CATEGORY_MESSAGE` or MessagingStyle), group summaries, and ongoing or progress notifications. Pass the channel ID and category across the bridge if possible, so a later version can allow-list by channel.
+4. **The queue:**
+   - Encrypt it with a non-exportable Keystore key, in no-backup storage.
+   - Add `dataExtractionRules` that exclude both the queue and the database.
+   - Cap the number of entries and add a time limit.
+   - Delete an item only after ingest has committed.
+5. **Send clean data:** cap title and text natively at 500 characters each, and send `postedAt` as UTC ISO-8601 with milliseconds.
+6. **Redacted text** is passed through as empty. Never try to recover it another way, such as accessibility or extra extras.
+7. **No logging** of notification content or parsed fields anywhere: Logcat, crash reports or analytics, and not in debug builds either.
+8. **Declarations:**
+   - `BIND_NOTIFICATION_LISTENER_SERVICE` on a correctly exported service, called out in the PR for Data safety and the disclosure screen.
+   - Verify behaviour with restricted settings.
+   - The consent screen comes before any access.
+9. **Third-party data:** if payee or merchant text ever reaches an AI feature or a backend, treat it as untrusted input and as third-party personal data.
 
 ## Alternatives considered
 
