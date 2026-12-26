@@ -239,3 +239,21 @@ describe('parsePaymentNotification — security review', () => {
     ).toBe('टेस्ट दुकान');
   });
 });
+
+describe('parsePaymentNotification — adb test source', () => {
+  const fromShell = note(
+    '₹20 paid to Test Cafe',
+    'Payment',
+    'com.android.shell',
+  );
+
+  it('is rejected by default (release builds)', () => {
+    expect(parsePaymentNotification(fromShell)).toBeNull();
+  });
+
+  it('is accepted only when the caller opts in (development builds)', () => {
+    expect(
+      parsePaymentNotification(fromShell, { allowTestSource: true }),
+    ).toMatchObject({ sourcePackage: 'com.android.shell', amount: 20_00 });
+  });
+});

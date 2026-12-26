@@ -8,6 +8,7 @@
       android:icon="@mipmap/ic_launcher"
       android:roundIcon="@mipmap/ic_launcher_round"
       android:allowBackup="false"
+      android:dataExtractionRules="@xml/data_extraction_rules"
       android:theme="@style/AppTheme"
       android:usesCleartextTraffic="${usesCleartextTraffic}"
       android:supportsRtl="true">
@@ -23,5 +24,23 @@
             <category android:name="android.intent.category.LAUNCHER" />
         </intent-filter>
       </activity>
+      <!--
+        Notification capture (ADR 0006). Only the system can bind it (the
+        BIND permission), and only after the user grants access in settings.
+        default_filter_types keeps conversations and ongoing notifications
+        from being delivered at all on Android 12+.
+      -->
+      <service
+        android:name=".capture.CaptureListenerService"
+        android:label="@string/app_name"
+        android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+        android:exported="true">
+        <intent-filter>
+          <action android:name="android.service.notification.NotificationListenerService" />
+        </intent-filter>
+        <meta-data
+          android:name="android.service.notification.default_filter_types"
+          android:value="alerting|silent" />
+      </service>
     </application>
 </manifest>

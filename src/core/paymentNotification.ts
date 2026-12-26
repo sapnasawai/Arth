@@ -14,9 +14,35 @@ export const CAPTURE_SOURCES: Readonly<Record<string, string>> = Object.freeze({
   'in.org.npci.upiapp': 'BHIM',
 });
 
+/**
+ * `adb shell cmd notification post` posts as this package. Accepted only when
+ * the caller opts in — development builds — so synthetic notifications can
+ * drive tests without real payment apps (ADR 0006 §8). Never in release.
+ */
+export const TEST_SOURCE = 'com.android.shell';
+
+export interface CaptureOptions {
+  /** Accept TEST_SOURCE. Pass `__DEV__`; defaults to false. */
+  allowTestSource?: boolean;
+}
+
 /** Own-key lookup: `in` would also accept prototype keys like "constructor". */
-export function isCaptureSource(packageName: string): boolean {
-  return Object.prototype.hasOwnProperty.call(CAPTURE_SOURCES, packageName);
+export function isCaptureSource(
+  packageName: string,
+  { allowTestSource = false }: CaptureOptions = {},
+): boolean {
+  return (
+    Object.prototype.hasOwnProperty.call(CAPTURE_SOURCES, packageName) ||
+    (allowTestSource && packageName === TEST_SOURCE)
+  );
+}
+
+/** Display name for a stored source package. */
+export function captureSourceName(packageName: string): string {
+  if (Object.prototype.hasOwnProperty.call(CAPTURE_SOURCES, packageName)) {
+    return CAPTURE_SOURCES[packageName];
+  }
+  return packageName === TEST_SOURCE ? 'Test notification' : packageName;
 }
 
 /** Per-field cap applied before any processing of untrusted text. */
@@ -96,6 +122,7 @@ function toPaise(digits: string): Paise | null {
  */
 export function parsePaymentNotification(
   raw: RawNotification,
+  options: CaptureOptions = {},
 ): CapturedSpend | null {
   // This crosses the native bridge, so the declared type isn't trusted.
   const fields: unknown[] = [
@@ -110,7 +137,7 @@ export function parsePaymentNotification(
   const postedMs = ISO_INSTANT.test(raw.postedAt)
     ? Date.parse(raw.postedAt)
     : Number.NaN;
-  if (!isCaptureSource(raw.packageName) || Number.isNaN(postedMs)) {
+  if (!isCaptureSource(raw.packageName, options) || Number.isNaN(postedMs)) {
     return null;
   }
   if (raw.title.length > MAX_FIELD_CHARS || raw.text.length > MAX_FIELD_CHARS) {
