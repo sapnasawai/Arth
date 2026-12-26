@@ -190,6 +190,13 @@ export function createCaptureRepository(
           throw new RangeError('No pending capture with that id');
         }
         const capture = rowToCapture(row);
+        // When it was paid, not when confirmed, but never later than now: a
+        // phone clock slightly ahead (ingest allows MAX_FUTURE_MS) must not
+        // create a spend dated in the future, which "so far" totals skip.
+        const confirmedAt = now();
+        const occurredAt = new Date(
+          Math.min(Date.parse(capture.postedAt), Date.parse(confirmedAt)),
+        ).toISOString();
         const expense = await insertExpenseWithBalance(
           sql,
           {
@@ -197,9 +204,9 @@ export function createCaptureRepository(
             categoryId: details.categoryId,
             accountId: details.accountId,
             merchant: details.merchant,
-            occurredAt: capture.postedAt, // when it was paid, not when confirmed
+            occurredAt,
           },
-          now(),
+          confirmedAt,
         );
         await sql.execute(
           "UPDATE captured_spends SET status = 'confirmed', transaction_id = ?, payee = NULL WHERE id = ?",
