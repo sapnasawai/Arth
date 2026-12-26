@@ -137,3 +137,12 @@ export async function setSetting(
     [key, value],
   );
 }
+
+/**
+ * The stored monthly budget, or null when unset or not a valid positive
+ * amount. Shared by Home and Budgets so both read the same value the same way.
+ */
+export function parseStoredBudget(value: unknown): number | null {
+  const parsed = value == null ? NaN : Number(value);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+}

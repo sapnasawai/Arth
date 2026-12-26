@@ -33,6 +33,19 @@ export interface DashboardModel {
   recent: Transaction[];
 }
 
+/**
+ * Bills still to come this month. A bill counts as upcoming until its due
+ * day; on or after that day the payment shows up as a transaction instead.
+ * Shared with Budgets so both screens commit the same bills.
+ */
+export function upcomingBillsFor(
+  bills: readonly RecurringBill[],
+  now: string,
+): RecurringBill[] {
+  const today = toIstDate(now).day;
+  return bills.filter(bill => bill.dueDay > today);
+}
+
 const TOP_CATEGORIES = 5;
 const RECENT_COUNT = 5;
 const MONTHS_SHOWN = 6;
@@ -46,12 +59,9 @@ export function buildDashboardModel(
   now: string,
 ): DashboardModel {
   const month = monthKeyOf(now);
-  const today = toIstDate(now).day;
   const thisMonth = monthlyTotals(data.transactions, month);
 
-  // A bill counts as upcoming until its due day; on or after that day the
-  // payment shows up as a transaction instead.
-  const upcomingBills = data.recurringBills.filter(bill => bill.dueDay > today);
+  const upcomingBills = upcomingBillsFor(data.recurringBills, now);
   const upcomingBillsTotal = sumPaise(upcomingBills.map(bill => bill.amount));
 
   const committed = thisMonth.expenses + upcomingBillsTotal;

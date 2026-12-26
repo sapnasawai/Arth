@@ -43,8 +43,11 @@
 |---|---|---|
 | Total available balance | Sum of bank + cash + wallet balances. Card dues are shown separately and **not** subtracted (owner decision, 2026-11-30). | `summariseBalances` |
 | Spent this month | Expenses − refunds in the current IST month. Can be negative. | `monthlyTotals` |
-| Upcoming bills | Recurring bills whose due day is **after** today | `buildDashboardModel` |
-| **Daily allowance** (headline) | `floor((monthly budget − spent this month − upcoming bills) ÷ days remaining)`. Days remaining includes today. At or over budget, it returns `limit_reached` with the amount over. | `calculateDailyAllowance` |
+| Upcoming bills | Recurring bills whose due day is **after** today | `upcomingBillsFor` (shared by Home and Budgets) |
+| **Daily allowance** (headline) | `floor((monthly budget − spent this month − upcoming bills) ÷ days remaining)`. Days remaining includes today. At or over budget, it returns `limit_reached` with the amount over. **With no monthly budget set**, Home shows "Set a monthly budget" instead of any allowance. | `calculateDailyAllowance`, `DailyAllowanceCard` |
+| Monthly budget | A standing amount for every month, more than ₹0 and at most ₹1 crore (`settings.monthly_budget_paise`). Validated on read; anything invalid counts as "not set". | `budgetRepository`, `parseStoredBudget` |
+| Budget progress (overall) | Spent this month **plus** upcoming bills, against the monthly budget. "Left after bills" = budget − spent − upcoming bills, so it equals the allowance's remaining amount. "Near" from 80%. | `budgetProgress`, `buildBudgetsModel` |
+| Category limit and progress | An optional standing limit per category (more than ₹0, at most ₹1 crore). Progress = that category's net spend this month (a net refund counts as ₹0 used and is shown as "refunded") **plus** upcoming bills in that category, so a Rent row with the rent still due shows nothing left. Limits that add up to more than the monthly budget give a warning, not a block. | `categoryBudgetRows` |
 
 ## 5. Known gaps
 
@@ -60,7 +63,7 @@ These are tracked in `STATUS.md` §5. Each fix needs tests for the edge case nam
   - Still open: month-end carry-over, late and partial payments, amount changes, and linking a spend that's already logged (`STATUS.md` O5–O9).
 - **F3. Due days 29–31.** In shorter months, `dueDay > today` stays true all month (for example, day 31 in a 30-day month). Clamp to the month's last day.
 - **F4. Balances are estimates.** A balance is a typed-in starting value plus logged spends. It drifts from the bank whenever a spend isn't logged. The UI calls it "Total available balance" without saying it's an estimate (see §6).
-- **F5. Refund timing.** A refund counts in the month it arrives, not the month of the purchase. This is common in budgeting apps, but it should be an explicit choice.
+- **F5. Refund timing.** A refund counts in the month it arrives, not the month of the purchase. This is common in budgeting apps, but it should be an explicit choice. It's now visible on Budgets: a big refund can make "left after bills" more than the budget itself. Home and Budgets agree, because they use the same basis.
 - **Duplicate detection (captured spends):**
   - Only an exact repeat (same app, amount and posted time) is dropped.
   - The same amount within 2 minutes is **flagged** as a possible duplicate, and so is a hand-logged spend with the same amount within 15 minutes.

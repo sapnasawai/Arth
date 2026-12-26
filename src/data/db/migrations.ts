@@ -67,6 +67,15 @@ export const MIGRATIONS: readonly string[][] = [
     )`,
     'CREATE INDEX captured_spends_status ON captured_spends (status, posted_at)',
   ],
+  // 3 — Monthly spending limits per category (standing amounts, every month).
+  // The overall monthly budget stays in settings (monthly_budget_paise).
+  [
+    `CREATE TABLE category_budgets (
+      category_id TEXT PRIMARY KEY NOT NULL,
+      amount_paise INTEGER NOT NULL
+        CHECK (typeof(amount_paise) = 'integer' AND amount_paise > 0)
+    )`,
+  ],
 ];
 
 /** Brings the schema up to date. Each migration runs in its own transaction. */
