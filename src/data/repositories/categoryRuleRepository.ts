@@ -65,6 +65,11 @@ export function createCategoryRuleRepository(
       if (merchantKey === '' || merchantName === '') {
         throw new RangeError('A rule needs a merchant name');
       }
+      // A key that isn't a fixed point would be stored but then skipped on
+      // read, so the rule would never apply. Refuse it instead.
+      if (normaliseMerchant(merchantKey) !== merchantKey) {
+        throw new RangeError('Merchant name could not be normalised');
+      }
       if (!isCategoryId(categoryId)) {
         throw new RangeError('Unknown category');
       }

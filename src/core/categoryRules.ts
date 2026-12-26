@@ -30,6 +30,8 @@ export const MAX_MERCHANT_NAME_LENGTH = 60;
  */
 const COMPANY_SUFFIXES: readonly (readonly string[])[] = [
   ['private', 'limited'],
+  ['private', 'ltd'],
+  ['pvt', 'limited'],
   ['pvt', 'ltd'],
   ['pvt'],
   ['ltd'],
@@ -43,6 +45,27 @@ const COMPANY_SUFFIXES: readonly (readonly string[])[] = [
 // Devanagari vowel signs are marks, and dropping them would change the word.
 const APOSTROPHES = /['’‘`]/gu;
 const NOT_WORD = /[^\p{L}\p{M}\p{N}]+/gu;
+
+/**
+ * Drops trailing company forms until none is left ("Test Mart Pvt Limited" →
+ * "test mart"), longest first so a pair goes together. A form that is the
+ * whole remaining name is kept, so the key is never empty.
+ */
+function stripCompanySuffixes(words: readonly string[]): string[] {
+  let rest = [...words];
+  for (;;) {
+    const suffix = COMPANY_SUFFIXES.find(
+      form =>
+        rest.length >= form.length &&
+        form.every((word, i) => rest[rest.length - form.length + i] === word),
+    );
+    // Nothing to strip, or the form is the whole name ("Pvt Ltd"): done.
+    if (!suffix || suffix.length === rest.length) {
+      return rest;
+    }
+    rest = rest.slice(0, rest.length - suffix.length);
+  }
+}
 
 /** Cuts by code point, so an emoji or other surrogate pair is never split. */
 function cut(text: string, max: number): string {
@@ -60,14 +83,15 @@ function cut(text: string, max: number): string {
  *   Devanagari, are untouched).
  * - Punctuation and symbols become spaces; apostrophes are removed.
  * - Whitespace trimmed and collapsed to single spaces.
- * - Trailing company forms (Pvt Ltd, Limited, LLP, Inc) dropped, but never if
- *   that would leave nothing.
+ * - Trailing company forms (Pvt Ltd, Limited, LLP, Inc…) dropped, repeatedly,
+ *   but never down to nothing.
  * - Cut to `MAX_MERCHANT_KEY_LENGTH` code points.
+ * - Idempotent: `normaliseMerchant(normaliseMerchant(x)) === normaliseMerchant(x)`.
  *
  * Returns '' when nothing usable is left; an empty key never matches a rule.
  */
 export function normaliseMerchant(name: string): string {
-  let words = name
+  const words = name
     .normalize('NFKC')
     .toLowerCase()
     .replace(APOSTROPHES, '')
@@ -76,21 +100,14 @@ export function normaliseMerchant(name: string): string {
     .split(' ')
     .filter(word => word.length > 0);
 
-  // One pass, longest suffix first, so "Pvt Ltd" goes as a pair. A name that
-  // is nothing but a company form is kept whole.
-  for (const suffix of COMPANY_SUFFIXES) {
-    const n = suffix.length;
-    const endsWith =
-      words.length >= n &&
-      suffix.every((word, i) => words[words.length - n + i] === word);
-    if (endsWith) {
-      if (words.length > n) {
-        words = words.slice(0, words.length - n);
-      }
-      break;
-    }
-  }
-  return cut(words.join(' '), MAX_MERCHANT_KEY_LENGTH);
+  // Strip, cut, then strip again: the cut can end on " ltd" or " pvt". The
+  // result is a fixed point (normalising it again changes nothing), which
+  // stored keys rely on: `rowToRule` rejects a key that isn't.
+  const stripped = stripCompanySuffixes(words).join(' ');
+  const capped = cut(stripped, MAX_MERCHANT_KEY_LENGTH);
+  return capped === stripped
+    ? capped
+    : stripCompanySuffixes(capped.split(' ')).join(' ');
 }
 
 /** The merchant as written, tidied for display: whitespace collapsed and length capped. */

@@ -172,6 +172,27 @@ describe('categoryRuleRepository', () => {
     expect(await rules.listRules()).toEqual([]);
   });
 
+  it('stores stacked company forms under a key that reads back (M1)', async () => {
+    const { rules } = await setup();
+    const saved = await rules.upsertRule('Test Mart Pvt Limited', 'groceries');
+    expect(saved.merchantKey).toBe('test mart');
+    expect(await rules.listRules()).toHaveLength(1);
+    expect(await rules.findFor('Test Mart Pvt Limited')).toBe('groceries');
+  });
+
+  it('refuses a key that is not a fixed point of the normaliser', async () => {
+    const core = jest.requireActual('../../core/categoryRules');
+    const spy = jest
+      .spyOn(core, 'normaliseMerchant')
+      .mockImplementationOnce(() => 'test mart pvt');
+    const { rules } = await setup();
+    await expect(rules.upsertRule('Test Mart', 'food')).rejects.toThrow(
+      RangeError,
+    );
+    spy.mockRestore();
+    expect(await rules.listRules()).toEqual([]);
+  });
+
   it('caps very long merchant names to fit the table', async () => {
     const { rules } = await setup();
     const saved = await rules.upsertRule('Test Cafe '.repeat(30), 'food');

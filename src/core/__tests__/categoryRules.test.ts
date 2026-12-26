@@ -47,7 +47,7 @@ describe('normaliseMerchant', () => {
     expect(normaliseMerchant(input)).toBe(expected);
   });
 
-  it('strips only one company form, and only at the end', () => {
+  it('strips company forms only at the end', () => {
     expect(normaliseMerchant('Limited Edition Store')).toBe(
       'limited edition store',
     );
@@ -61,6 +61,14 @@ describe('normaliseMerchant', () => {
   it('never strips a company form down to nothing', () => {
     expect(normaliseMerchant('Limited')).toBe('limited');
     expect(normaliseMerchant('Pvt Ltd')).toBe('pvt ltd');
+    expect(normaliseMerchant('Ltd Ltd')).toBe('ltd');
+  });
+
+  it('strips a company form left at the end by the length cut', () => {
+    const name = `${'a'.repeat(MAX_MERCHANT_KEY_LENGTH - 4)} ltd test mart`;
+    expect(normaliseMerchant(name)).toBe(
+      'a'.repeat(MAX_MERCHANT_KEY_LENGTH - 4),
+    );
   });
 
   it('returns an empty key for empty, blank or punctuation-only names', () => {
@@ -97,11 +105,59 @@ describe('normaliseMerchant', () => {
     );
   });
 
-  it('is idempotent', () => {
-    for (const name of ['Test Mart Pvt. Ltd.', '  चाय  वाला ', "D'Test Cafe"]) {
-      const once = normaliseMerchant(name);
-      expect(normaliseMerchant(once)).toBe(once);
+  it.each([
+    ['Test Mart Pvt Limited', 'test mart'],
+    ['Test Mart Private Ltd', 'test mart'],
+    ['Test Mart Pvt. Ltd. LLP', 'test mart'],
+    ['Test Mart Ltd Ltd', 'test mart'],
+    ['Test Mart Inc Pvt Ltd', 'test mart'],
+  ])('strips stacked company forms: %j → %j', (input, expected) => {
+    expect(normaliseMerchant(input)).toBe(expected);
+  });
+
+  // Stored keys must be fixed points: rowToRule rejects one that isn't, so a
+  // rule saved under a non-idempotent key would silently never apply.
+  describe('is idempotent: n(n(x)) === n(x)', () => {
+    const forms = ['ltd', 'pvt', 'inc', 'llp', 'limited', 'pvt ltd'];
+    const boundary: string[] = [];
+    // Names whose 100-character cut lands on, inside or just after a form.
+    for (let len = MAX_MERCHANT_KEY_LENGTH - 12; len <= 102; len++) {
+      for (const form of forms) {
+        const head = 'a'.repeat(Math.max(1, len - form.length - 1));
+        boundary.push(`${head} ${form}`, `${head} ${form} test mart`);
+        boundary.push(`${'ab '.repeat(Math.ceil(len / 3))}${form}`);
+      }
     }
+    const inputs = [
+      'Test Mart Pvt. Ltd.',
+      'Test Mart Pvt Limited',
+      'Test Mart Private Ltd',
+      'Pvt Ltd',
+      'Ltd Ltd',
+      'Pvt Ltd Ltd',
+      'Limited Limited Limited',
+      'Inc',
+      '  चाय  वाला ',
+      "D'Test Cafe",
+      'ＴＥＳＴ Ｃａｆｅ Ｌｔｄ',
+      'Cafe\u0301 Ltd',
+      'İstanbul Test Kebab',
+      'ß Test Store',
+      '😀 Test 😀 Cafe 😀',
+      'Test Cafe '.repeat(50),
+      `${'क'.repeat(99)} ltd`,
+      '',
+      '   ',
+      ...boundary,
+    ];
+    it.each(inputs.map(x => [x]))('%j', input => {
+      const once = normaliseMerchant(input);
+      expect(normaliseMerchant(once)).toBe(once);
+      expect(Array.from(once).length).toBeLessThanOrEqual(
+        MAX_MERCHANT_KEY_LENGTH,
+      );
+      expect(once).toBe(once.trim());
+    });
   });
 });
 
