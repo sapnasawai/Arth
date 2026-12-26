@@ -22,3 +22,4 @@ export {
   type SegmentOption,
 } from './primitives/SegmentedControl';
 export { SwitchRow } from './primitives/SwitchRow';
+export { Toggle } from './primitives/Toggle';

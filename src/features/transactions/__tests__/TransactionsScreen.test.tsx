@@ -35,14 +35,27 @@ const SAMPLE = [
   tx('4', 120_00, '2026-12-08T12:00:00Z', 'Test Cab Co', 'transport'),
 ];
 
+const SALARY: Transaction = {
+  id: 'inc',
+  accountId: 'bank',
+  currency: 'INR',
+  kind: 'income',
+  amount: 50_000_00,
+  occurredAt: '2026-12-12T05:00:00Z',
+  source: 'Test Employer',
+};
+
 function repoWith(transactions: Transaction[]): TransactionRepository {
   return {
     listTransactions: jest.fn(async () => transactions),
     getQuickAddDefaults: jest.fn(),
     addExpense: jest.fn(),
-    getExpense: jest.fn(),
+    getEditable: jest.fn(),
     updateExpense: jest.fn(),
     deleteExpense: jest.fn(),
+    addIncome: jest.fn(),
+    updateIncome: jest.fn(),
+    deleteIncome: jest.fn(),
   };
 }
 
@@ -55,7 +68,7 @@ afterEach(async () => {
 
 async function render(
   repository: TransactionRepository,
-  onEditExpense?: (id: string) => void,
+  onEditTransaction?: (id: string) => void,
 ) {
   let r!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
@@ -64,7 +77,7 @@ async function render(
         <TransactionsView
           repository={repository}
           getNow={() => NOW}
-          onEditExpense={onEditExpense}
+          onEditTransaction={onEditTransaction}
         />
       </ThemeProvider>,
     );
@@ -89,7 +102,25 @@ async function render(
     r.root
       .findAll(n => typeof n.props.accessibilityLabel === 'string')
       .map(n => n.props.accessibilityLabel as string);
-  return { r, text, search, labels };
+  // Chips are radios; scope by the group label since "All" etc. could repeat.
+  const chip = (label: string) =>
+    r.root.find(
+      n =>
+        n.props.accessibilityRole === 'radio' &&
+        n.props.accessibilityLabel === label &&
+        typeof n.props.onPress === 'function',
+    );
+  const tap = (label: string) =>
+    ReactTestRenderer.act(async () => chip(label).props.onPress());
+  const chipLabels = () =>
+    r.root
+      .findAll(
+        n =>
+          n.props.accessibilityRole === 'radio' &&
+          typeof n.props.onPress === 'function',
+      )
+      .map(n => n.props.accessibilityLabel as string);
+  return { r, text, search, labels, chip, tap, chipLabels };
 }
 
 describe('TransactionsView', () => {
@@ -122,18 +153,19 @@ describe('TransactionsView', () => {
     expect(text()).toContain('No matches');
   });
 
-  it('opens the editor when a spend is tapped, but not for income', async () => {
+  it('opens the editor for spends and income, but not refunds', async () => {
     const onEdit = jest.fn();
-    const income: Transaction = {
-      id: 'inc',
+    const refund: Transaction = {
+      id: 'ref',
       accountId: 'cash',
       currency: 'INR',
-      kind: 'income',
-      amount: 100,
-      occurredAt: '2026-12-12T05:00:00Z',
-      source: 'Test Employer',
+      kind: 'refund',
+      amount: 50_00,
+      occurredAt: '2026-12-12T03:00:00Z',
+      categoryId: 'shopping',
+      merchant: 'Test Shop',
     };
-    const { r } = await render(repoWith([...SAMPLE, income]), onEdit);
+    const { r } = await render(repoWith([...SAMPLE, SALARY, refund]), onEdit);
     const rowButton = (label: string) =>
       r.root.findAll(
         n =>
@@ -146,7 +178,121 @@ describe('TransactionsView', () => {
       rowButton('Chai')[0].props.onPress(),
     );
     expect(onEdit).toHaveBeenCalledWith('1');
-    expect(rowButton('Test Employer')).toHaveLength(0);
+    await ReactTestRenderer.act(async () =>
+      rowButton('Test Employer')[0].props.onPress(),
+    );
+    expect(onEdit).toHaveBeenCalledWith('inc');
+    expect(rowButton('Test Shop')).toHaveLength(0);
+  });
+
+  it('shows income as money received, with the source as its name', async () => {
+    const { labels } = await render(repoWith([...SAMPLE, SALARY]));
+    expect(labels()).toContain('Test Employer, Income, received ₹50,000');
+    // Income doesn't change the day's spend, but the header shows it too.
+    expect(labels()).toContain('Today, spent ₹55, received ₹50,000');
+  });
+
+  it('shows a payday with no spending as +₹ received, not ₹0', async () => {
+    const payday = { ...SALARY, occurredAt: '2026-12-10T05:00:00Z' };
+    const { labels, text, tap } = await render(repoWith([...SAMPLE, payday]));
+    expect(labels()).toContain('Thu, 10 Dec, received ₹50,000');
+    expect(text()).toContain('+₹50,000');
+
+    await tap('Spends');
+    expect(labels()).not.toContain('Thu, 10 Dec, received ₹50,000');
+    expect(labels()).toContain('Today, spent ₹55');
+  });
+
+  it('finds income by its source', async () => {
+    const { text, search } = await render(repoWith([...SAMPLE, SALARY]));
+    await search('employer');
+    expect(text()).toContain('Test Employer');
+    expect(text()).not.toContain('Chai');
+  });
+
+  it('filters to income only, with each day showing what came in', async () => {
+    const { text, tap, labels } = await render(repoWith([...SAMPLE, SALARY]));
+    await tap('Income');
+    expect(text()).toContain('Test Employer');
+    expect(text()).not.toContain('Chai');
+    expect(labels()).toContain('Today, received ₹50,000'); // no spend amount
+  });
+
+  it('filters spends by category, offering only categories in use', async () => {
+    const { text, tap, chipLabels } = await render(
+      repoWith([...SAMPLE, SALARY]),
+    );
+    expect(chipLabels()).not.toContain('Transport'); // only under Spends
+
+    await tap('Spends');
+    expect(chipLabels()).toEqual(
+      expect.arrayContaining(['All categories', 'Food & dining', 'Transport']),
+    );
+    expect(chipLabels()).not.toContain('Groceries');
+    expect(text()).not.toContain('Test Employer');
+
+    await tap('Transport');
+    expect(text()).toContain('Test Cab Co');
+    expect(text()).not.toContain('Chai');
+  });
+
+  it('drops a chosen category once nothing uses it any more', async () => {
+    const transactions = [...SAMPLE];
+    const repository = repoWith(transactions);
+    const { r, text, tap, chip } = await render(repository);
+    await tap('Spends');
+    await tap('Transport');
+    expect(text()).not.toContain('Chai');
+
+    // Both transport spends deleted elsewhere; the list re-reads.
+    (repository.listTransactions as jest.Mock).mockResolvedValue(
+      SAMPLE.filter(t => t.kind !== 'income' && t.categoryId !== 'transport'),
+    );
+    await ReactTestRenderer.act(async () =>
+      r.update(
+        <ThemeProvider scheme="light">
+          <TransactionsView
+            repository={repository}
+            getNow={() => NOW}
+            refreshKey={1}
+          />
+        </ThemeProvider>,
+      ),
+    );
+    expect(chip('All categories').props.accessibilityState.selected).toBe(true);
+    expect(text()).toContain('Chai');
+  });
+
+  it('filters by IST month and combines with search', async () => {
+    const november = tx('5', 99_00, '2026-11-30T18:29:00Z', 'Test Cab Co'); // 23:59 IST, 30 Nov
+    const { text, tap, search, chipLabels } = await render(
+      repoWith([...SAMPLE, november]),
+    );
+    expect(chipLabels()).toEqual(
+      expect.arrayContaining(['All time', 'Dec', 'Nov']),
+    );
+    expect(chipLabels()).not.toContain('Oct'); // nothing logged then
+
+    await tap('Nov');
+    expect(text()).toContain('Mon, 30 Nov');
+    expect(text()).not.toContain('Chai');
+
+    await search('chai');
+    expect(text()).toContain('Nothing matches “chai” with these filters.');
+  });
+
+  it('offers to clear filters when nothing matches', async () => {
+    const { r, text, tap } = await render(repoWith(SAMPLE));
+    await tap('Income');
+    expect(text()).toContain('Nothing matches these filters.');
+
+    const clear = r.root.find(
+      n =>
+        n.props.testID === 'clear-filters' &&
+        typeof n.props.onPress === 'function',
+    );
+    await ReactTestRenderer.act(async () => clear.props.onPress());
+    expect(text()).toContain('Chai');
   });
 
   it('shows a friendly empty state for a brand-new user, without search', async () => {

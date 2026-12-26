@@ -1,4 +1,5 @@
 import { monthKeyOf } from '../../core/dates';
+import { validateIncomeSource } from '../../core/income';
 import { assertPaise } from '../../core/money';
 import type { Account, CategoryId, Paise, Transaction } from '../../core/types';
 import type { SqlDatabase, SqlExecutor } from '../db/SqlDatabase';
@@ -20,6 +21,16 @@ export interface NewExpense {
 }
 
 export type Expense = Extract<Transaction, { kind: 'expense' }>;
+export type Income = Extract<Transaction, { kind: 'income' }>;
+
+export interface NewIncome {
+  amount: Paise;
+  /** A bank, cash or wallet account; income can't go into a credit card. */
+  accountId: string;
+  /** Free text such as "Salary" or "Freelance". Trimmed; no account numbers. */
+  source: string;
+  occurredAt: string;
+}
 
 export interface QuickAddDefaults {
   accounts: Account[];
@@ -32,12 +43,18 @@ export interface TransactionRepository {
   listTransactions(): Promise<Transaction[]>;
   getQuickAddDefaults(): Promise<QuickAddDefaults>;
   addExpense(expense: NewExpense): Promise<Transaction>;
-  /** One expense, for editing. Throws if missing or not an expense. */
-  getExpense(id: string): Promise<Expense>;
+  /** One expense or income, for editing. Throws if missing or a refund. */
+  getEditable(id: string): Promise<Expense | Income>;
   /** Replaces an expense's details, moving balances to match. Expenses only. */
   updateExpense(id: string, expense: NewExpense): Promise<Transaction>;
   /** Deletes an expense and gives its amount back to the account. Expenses only. */
   deleteExpense(id: string): Promise<void>;
+  /** Records income and raises the account's balance, atomically. */
+  addIncome(income: NewIncome): Promise<Income>;
+  /** Replaces an income's details, moving balances to match. Income only. */
+  updateIncome(id: string, income: NewIncome): Promise<Income>;
+  /** Deletes an income and takes its amount back off the account. Income only. */
+  deleteIncome(id: string): Promise<void>;
 }
 
 function validated(expense: NewExpense) {
@@ -49,6 +66,41 @@ function validated(expense: NewExpense) {
     );
   }
   return { amount, merchant };
+}
+
+function validatedIncome(income: NewIncome) {
+  const amount = assertPaise(income.amount);
+  if (amount <= 0) {
+    throw new RangeError('Income needs a positive amount');
+  }
+  return { amount, source: validateIncomeSource(income.source) };
+}
+
+/**
+ * Applies (sign = 1) or reverses (sign = -1) an income's effect on its
+ * account: money in raises a bank, cash or wallet balance. A card's balance is
+ * an amount owed, so income can't be received into one (paying a card bill is
+ * a transfer, F1). Throws for an unknown account or a card.
+ */
+async function applyIncomeToBalance(
+  sql: SqlExecutor,
+  accountId: string,
+  amount: number,
+  sign: 1 | -1,
+): Promise<void> {
+  const row = (
+    await sql.execute('SELECT * FROM accounts WHERE id = ?', [accountId])
+  ).rows[0];
+  if (!row) {
+    throw new RangeError('Unknown account');
+  }
+  if (rowToAccount(row).kind === 'credit_card') {
+    throw new RangeError('Income must go into a bank, cash or wallet account');
+  }
+  await sql.execute(
+    'UPDATE accounts SET balance_paise = balance_paise + ? WHERE id = ?',
+    [sign * amount, accountId],
+  );
 }
 
 /**
@@ -101,14 +153,29 @@ export async function insertExpenseWithBalance(
   return tx;
 }
 
-async function loadExpense(sql: SqlExecutor, id: string): Promise<Expense> {
+async function loadTransaction(
+  sql: SqlExecutor,
+  id: string,
+): Promise<Transaction> {
   const row = (
     await sql.execute('SELECT * FROM transactions WHERE id = ?', [id])
   ).rows[0];
   if (!row) {
     throw new RangeError('Unknown transaction');
   }
-  const tx = rowToTransaction(row);
+  return rowToTransaction(row);
+}
+
+async function loadIncome(sql: SqlExecutor, id: string): Promise<Income> {
+  const tx = await loadTransaction(sql, id);
+  if (tx.kind !== 'income') {
+    throw new RangeError('Only income can be edited or deleted here');
+  }
+  return tx;
+}
+
+async function loadExpense(sql: SqlExecutor, id: string): Promise<Expense> {
+  const tx = await loadTransaction(sql, id);
   if (tx.kind !== 'expense') {
     throw new RangeError('Only expenses can be edited or deleted');
   }
@@ -174,8 +241,13 @@ export function createTransactionRepository(
       return saved as Expense;
     },
 
-    async getExpense(id) {
-      return loadExpense(await getDb(), id);
+    async getEditable(id) {
+      const tx = await loadTransaction(await getDb(), id);
+      // Refunds only come from seed data today and have no editor.
+      if (tx.kind === 'refund') {
+        throw new RangeError('Refunds cannot be edited');
+      }
+      return tx;
     },
 
     async updateExpense(id, expense) {
@@ -226,6 +298,60 @@ export function createTransactionRepository(
       await db.transaction(async sql => {
         const old = await loadExpense(sql, id);
         await applyExpenseToBalance(sql, old.accountId, old.amount, -1);
+        await sql.execute('DELETE FROM transactions WHERE id = ?', [id]);
+      });
+    },
+
+    async addIncome(income) {
+      const { amount, source } = validatedIncome(income); // fail fast
+      const db = await getDb();
+      const tx: Income = {
+        id: newId(),
+        accountId: income.accountId,
+        currency: 'INR',
+        kind: 'income',
+        amount,
+        source,
+        occurredAt: income.occurredAt,
+      };
+      // Record the income and move the account balance together, or not at all.
+      await db.transaction(async sql => {
+        await applyIncomeToBalance(sql, income.accountId, amount, 1);
+        await insertTransaction(sql, tx, now());
+      });
+      return tx;
+    },
+
+    async updateIncome(id, income) {
+      const { amount, source } = validatedIncome(income);
+      const db = await getDb();
+      let updated: Income | undefined;
+      await db.transaction(async sql => {
+        const old = await loadIncome(sql, id);
+        await applyIncomeToBalance(sql, old.accountId, old.amount, -1);
+        await applyIncomeToBalance(sql, income.accountId, amount, 1);
+        await sql.execute(
+          `UPDATE transactions
+           SET account_id = ?, amount_paise = ?, source = ?, occurred_at = ?
+           WHERE id = ?`,
+          [income.accountId, amount, source, income.occurredAt, id],
+        );
+        updated = {
+          ...old,
+          accountId: income.accountId,
+          amount,
+          source,
+          occurredAt: income.occurredAt,
+        };
+      });
+      return updated as Income;
+    },
+
+    async deleteIncome(id) {
+      const db = await getDb();
+      await db.transaction(async sql => {
+        const old = await loadIncome(sql, id);
+        await applyIncomeToBalance(sql, old.accountId, old.amount, -1);
         await sql.execute('DELETE FROM transactions WHERE id = ?', [id]);
       });
     },

@@ -1,4 +1,5 @@
 import { MAX_ENTRY_PAISE, assertPaise } from '../../core/money';
+import { looksLikeAccountNumber } from '../../core/sensitiveText';
 import {
   ACCOUNT_KINDS,
   type Account,
@@ -33,20 +34,13 @@ export interface AccountRepository {
   deleteAccount(id: string): Promise<void>;
 }
 
-/**
- * 9+ digits in a row looks like a bank account or card number, which Arth must
- * never store (SECURITY_BASELINE: no account numbers). Masked forms like
- * "••0000" or "XXXX1234" are fine.
- */
-const LOOKS_LIKE_ACCOUNT_NUMBER = /\d{9,}/;
-
 export function validateAccountName(raw: string): string {
   const name = raw.trim();
   if (name.length === 0 || name.length > 40) {
     throw new RangeError('An account needs a name of up to 40 characters');
   }
-  // Spaces and dashes are ignored, so "4111 1111 1111 1111" is caught too.
-  if (LOOKS_LIKE_ACCOUNT_NUMBER.test(name.replace(/[\s-]/g, ''))) {
+  // 9+ digits, ignoring separators and in any script (see looksLikeAccountNumber).
+  if (looksLikeAccountNumber(name)) {
     throw new RangeError('Use a nickname, not an account or card number');
   }
   return name;
