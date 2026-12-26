@@ -6,7 +6,9 @@ import ReactTestRenderer from 'react-test-renderer';
 import { StyleSheet, Text as RNText } from 'react-native';
 import {
   AmountText,
+  BarChart,
   Button,
+  HorizontalBar,
   SectionHeader,
   SegmentedControl,
   ThemeProvider,
@@ -172,5 +174,51 @@ describe('SegmentedControl', () => {
     ]);
     await ReactTestRenderer.act(async () => radios[0].props.onPress());
     expect(onChange).toHaveBeenCalledWith('a');
+  });
+});
+
+describe('HorizontalBar', () => {
+  const widthOf = async (fraction: number) => {
+    const r = await render(
+      <ThemeProvider scheme="dark">
+        <HorizontalBar fraction={fraction} color="#000000" testID="fill" />
+      </ThemeProvider>,
+    );
+    return StyleSheet.flatten(
+      r.root.find(n => n.props.testID === 'fill' && n.props.style).props.style,
+    ).width;
+  };
+
+  it('fills its share of the track, clamped, with a sliver for tiny values', async () => {
+    expect(await widthOf(0.5)).toBe('50%');
+    expect(await widthOf(1.4)).toBe('100%');
+    expect(await widthOf(0.001)).toBe('2%');
+    expect(await widthOf(0)).toBe('0%');
+    expect(await widthOf(-1)).toBe('0%');
+  });
+});
+
+describe('BarChart', () => {
+  it('draws muted slots and can hide its labels', async () => {
+    const r = await render(
+      <ThemeProvider scheme="light">
+        <BarChart
+          compact
+          showLabels={false}
+          accessibilityLabel="Test chart"
+          data={[
+            { key: 'a', label: 'A', value: 10, highlight: true },
+            { key: 'b', label: 'B', value: 0, muted: true },
+          ]}
+        />
+      </ThemeProvider>,
+    );
+    const bg = (key: string) =>
+      StyleSheet.flatten(
+        r.root.findByProps({ testID: `bar-${key}` }).props.style,
+      ).backgroundColor;
+    expect(bg('a')).toBe(lightColors.accent);
+    expect(bg('b')).toBe(lightColors.surfaceMuted);
+    expect(r.root.findAllByType(RNText)).toHaveLength(0);
   });
 });

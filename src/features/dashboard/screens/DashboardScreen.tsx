@@ -181,8 +181,16 @@ export function DashboardView({
         hidden={hidden}
         onOpenSummary={() => onOpenSummary(hidden)}
       />
-      <CategoryBreakdownCard categories={model.topCategories} hidden={hidden} />
-      <MonthlyOverviewCard months={model.monthly} hidden={hidden} />
+      <CategoryBreakdownCard
+        categories={model.topCategories}
+        hidden={hidden}
+        onOpenDetails={() => onOpenSummary(hidden)}
+      />
+      <MonthlyOverviewCard
+        months={model.monthly}
+        hidden={hidden}
+        onOpenDetails={() => onOpenSummary(hidden)}
+      />
       <RecentTransactionsCard
         transactions={model.recent}
         hidden={hidden}

@@ -6,12 +6,15 @@ interface SectionHeaderProps {
   title: string;
   actionLabel?: string;
   onAction?: () => void;
+  /** Spoken instead of `actionLabel`, when the visible text alone is vague. */
+  actionAccessibilityLabel?: string;
 }
 
 export function SectionHeader({
   title,
   actionLabel,
   onAction,
+  actionAccessibilityLabel,
 }: SectionHeaderProps) {
   const { spacing } = useAppTheme();
   return (
@@ -28,7 +31,7 @@ export function SectionHeader({
         <Pressable
           onPress={onAction}
           accessibilityRole="button"
-          accessibilityLabel={actionLabel}
+          accessibilityLabel={actionAccessibilityLabel ?? actionLabel}
           hitSlop={8}
         >
           <Text variant="label" tone="accent">

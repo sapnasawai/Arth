@@ -139,6 +139,40 @@ describe('DashboardView', () => {
     expect(onSeeAll).toHaveBeenCalledTimes(1);
     await ReactTestRenderer.act(async () => renderer.unmount());
   });
+
+  it('opens analytics from the category and monthly cards', async () => {
+    const onOpenSummary = jest.fn();
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <ThemeProvider scheme="light">
+          <DashboardView
+            repository={resolved}
+            getNow={getNow}
+            onSeeAllTransactions={jest.fn()}
+            onOpenSummary={onOpenSummary}
+          />
+        </ThemeProvider>,
+      );
+    });
+    for (const label of [
+      'Open spending by category details',
+      'Open monthly spending details',
+    ]) {
+      await ReactTestRenderer.act(async () =>
+        renderer.root
+          .find(
+            n =>
+              n.props.accessibilityLabel === label &&
+              typeof n.props.onPress === 'function',
+          )
+          .props.onPress(),
+      );
+    }
+    expect(onOpenSummary).toHaveBeenCalledTimes(2);
+    expect(onOpenSummary).toHaveBeenCalledWith(false);
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
 });
 
 function allTextOf(node: ReactTestRenderer.ReactTestInstance): string {
