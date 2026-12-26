@@ -53,6 +53,28 @@ Constraints from the research:
    - Parser fixtures are written by hand from **format templates with fake values**.
    - Real payment notifications are never copied into the repo, logs or fixtures.
 
+### Native listener as built (B1, 2026-12-26)
+
+The listener is in `android/app/src/main/java/com/arth/capture/`. A TurboModule (`src/native/NativeNotificationCapture.ts`, codegen; no new dependency) exposes `isAccessGranted`, `openAccessSettings`, `readQueue` and `acknowledge`.
+
+The app drains the queue on start and on every return to the foreground (`useCaptureDrain`). Items are acknowledged only after ingest commits.
+
+How it meets the requirements below:
+- **Req. 1:** the allow-list is checked on `sbn.packageName` before any extras are read.
+- **Req. 2:** `com.android.shell` needs both `BuildConfig.DEBUG` and `allowTestSource: __DEV__`.
+- **Req. 3:** messages, MessagingStyle, group summaries, ongoing and progress notifications are dropped. On Android 12+, `default_filter_types="alerting|silent"` also stops conversations and ongoing notifications from being delivered at all.
+- **Req. 4:**
+  - AES-256-GCM with a non-exportable Keystore key, one file per item, in `noBackupFilesDir`.
+  - At most 200 items, kept for 7 days.
+  - Ids from JavaScript are pattern-checked, so they can't name other files.
+  - `data_extraction_rules.xml` excludes every domain from both cloud backup and device transfer. Android's docs say `allowBackup="false"` doesn't stop device-to-device transfer on some Android 12+ devices (verified 2026-12-26: developer.android.com/about/versions/12/behavior-changes-12).
+- **Req. 5:** this deliberately differs from the requirement. Text over 500 characters is **dropped, not cut short**, because cutting it could remove the word ("failed", "reversed") that marks it as not a spend. `postedAt` is UTC ISO with milliseconds.
+- **Req. 6:** redacted text is queued as empty, and the parser drops it.
+- **Req. 7:** no logging. Errors are swallowed, and promise rejections carry generic messages only.
+- **Req. 8:** `BIND_NOTIFICATION_LISTENER_SERVICE` is declared on an exported service, so only the system can bind it.
+  - Restricted-settings behaviour is still unverified, because the emulator build isn't sideloaded.
+  - The consent screen is B2. Until B2, access can only be granted through system settings or `adb`, so nothing is collected without a deliberate user action.
+
 ### Requirements for the native listener (from the security review, 2026-12-25)
 
 The TypeScript half (parser, `captured_spends`, capture repository) landed first. The Kotlin half must also:

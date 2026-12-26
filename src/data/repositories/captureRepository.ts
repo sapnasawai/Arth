@@ -1,7 +1,7 @@
 import {
-  CAPTURE_SOURCES,
-  isCaptureSource,
+  captureSourceName,
   parsePaymentNotification,
+  type CaptureOptions,
   type RawNotification,
 } from '../../core/paymentNotification';
 import type { CategoryId, Paise } from '../../core/types';
@@ -65,9 +65,7 @@ function rowToCapture(row: SqlRow): CaptureFields {
   const sourcePackage = String(row.source_package);
   return {
     id: String(row.id),
-    sourceApp: isCaptureSource(sourcePackage)
-      ? CAPTURE_SOURCES[sourcePackage]
-      : sourcePackage,
+    sourceApp: captureSourceName(sourcePackage),
     amount: Number(row.amount_paise),
     payee: row.payee == null ? null : String(row.payee),
     postedAt: String(row.posted_at),
@@ -77,6 +75,7 @@ function rowToCapture(row: SqlRow): CaptureFields {
 export function createCaptureRepository(
   getDb: () => Promise<SqlDatabase>,
   now: () => string = () => new Date().toISOString(),
+  options: CaptureOptions = {},
 ): CaptureRepository {
   async function findPossibleDuplicate(
     db: SqlDatabase,
@@ -119,7 +118,7 @@ export function createCaptureRepository(
       let added = 0;
       await db.transaction(async sql => {
         for (const raw of notifications) {
-          const parsed = parsePaymentNotification(raw);
+          const parsed = parsePaymentNotification(raw, options);
           if (!parsed || Date.parse(parsed.postedAt) - nowMs > MAX_FUTURE_MS) {
             continue; // not a confident completed spend: dropped, never stored
           }

@@ -6,8 +6,8 @@
 
 ## 1. Where the product is
 
-- **Built and merged (PRs #1–#15):** project foundation and CI; navigation shell (ADR 0001); design system (`src/ui`); domain core (`src/core`: paise, IST dates, daily allowance, summaries); dashboard; encrypted on-device storage (ADR 0004); quick-add expense; Transactions screen grouped by day with search; edit and delete spends.
-- **Open:** PR #16 `feat/upi-qr-core`: UPI QR parsing and payment links, plus ADR 0005 (*Proposed*). CI was green on 2026-12-19, and it's waiting for owner review.
+- **Built and merged (PRs #1–#23):** project foundation and CI; navigation shell (ADR 0001); design system (`src/ui`); domain core (`src/core`: paise, IST dates, daily allowance, summaries); dashboard; encrypted on-device storage (ADR 0004); quick-add expense; Transactions screen grouped by day with search; edit and delete spends; UPI QR core (#16, Scan & Pay paused); notification-capture parser, storage and review logic (#23, ADR 0006).
+- **In progress:** notification capture B1, the Android listener and encrypted queue (`feat/capture-android`). B2 (consent screen, review list, Settings entry) follows.
 - **Platforms:** every UI PR so far was verified on the Android emulator and the iOS simulator.
 - **No** backend, cloud resources, real users or real data.
 
@@ -79,7 +79,7 @@ Found in the 2026-12-19 audit. Nothing has been fixed yet. Details and reasoning
 
 ## 6. Next steps (proposed)
 
-1. Owner: review and merge #16, then decide O1 so Scan & Pay can continue.
+1. Notification capture: merge B1 (native listener), then B2 (consent and review screens). O14 (owner's format templates) is needed before the parser can be trusted on real notifications.
 2. F2: the direction is decided (§3). Next is step 1 of the investigation (failing tests that show the bug), then an ADR, then the fix. Not started, and it needs owner approval.
 3. Use `/research` to verify the regulatory register's high-priority claims before any work on payments or notification capture.
 
