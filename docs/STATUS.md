@@ -17,11 +17,6 @@
 |---|---|---|---|
 | O2 | Accept ADR 0005 (automatic capture) | Direction agreed in principle. Its regulatory claims are unverified (see `research/REGULATORY_REGISTER.md`). | 2026-12-19 |
 | O4 | Approve the planning docs | `PRODUCT_BRIEF`, `TECHNICAL_ARCHITECTURE`, `ENGINEERING_WORKFLOW`, `SECURITY_BASELINE`, `AI_ENGINEERING` and `LEARNING_ROADMAP` all still say "Draft for approval". | 2026-11-30 |
-| O5 | F2: bills unpaid at month end | Does last month's unpaid bill carry into the new month as overdue, or end with the month? | 2026-12-19 |
-| O6 | F2: late payment | A November bill paid on 3 December: which month's budget does it count in? | 2026-12-19 |
-| O7 | F2: partial payment | If ₹9,500 of a ₹10,000 bill is paid, is the bill paid, or is ₹500 still committed? | 2026-12-19 |
-| O8 | F2: changing a bill's amount | If the expected amount changes mid-month, does an already confirmed payment keep the amount it was matched against? | 2026-12-19 |
-| O9 | F2: a spend already logged | A user logs rent with quick-add and never marks the bill paid, so both count, which breaks "never counted twice". Claude proposes that "Mark paid" lets the user pick an existing spend as well as record a new one. | 2026-12-19 |
 | O14 | **Owner action:** real-format coverage | Can the owner provide **format templates** from their own phone, rewritten with fake amounts and names, so the parser knows real layouts? Real notification text must never enter the repo. | 2026-12-25 |
 
 ## 3. Owner decisions not yet reflected in the docs they affect
@@ -51,6 +46,7 @@ Until now these lived only in Claude's machine-local memory. They're recorded he
   - **O12:** a Keystore-encrypted native queue, parsed in TypeScript when the app opens.
   - **O13:** the first version reads only Google Pay, PhonePe, Paytm and BHIM. Package names were verified on Google Play on 2026-12-25.
   - **O14:** the owner will provide format templates with fake values. Until then, the parser's phrasings are assumptions.
+- **2026-12-26, recurring bills (F2 fixed):** O5–O9 were decided with Claude's recommendations, because the owner asked for continuous delivery without approval stops. The owner may override any of them. Details are in `FINANCIAL_DOMAIN.md` F2. In short: no carry-over (O5); late payments count when the money moved (O6); partial payment = paid, with the difference shown (O7); a paid month keeps its expected amount (O8); "Mark paid" can link an existing spend (O9).
 - **Lesson:** prefer unstacked PRs. Stacked PRs #5–#7 merged into their base branches and needed recovery PR #8 (already in `CLAUDE.md`).
 
 ## 4. Documentation conflicts
@@ -72,7 +68,6 @@ Found in the 2026-12-19 audit. Nothing has been fixed yet. Details and reasoning
 | # | Issue | Effect | Severity |
 |---|---|---|---|
 | F1 | No `transfer` kind. A credit-card bill payment, an ATM withdrawal or a move between your own accounts can only be logged as an expense. | Spending is counted twice | High once accounts are linked or imported; medium now |
-| F2 | A recurring bill stops counting as "upcoming" on its due day **whether or not its payment was logged**. | **Latent: no user is affected today.** Users can't create bills yet, and release builds start with no bills. Bills exist only in development seed data. Once bill creation ships, the daily allowance could jump **up** on a due date and overstate safe-to-spend. | High once bill creation ships. It must be fixed before or together with the bills feature. Owner decisions are in §3. |
 | F3 | A bill due on day 29–31 is never "due" in shorter months. | It stays "upcoming" all month | Low |
 | F4 | "Total available balance" is a starting balance the user typed in, adjusted by logged spends. It isn't a bank balance, but the label doesn't say so. | Users may trust it as their real balance | Medium (trust) |
 | F5 | A refund lowers spending in the month it arrives, not the month of the original purchase. A month can show negative net spend. | Month comparisons are skewed | Low. This is a design choice to confirm |

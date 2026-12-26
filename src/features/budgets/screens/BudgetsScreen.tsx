@@ -45,6 +45,17 @@ function statusText(row: { remaining: number | null }): string {
     : `${inr(row.remaining)} left`;
 }
 
+function billsSummary(bills: BudgetsModel['bills']): string {
+  if (bills.total === 0) {
+    return 'Add rent, EMIs and subscriptions so safe-to-spend allows for them';
+  }
+  if (bills.unpaid === 0) {
+    return 'All paid this month';
+  }
+  const overdue = bills.overdue > 0 ? ` · ${bills.overdue} past due date` : '';
+  return `${bills.unpaid} of ${bills.total} not marked paid${overdue}`;
+}
+
 function toneFor(status: BudgetStatus): 'accent' | 'warning' | 'negative' {
   return status === 'over'
     ? 'negative'
@@ -57,6 +68,7 @@ interface BudgetsViewProps {
   model: BudgetsModel;
   onEditMonthly: () => void;
   onEditCategory: (categoryId: CategoryId) => void;
+  onOpenBills?: () => void;
 }
 
 function CategoryRow({
@@ -126,6 +138,7 @@ export function BudgetsView({
   model,
   onEditMonthly,
   onEditCategory,
+  onOpenBills,
 }: BudgetsViewProps) {
   const { spacing } = useAppTheme();
   const { overall } = model;
@@ -193,6 +206,34 @@ export function BudgetsView({
         </Text>
       ) : null}
 
+      {onOpenBills ? (
+        <Pressable
+          onPress={onOpenBills}
+          accessibilityRole="button"
+          accessibilityLabel={`Bills: ${billsSummary(
+            model.bills,
+          )}. Manage bills`}
+          testID="open-bills"
+        >
+          <Card style={{ gap: spacing.xs }}>
+            <View style={styles.rowHeader}>
+              <Text variant="heading" style={styles.flex}>
+                Bills
+              </Text>
+              <Text variant="label" tone="accent">
+                Manage ›
+              </Text>
+            </View>
+            <Text
+              variant="caption"
+              tone={model.bills.overdue > 0 ? 'negative' : 'textMuted'}
+            >
+              {billsSummary(model.bills)}
+            </Text>
+          </Card>
+        </Pressable>
+      ) : null}
+
       <SectionHeader title="Categories" />
       <Card>
         {model.categories.map(row => (
@@ -255,6 +296,7 @@ export function BudgetsScreen({
       onEditCategory={categoryId =>
         navigation.navigate('EditBudget', { categoryId })
       }
+      onOpenBills={() => navigation.navigate('Bills')}
     />
   );
 }

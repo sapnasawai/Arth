@@ -3,15 +3,18 @@ import { MAX_ENTRY_PAISE, assertPaise } from '../../core/money';
 import {
   CATEGORY_IDS,
   type CategoryId,
+  type BillPayment,
   type Paise,
+  type RecurringBill,
   type Transaction,
 } from '../../core/types';
-import type { RecurringBill } from '../../features/dashboard/api/DashboardRepository';
 import type { SqlDatabase } from '../db/SqlDatabase';
 import { SETTING_MONTHLY_BUDGET } from './localDashboardRepository';
 import {
+  BILL_PAYMENTS_SQL,
   parseStoredBudget,
   rowToBill,
+  rowToBillPayment,
   rowToTransaction,
   setSetting,
 } from './rows';
@@ -22,6 +25,7 @@ export interface BudgetData {
   categoryLimits: CategoryLimits;
   transactions: Transaction[];
   recurringBills: RecurringBill[];
+  billPayments: BillPayment[];
 }
 
 export interface BudgetRepository {
@@ -49,14 +53,17 @@ export function createBudgetRepository(
   return {
     async getBudgetData() {
       const db = await getDb();
-      const [budget, limits, transactions, bills] = await Promise.all([
-        db.execute('SELECT value FROM settings WHERE key = ?', [
-          SETTING_MONTHLY_BUDGET,
-        ]),
-        db.execute('SELECT category_id, amount_paise FROM category_budgets'),
-        db.execute('SELECT * FROM transactions ORDER BY occurred_at'),
-        db.execute('SELECT * FROM recurring_bills ORDER BY due_day'),
-      ]);
+      const [budget, limits, transactions, bills, payments] = await Promise.all(
+        [
+          db.execute('SELECT value FROM settings WHERE key = ?', [
+            SETTING_MONTHLY_BUDGET,
+          ]),
+          db.execute('SELECT category_id, amount_paise FROM category_budgets'),
+          db.execute('SELECT * FROM transactions ORDER BY occurred_at'),
+          db.execute('SELECT * FROM recurring_bills ORDER BY due_day'),
+          db.execute(BILL_PAYMENTS_SQL),
+        ],
+      );
       // Validated on read: storage is a boundary too.
       const monthlyBudget = parseStoredBudget(budget.rows[0]?.value);
       const categoryLimits: CategoryLimits = {};
@@ -72,6 +79,7 @@ export function createBudgetRepository(
         categoryLimits,
         transactions: transactions.rows.map(rowToTransaction),
         recurringBills: bills.rows.map(rowToBill),
+        billPayments: payments.rows.map(rowToBillPayment),
       };
     },
 

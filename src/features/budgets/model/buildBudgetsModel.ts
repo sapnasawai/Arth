@@ -10,7 +10,7 @@ import { sumPaise } from '../../../core/money';
 import { categoryBreakdown, monthlyTotals } from '../../../core/summaries';
 import type { Paise } from '../../../core/types';
 import type { BudgetData } from '../../../data/repositories/budgetRepository';
-import { upcomingBillsFor } from '../../dashboard/model/buildDashboardModel';
+import { billsThisMonth, unpaidBills } from '../../../core/bills';
 
 export interface BudgetsModel {
   monthlyBudget: Paise | null;
@@ -22,13 +22,15 @@ export interface BudgetsModel {
   categories: CategoryBudgetRow[];
   /** Category limits add up to more than the monthly budget. */
   limitsExceedBudget: boolean;
+  bills: { total: number; unpaid: number; overdue: number };
 }
 
 /** Pure: everything the Budgets screen shows, computed from stored data. */
 export function buildBudgetsModel(data: BudgetData, now: string): BudgetsModel {
   const month = monthKeyOf(now);
   const spentThisMonth = monthlyTotals(data.transactions, month).expenses;
-  const upcoming = upcomingBillsFor(data.recurringBills, now);
+  const billRows = billsThisMonth(data.recurringBills, data.billPayments, now);
+  const upcoming = unpaidBills(billRows);
   const upcomingBillsTotal = sumPaise(upcoming.map(bill => bill.amount));
   return {
     monthlyBudget: data.monthlyBudget,
@@ -54,5 +56,10 @@ export function buildBudgetsModel(data: BudgetData, now: string): BudgetsModel {
     limitsExceedBudget:
       data.monthlyBudget !== null &&
       totalCategoryLimits(data.categoryLimits) > data.monthlyBudget,
+    bills: {
+      total: billRows.length,
+      unpaid: upcoming.length,
+      overdue: billRows.filter(r => r.status === 'overdue').length,
+    },
   };
 }

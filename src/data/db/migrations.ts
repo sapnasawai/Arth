@@ -76,6 +76,21 @@ export const MIGRATIONS: readonly string[][] = [
         CHECK (typeof(amount_paise) = 'integer' AND amount_paise > 0)
     )`,
   ],
+  // 4 — Bills marked paid, per month (F2 fix). The linked spend is the
+  // payment: deleting it removes this row, so the bill is unpaid again and
+  // money never counts twice.
+  [
+    `CREATE TABLE bill_payments (
+      bill_id TEXT NOT NULL REFERENCES recurring_bills (id) ON DELETE CASCADE,
+      month TEXT NOT NULL CHECK (month GLOB '[0-9][0-9][0-9][0-9]-[01][0-9]'),
+      transaction_id TEXT NOT NULL UNIQUE
+        REFERENCES transactions (id) ON DELETE CASCADE,
+      expected_paise INTEGER NOT NULL
+        CHECK (typeof(expected_paise) = 'integer' AND expected_paise > 0),
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (bill_id, month)
+    )`,
+  ],
 ];
 
 /** Brings the schema up to date. Each migration runs in its own transaction. */

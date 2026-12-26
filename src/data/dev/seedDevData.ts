@@ -4,6 +4,7 @@ import { SETTING_MONTHLY_BUDGET } from '../repositories/localDashboardRepository
 import {
   insertAccount,
   insertBill,
+  insertBillPayment,
   insertTransaction,
   setSetting,
 } from '../repositories/rows';
@@ -31,6 +32,9 @@ export async function seedDevDataIfEmpty(
     }
     for (const bill of data.recurringBills) {
       await insertBill(tx, bill);
+    }
+    for (const payment of data.billPayments) {
+      await insertBillPayment(tx, payment, now);
     }
     await setSetting(tx, SETTING_MONTHLY_BUDGET, String(data.monthlyBudget));
   });

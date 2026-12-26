@@ -3,6 +3,7 @@ import {
   ACCOUNT_KINDS,
   CATEGORY_IDS,
   type Account,
+  type BillPayment,
   type CategoryId,
   type Transaction,
 } from '../../core/types';
@@ -145,4 +146,30 @@ export async function setSetting(
 export function parseStoredBudget(value: unknown): number | null {
   const parsed = value == null ? NaN : Number(value);
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+/** Reads bill payments joined with the amount of the spend that paid them. */
+export const BILL_PAYMENTS_SQL = `SELECT p.bill_id, p.month, p.transaction_id,
+    p.expected_paise, t.amount_paise AS actual_paise
+  FROM bill_payments p JOIN transactions t ON t.id = p.transaction_id`;
+
+export function rowToBillPayment(row: SqlRow): BillPayment {
+  return {
+    billId: text(row, 'bill_id'),
+    month: text(row, 'month'),
+    transactionId: text(row, 'transaction_id'),
+    expected: paise(row, 'expected_paise', { positive: true }),
+    actual: paise(row, 'actual_paise', { positive: true }),
+  };
+}
+
+export async function insertBillPayment(
+  db: SqlExecutor,
+  p: Pick<BillPayment, 'billId' | 'month' | 'transactionId' | 'expected'>,
+  createdAt: string,
+): Promise<void> {
+  await db.execute(
+    'INSERT INTO bill_payments (bill_id, month, transaction_id, expected_paise, created_at) VALUES (?, ?, ?, ?, ?)',
+    [p.billId, p.month, p.transactionId, p.expected, createdAt],
+  );
 }

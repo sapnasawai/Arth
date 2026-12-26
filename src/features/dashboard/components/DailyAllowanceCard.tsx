@@ -8,6 +8,8 @@ interface DailyAllowanceCardProps {
   allowance: DailyAllowance;
   budgetUsedFraction: number;
   upcomingBillsTotal: Paise;
+  /** Unpaid bills past their due day (F2): say so rather than hide them. */
+  overdueBills?: number;
   hidden: boolean;
   /** Without a budget there is no safe-to-spend number, only a prompt. */
   hasBudget: boolean;
@@ -19,6 +21,7 @@ export function DailyAllowanceCard({
   allowance,
   budgetUsedFraction,
   upcomingBillsTotal,
+  overdueBills = 0,
   hidden,
   hasBudget,
   onSetBudget,
@@ -51,7 +54,11 @@ export function DailyAllowanceCard({
   } left`;
   const billsNote =
     upcomingBillsTotal > 0 && !hidden
-      ? ` · after ${formatInr(upcomingBillsTotal)} in upcoming bills`
+      ? ` · after ${formatInr(upcomingBillsTotal)} in bills not marked paid`
+      : '';
+  const overdueNote =
+    overdueBills > 0
+      ? ` · ${overdueBills} bill${overdueBills === 1 ? '' : 's'} past due date`
       : '';
   const usedPercent = Math.round(budgetUsedFraction * 100);
 
@@ -100,6 +107,7 @@ export function DailyAllowanceCard({
       <Text variant="caption" tone="textMuted">
         {days}
         {billsNote}
+        {overdueNote}
       </Text>
     </Card>
   );

@@ -118,6 +118,7 @@ export function DashboardView({
         allowance={model.allowance}
         budgetUsedFraction={model.budgetUsedFraction}
         upcomingBillsTotal={model.upcomingBillsTotal}
+        overdueBills={model.overdueBills}
         hidden={hidden}
         hasBudget={model.monthlyBudget > 0}
         onSetBudget={onSetBudget}

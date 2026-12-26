@@ -49,6 +49,16 @@ const DATA: BudgetData = {
     },
     { id: 'r2', name: 'Phone', amount: 500_00, dueDay: 3, categoryId: 'bills' },
   ],
+  // The phone bill was paid this month; rent is still due.
+  billPayments: [
+    {
+      billId: 'r2',
+      month: '2026-12',
+      transactionId: 'phone',
+      expected: 500_00,
+      actual: 500_00,
+    },
+  ],
 };
 
 describe('buildBudgetsModel', () => {
