@@ -13,6 +13,7 @@ import { DailyAllowanceCard } from '../components/DailyAllowanceCard';
 import { IncomeExpenseCard } from '../components/IncomeExpenseCard';
 import { MonthlyOverviewCard } from '../components/MonthlyOverviewCard';
 import { RecentTransactionsCard } from '../components/RecentTransactionsCard';
+import { InsightsCard } from '../../insights/components/InsightsCard';
 import { useDashboard } from '../hooks/useDashboard';
 
 // Created once at module level so the hook's dependencies stay stable.
@@ -30,6 +31,7 @@ interface DashboardViewProps {
   repository: DashboardRepository;
   getNow?: () => string;
   onSeeAllTransactions: () => void;
+  onOpenSummary?: (hidden: boolean) => void;
   /** Bump to re-read data quietly (e.g. after returning from Add spend). */
   refreshKey?: number;
 }
@@ -39,6 +41,7 @@ export function DashboardView({
   repository,
   getNow,
   onSeeAllTransactions,
+  onOpenSummary = () => {},
   refreshKey = 0,
 }: DashboardViewProps) {
   const { state, reload, refresh } = useDashboard(repository, getNow);
@@ -119,6 +122,11 @@ export function DashboardView({
         hidden={hidden}
       />
       <IncomeExpenseCard totals={model.thisMonth} hidden={hidden} />
+      <InsightsCard
+        insights={model.insights}
+        hidden={hidden}
+        onOpenSummary={() => onOpenSummary(hidden)}
+      />
       <CategoryBreakdownCard categories={model.topCategories} hidden={hidden} />
       <MonthlyOverviewCard months={model.monthly} hidden={hidden} />
       <RecentTransactionsCard
@@ -148,6 +156,9 @@ export function DashboardScreen({ navigation }: MainTabScreenProps<'Home'>) {
     <DashboardView
       repository={localRepository}
       onSeeAllTransactions={() => navigation.navigate('Transactions')}
+      onOpenSummary={hidden =>
+        navigation.navigate('MonthlySummary', { hidden })
+      }
       refreshKey={refreshKey}
     />
   );
