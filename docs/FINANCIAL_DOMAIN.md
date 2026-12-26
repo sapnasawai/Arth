@@ -27,7 +27,7 @@
 | `refund` | Money returned for a purchase | category, merchant | Subtracts (net spend) |
 | `income` | Money received | source | None. Counted as income |
 
-**Accounts** (`bank`, `cash`, `wallet`, `credit_card`) hold a `balance`. For a card, the balance is the amount owed, stored as a positive number. Today only expenses move balances, and they move inside the same database transaction as the write (`src/data/repositories/transactionRepository.ts`). Users can add, edit and delete expenses only. Refunds and income currently come only from development seed data.
+**Accounts** (`bank`, `cash`, `wallet`, `credit_card`) hold a `balance`. For a card, the balance is the amount owed, stored as a positive number. Today only expenses move balances, and they move inside the same database transaction as the write (`src/data/repositories/transactionRepository.ts`). Users can add, edit and delete expenses, and add accounts (2026-12-26). An account's type is fixed once created, because a card's balance means the amount owed. Its balance can be **corrected** directly; a correction isn't a spend and moves no totals. An account can be deleted only if no transaction uses it. Names that look like account or card numbers (9+ digits, ignoring spaces and dashes) are rejected (`validateAccountName`). Refunds and income currently come only from development seed data.
 
 **Recurring bills** have an amount and a due day (1–31).
 

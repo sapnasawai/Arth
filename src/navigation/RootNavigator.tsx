@@ -11,6 +11,8 @@ import {
   AddExpenseScreen,
   EditExpenseScreen,
 } from '../features/transactions/screens/AddExpenseScreen';
+import { AccountsScreen } from '../features/accounts/screens/AccountsScreen';
+import { EditAccountScreen } from '../features/accounts/screens/EditAccountScreen';
 import { MainTabs } from './MainTabs';
 import type { RootStackParamList } from './types';
 
@@ -56,6 +58,16 @@ export function RootNavigator() {
           name="EditExpense"
           component={EditExpenseScreen}
           options={{ presentation: 'modal', title: 'Edit spend' }}
+        />
+        <Stack.Screen
+          name="Accounts"
+          component={AccountsScreen}
+          options={{ title: 'Accounts' }}
+        />
+        <Stack.Screen
+          name="EditAccount"
+          component={EditAccountScreen}
+          options={{ presentation: 'modal', title: 'Account' }}
         />
       </Stack.Navigator>
     </NavigationContainer>

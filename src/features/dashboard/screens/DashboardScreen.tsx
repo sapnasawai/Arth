@@ -30,6 +30,7 @@ interface DashboardViewProps {
   repository: DashboardRepository;
   getNow?: () => string;
   onSeeAllTransactions: () => void;
+  onOpenAccounts?: () => void;
   /** Bump to re-read data quietly (e.g. after returning from Add spend). */
   refreshKey?: number;
 }
@@ -39,6 +40,7 @@ export function DashboardView({
   repository,
   getNow,
   onSeeAllTransactions,
+  onOpenAccounts,
   refreshKey = 0,
 }: DashboardViewProps) {
   const { state, reload, refresh } = useDashboard(repository, getNow);
@@ -111,6 +113,7 @@ export function DashboardView({
         balances={model.balances}
         accountCount={model.accountCount}
         hidden={hidden}
+        onOpenAccounts={onOpenAccounts}
       />
       <DailyAllowanceCard
         allowance={model.allowance}
@@ -148,6 +151,7 @@ export function DashboardScreen({ navigation }: MainTabScreenProps<'Home'>) {
     <DashboardView
       repository={localRepository}
       onSeeAllTransactions={() => navigation.navigate('Transactions')}
+      onOpenAccounts={() => navigation.navigate('Accounts')}
       refreshKey={refreshKey}
     />
   );

@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import type { BalanceSummary } from '../../../core/summaries';
 import { AmountText, Card, Text, useAppTheme } from '../../../ui';
 
@@ -6,12 +6,14 @@ interface BalanceCardProps {
   balances: BalanceSummary;
   accountCount: number;
   hidden: boolean;
+  onOpenAccounts?: () => void;
 }
 
 export function BalanceCard({
   balances,
   accountCount,
   hidden,
+  onOpenAccounts,
 }: BalanceCardProps) {
   const { colors, spacing } = useAppTheme();
   return (
@@ -29,9 +31,19 @@ export function BalanceCard({
         style={{ marginTop: spacing.xs }}
       />
       <View style={[styles.footer, { marginTop: spacing.md }]}>
-        <Text variant="caption" tone="onAccent">
-          Across {accountCount} accounts
-        </Text>
+        <Pressable
+          onPress={onOpenAccounts}
+          disabled={!onOpenAccounts}
+          accessibilityRole="button"
+          accessibilityLabel={`Across ${accountCount} accounts. Manage accounts`}
+          hitSlop={8}
+          testID="open-accounts"
+        >
+          <Text variant="caption" tone="onAccent">
+            Across {accountCount} account{accountCount === 1 ? '' : 's'}
+            {onOpenAccounts ? ' ›' : ''}
+          </Text>
+        </Pressable>
         {balances.creditCardDue > 0 ? (
           <Text variant="caption" tone="onAccent">
             Card due{' '}
