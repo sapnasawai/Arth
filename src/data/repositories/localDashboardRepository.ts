@@ -3,7 +3,12 @@ import type {
   DashboardRepository,
 } from '../../features/dashboard/api/DashboardRepository';
 import type { SqlDatabase } from '../db/SqlDatabase';
-import { rowToAccount, rowToBill, rowToTransaction } from './rows';
+import {
+  parseStoredBudget,
+  rowToAccount,
+  rowToBill,
+  rowToTransaction,
+} from './rows';
 
 export const SETTING_MONTHLY_BUDGET = 'monthly_budget_paise';
 
@@ -22,14 +27,13 @@ export function createLocalDashboardRepository(
           SETTING_MONTHLY_BUDGET,
         ]),
       ]);
-      const budgetValue = budget.rows[0]?.value;
 
       return {
         accounts: accounts.rows.map(rowToAccount),
         transactions: transactions.rows.map(rowToTransaction),
         recurringBills: bills.rows.map(rowToBill),
-        // No budget set yet → 0 until onboarding/Settings lets the user set one.
-        monthlyBudget: budgetValue == null ? 0 : Number(budgetValue),
+        // No (valid) budget → 0, which Home shows as "Set a monthly budget".
+        monthlyBudget: parseStoredBudget(budget.rows[0]?.value) ?? 0,
       };
     },
   };
