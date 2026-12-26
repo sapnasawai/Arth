@@ -5,12 +5,15 @@ interface SectionHeaderProps {
   title: string;
   actionLabel?: string;
   onAction?: () => void;
+  /** Spoken instead of `actionLabel`, when the visible text alone is vague. */
+  actionAccessibilityLabel?: string;
 }
 
 export function SectionHeader({
   title,
   actionLabel,
   onAction,
+  actionAccessibilityLabel,
 }: SectionHeaderProps) {
   return (
     <View style={styles.row}>
@@ -18,7 +21,12 @@ export function SectionHeader({
         {title}
       </Text>
       {actionLabel && onAction ? (
-        <Pressable onPress={onAction} accessibilityRole="button" hitSlop={8}>
+        <Pressable
+          onPress={onAction}
+          accessibilityRole="button"
+          accessibilityLabel={actionAccessibilityLabel}
+          hitSlop={8}
+        >
           <Text variant="label" tone="accent">
             {actionLabel}
           </Text>

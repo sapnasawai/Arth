@@ -161,6 +161,22 @@ describe('captureRepository', () => {
     ).rejects.toThrow('No pending capture');
   });
 
+  it('never dates a confirmed spend after the moment it was confirmed', async () => {
+    const { captures, transactions } = await setup();
+    // Two minutes ahead of NOW: accepted (within the allowed clock skew).
+    await captures.ingest([
+      raw('₹20 paid to Test Corner Cafe', '2026-12-25T09:02:00Z'),
+    ]);
+    const [pending] = await captures.listPending();
+    await captures.confirm(pending.id, {
+      categoryId: 'food',
+      accountId: 'cash',
+      merchant: 'Test Corner Cafe',
+    });
+    const [spend] = await transactions.listTransactions();
+    expect(spend.occurredAt).toBe('2026-12-25T09:00:00.000Z');
+  });
+
   it('leaves the capture pending if confirming fails', async () => {
     const { captures, balance } = await setup();
     await captures.ingest([raw('₹20 paid to Test Corner Cafe', NOW)]);

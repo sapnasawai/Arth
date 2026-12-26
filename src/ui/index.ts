@@ -10,6 +10,7 @@ export type { ColorTokens, TextVariant, Theme } from './theme/tokens';
 export { AmountText } from './primitives/AmountText';
 export { BarChart, type BarDatum } from './primitives/BarChart';
 export { Card } from './primitives/Card';
+export { HorizontalBar } from './primitives/HorizontalBar';
 export { ListRow } from './primitives/ListRow';
 export { Monogram } from './primitives/Monogram';
 export { ProgressBar } from './primitives/ProgressBar';

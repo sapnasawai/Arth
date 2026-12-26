@@ -15,18 +15,26 @@ import { categoryColor, categoryLabel } from '../../../ui/categoryMeta';
 interface CategoryBreakdownCardProps {
   categories: CategorySpend[];
   hidden: boolean;
+  /** Opens the analytics (monthly summary) screen. */
+  onOpenDetails?: () => void;
 }
 
 export function CategoryBreakdownCard({
   categories,
   hidden,
+  onOpenDetails,
 }: CategoryBreakdownCardProps) {
   const { radii, spacing } = useAppTheme();
   const total = sumPaise(categories.map(c => c.amount));
 
   return (
     <Card style={{ gap: spacing.md }}>
-      <SectionHeader title="Spending by category" />
+      <SectionHeader
+        title="Spending by category"
+        actionLabel={onOpenDetails ? 'Details ›' : undefined}
+        onAction={onOpenDetails}
+        actionAccessibilityLabel="Open spending by category details"
+      />
       {categories.length === 0 ? (
         <Text tone="textMuted">No spending yet this month.</Text>
       ) : (

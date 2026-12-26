@@ -3,9 +3,9 @@
  */
 
 import ReactTestRenderer from 'react-test-renderer';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import type { Insight } from '../../../core/insights';
-import type { Transaction } from '../../../core/types';
+import type { CategoryId, Transaction } from '../../../core/types';
 import { ThemeProvider } from '../../../ui';
 import { InsightsCard } from '../components/InsightsCard';
 import { insightText } from '../insightText';
@@ -95,12 +95,22 @@ describe('InsightsCard', () => {
   });
 });
 
+type Renderer = ReactTestRenderer.ReactTestRenderer;
+const press = (r: Renderer, testID: string) =>
+  r.root
+    .find(n => n.props.testID === testID && n.props.onPress)
+    .props.onPress();
+const title = (r: Renderer) =>
+  r.root.findAllByType(Text).find(t => t.props.testID === 'month-title')?.props
+    .children;
+
 describe('MonthlySummaryView', () => {
   const tx = (
     id: string,
     amount: number,
     day: string,
-    kind: 'expense' | 'income' = 'expense',
+    kind: 'expense' | 'refund' | 'income' = 'expense',
+    categoryId: CategoryId = 'food',
   ): Transaction =>
     kind === 'income'
       ? {
@@ -118,7 +128,7 @@ describe('MonthlySummaryView', () => {
           currency: 'INR',
           kind,
           amount,
-          categoryId: 'food',
+          categoryId,
           merchant: 'Test Merchant',
           occurredAt: `${day}T06:00:00Z`,
         };
@@ -138,15 +148,173 @@ describe('MonthlySummaryView', () => {
     expect(text()).toContain('₹48,800');
     expect(text()).toContain('₹400 more than the same days last month');
 
-    const nov = r.root.find(
-      n =>
-        n.props.accessibilityRole === 'radio' &&
-        n.props.accessibilityLabel === 'Nov' &&
-        n.props.onPress,
-    );
-    await ReactTestRenderer.act(async () => nov.props.onPress());
+    await ReactTestRenderer.act(async () => press(r, 'month-previous'));
     expect(text()).toContain('Nov 2026');
+    expect(text()).not.toContain('Nov 2026 so far');
     expect(text()).not.toContain('Left over'); // no income logged in November
+  });
+
+  it('steps between months, never past the first record or into the future', async () => {
+    const { r, text } = await mount(
+      <MonthlySummaryView
+        transactions={[
+          tx('e1', 100_00, '2026-12-05'),
+          tx('e2', 200_00, '2026-10-05'),
+        ]}
+        now={NOW}
+      />,
+    );
+    const button = (id: string) =>
+      r.root.find(n => n.props.testID === id && n.props.onPress);
+    expect(button('month-next').props.disabled).toBe(true);
+    await ReactTestRenderer.act(async () => press(r, 'month-previous'));
+    await ReactTestRenderer.act(async () => press(r, 'month-previous'));
+    expect(title(r)).toBe('Oct 2026');
+    expect(button('month-previous').props.disabled).toBe(true);
+    expect(button('month-next').props.disabled).toBe(false);
+    expect(text()).toContain('Highest: 5 Oct, ₹200');
+    await ReactTestRenderer.act(async () => press(r, 'month-next'));
+    expect(title(r)).toBe('Nov 2026');
+    expect(text()).toContain('No spending logged for this month.');
+    expect(text()).toContain('No spending logged on any day yet');
+  });
+
+  it('draws category bars with amounts, shares and screen-reader labels', async () => {
+    const { r, text } = await mount(
+      <MonthlySummaryView
+        transactions={[
+          tx('e1', 300_00, '2026-12-02'),
+          tx('e2', 100_00, '2026-12-03', 'expense', 'transport'),
+          tx('e3', 500_00, '2026-12-04', 'expense', 'shopping'),
+          tx('r1', 800_00, '2026-12-06', 'refund', 'shopping'),
+        ]}
+        now={NOW}
+      />,
+    );
+    expect(text()).toContain('75% of spending · none the same days last month');
+    const food = r.root.find(n => n.props.testID === 'category-food');
+    expect(food.props.accessibilityLabel).toBe(
+      'Food & dining, ₹300, 75% of spending · none the same days last month',
+    );
+    const bar = (id: string) =>
+      r.root.find(
+        n => n.props.testID === `category-bar-${id}` && n.props.style,
+      );
+    expect(StyleSheet.flatten(bar('food').props.style).width).toBe('100%');
+    // A net refund: an empty track and the word "refunded", never a negative bar.
+    expect(StyleSheet.flatten(bar('shopping').props.style).width).toBe('0%');
+    const shopping = r.root.find(n => n.props.testID === 'category-shopping');
+    expect(shopping.props.accessibilityLabel).toBe(
+      'Shopping, net refund, ₹300 refunded',
+    );
+    expect(text()).not.toContain('-₹');
+  });
+
+  it('describes the daily strip and the six-month trend in words', async () => {
+    const { r, text } = await mount(
+      <MonthlySummaryView
+        transactions={[
+          tx('i1', 50_000_00, '2026-11-01', 'income'),
+          tx('e1', 300_00, '2026-12-02'),
+          tx('e2', 1_200_00, '2026-12-12'),
+          tx('e3', 900_00, '2026-11-20'),
+        ]}
+        now={NOW}
+      />,
+    );
+    expect(text()).toContain('Highest: 12 Dec, ₹1,200');
+    const daily = r.root.find(n => n.props.testID === 'daily-chart');
+    expect(daily.props.accessibilityLabel).toBe(
+      'Daily spending, Dec 2026 so far. Highest: 12 Dec, ₹1,200. Spent on 2 of 15 days. Average ₹100 a day.',
+    );
+    const trend = r.root.find(n => n.props.testID === 'trend-chart');
+    expect(trend.props.accessibilityLabel).toContain('Nov 2026 ₹900');
+    expect(trend.props.accessibilityLabel).toContain('Dec 2026 ₹1,500');
+    expect(text()).toContain('+₹50,000');
+    expect(
+      r.root.find(
+        n =>
+          n.props.accessibilityLabel === 'Nov 2026: spent ₹900, income ₹50,000',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('words the comparison honestly when last month had no spends, only refunds, or a clamped window', async () => {
+    const empty = await mount(
+      <MonthlySummaryView
+        transactions={[tx('e1', 100_00, '2026-12-05')]}
+        now={NOW}
+      />,
+    );
+    expect(empty.text()).toContain(
+      'No spending logged over the same days last month.',
+    );
+
+    const refunded = await mount(
+      <MonthlySummaryView
+        transactions={[
+          tx('e1', 300_00, '2026-12-05'),
+          tx('r1', 200_00, '2026-11-05', 'refund'),
+        ]}
+        now={NOW}
+      />,
+    );
+    expect(refunded.text()).toContain(
+      '₹200 refunded over the same days last month.',
+    );
+    // The category was a net refund last time: no "none last month".
+    expect(
+      refunded.r.root.find(n => n.props.testID === 'category-food').props
+        .accessibilityLabel,
+    ).toBe(
+      'Food & dining, ₹300, 100% of spending · ₹200 refunded over the same days last month',
+    );
+
+    // 31 March 2027 compares all 28 days of February.
+    const clamped = await mount(
+      <MonthlySummaryView
+        transactions={[
+          tx('e1', 300_00, '2027-03-05'),
+          tx('e2', 100_00, '2027-02-27'),
+        ]}
+        now="2027-03-31T10:00:00Z"
+      />,
+    );
+    expect(clamped.text()).toContain('₹200 more than all of Feb');
+  });
+
+  it('shows "<1%" instead of 0% for a tiny but real share', async () => {
+    const { text } = await mount(
+      <MonthlySummaryView
+        transactions={[
+          tx('e1', 50_000_00, '2026-12-05'),
+          tx('e2', 10_00, '2026-12-06', 'expense', 'transport'),
+        ]}
+        now={NOW}
+      />,
+    );
+    expect(text()).toContain('<1% of spending');
+    expect(text()).toContain('100% of spending');
+    expect(text()).not.toMatch(/(^|[^\d])0% of spending/m);
+  });
+
+  it('falls back to the current month if the clock moves back a month', async () => {
+    const transactions = [tx('e1', 100_00, '2026-11-05')];
+    const { r } = await mount(
+      <MonthlySummaryView transactions={transactions} now={NOW} />,
+    );
+    expect(title(r)).toBe('Dec 2026');
+    await ReactTestRenderer.act(async () =>
+      r.update(
+        <ThemeProvider scheme="light">
+          <MonthlySummaryView
+            transactions={transactions}
+            now="2026-11-20T08:30:00Z"
+          />
+        </ThemeProvider>,
+      ),
+    );
+    expect(title(r)).toBe('Nov 2026');
   });
 
   it('never claims overspending when no income has been logged', async () => {
@@ -179,7 +347,7 @@ describe('MonthlySummaryView', () => {
   });
 
   it('masks every amount when Hide amounts is on', async () => {
-    const { text } = await mount(
+    const { r, text } = await mount(
       <MonthlySummaryView
         transactions={[
           tx('i1', 50_000_00, '2026-12-01', 'income'),
@@ -191,5 +359,12 @@ describe('MonthlySummaryView', () => {
     );
     expect(text()).not.toMatch(/₹[\d,]+/);
     expect(text()).toContain('₹ ••••');
+    const labels = r.root
+      .findAll(n => typeof n.props.accessibilityLabel === 'string')
+      .map(n => n.props.accessibilityLabel as string);
+    expect(labels.join('\n')).not.toMatch(/₹[\d,]+/);
+    expect(labels).toContain(
+      'Food & dining, ₹ ••••, 100% of spending · none the same days last month',
+    );
   });
 });
