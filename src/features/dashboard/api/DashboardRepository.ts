@@ -1,18 +1,13 @@
 import type {
   Account,
-  CategoryId,
+  BillPayment,
   Paise,
+  RecurringBill,
   Transaction,
 } from '../../../core/types';
 
-export interface RecurringBill {
-  id: string;
-  name: string;
-  amount: Paise;
-  /** Day of the month (1–31, IST) the bill is due. */
-  dueDay: number;
-  categoryId: CategoryId;
-}
+// Defined in core so domain logic doesn't depend on a feature.
+export type { BillPayment, RecurringBill };
 
 /** Raw data the dashboard needs. Derived numbers are computed in `buildDashboardModel`. */
 export interface DashboardData {
@@ -20,6 +15,7 @@ export interface DashboardData {
   transactions: Transaction[];
   monthlyBudget: Paise;
   recurringBills: RecurringBill[];
+  billPayments: BillPayment[];
 }
 
 /**
