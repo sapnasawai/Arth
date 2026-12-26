@@ -197,7 +197,7 @@ export function SettingsView({
       <Card style={{ gap: spacing.md }}>
         <SwitchRow
           label="Hide amounts on Home"
-          description="Home opens with amounts masked. Tap Show amounts to see them."
+          description="Home hides amounts each time you open or return to Arth. Tap Show amounts to see them."
           value={hideAmounts}
           onValueChange={onChangeHideAmounts}
           testID="hide-amounts-default"

@@ -1,6 +1,12 @@
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import {
+  ActivityIndicator,
+  AppState,
+  Pressable,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { istHour } from '../../../core/dates';
 import type { MainTabScreenProps } from '../../../navigation/types';
 import { Screen, Text, useAppTheme } from '../../../ui';
@@ -75,6 +81,20 @@ export function DashboardView({
     setDefaultSeen(hideAmountsByDefault);
     setHidden(hideAmountsByDefault);
   }
+  // With the preference on, leaving the app masks Home again, so amounts
+  // aren't showing when it's next opened or unlocked (Home stays mounted
+  // behind the lock). Only ever hides; never reveals.
+  useEffect(() => {
+    if (!hideAmountsByDefault) {
+      return;
+    }
+    const subscription = AppState.addEventListener('change', next => {
+      if (next === 'background') {
+        setHidden(true);
+      }
+    });
+    return () => subscription.remove();
+  }, [hideAmountsByDefault]);
   const { colors, spacing } = useAppTheme();
 
   if (state.status === 'loading') {
