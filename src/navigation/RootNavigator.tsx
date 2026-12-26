@@ -87,6 +87,8 @@ export function RootNavigator() {
           name="ReviewCaptures"
           component={ReviewCapturesScreen}
           options={{ title: 'Review payments' }}
+        />
+        <Stack.Screen
           name="EditBudget"
           component={EditBudgetScreen}
           options={{ presentation: 'modal', title: 'Budget' }}
