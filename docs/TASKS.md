@@ -14,16 +14,20 @@
 
 ## Frontend completion (built on `integration/frontend`)
 
-`integration/frontend` = main + #25–#31 merged together. New PRs target it as drafts. Once #25–#31 are on `main`, they're rebased onto `main` and marked ready.
+`integration/frontend` = main + #25–#31 merged together. The new PRs form one **linear stack** of drafts, each targeting the one before it:
 
-| ID    | Task                                                                                 | Branch                | Worktree          | Risk                        | Status             |
-| ----- | ------------------------------------------------------------------------------------ | --------------------- | ----------------- | --------------------------- | ------------------ |
-| T1+T3 | Log income; filter transactions                                                      | `feat/income-filters` | `Arth-income`     | High (core)                 | In progress        |
-| T2    | Category rules learned from corrections (migration 5)                                | `feat/category-rules` | `Arth-rules`      | High (migration)            | In progress        |
-| T4    | Analytics: category, daily and 6-month charts, no new dependency                     | `feat/analytics`      | `Arth-analytics`  | Low/High (depends on files) | In progress        |
-| T5+T6 | Theme setting, Settings layout, Android heading fix, `FLAG_SECURE` in release builds | `feat/settings-prefs` | `Arth-settings`   | High (native, App.tsx)      | In progress        |
-| A1    | `main` requires CI (admins included), auto-delete merged branches                    | repo settings         | —                 | —                           | ✅ Done 2026-12-27 |
-| A2–A4 | Android build and secret scan in CI; risk gate; controlled auto-merge                | `infra/ci-automation` | `Arth-automation` | High (.github)              | PR open            |
+`integration/frontend` ← **#33** analytics ← **#34** income + filters ← **#35** category rules ← **#36** settings + polish
+
+Once #25–#31 are on `main`, the coordinator retargets #33 to `main`. After that, merge in order: each merge deletes its branch, and GitHub retargets the next PR to `main` automatically.
+
+| ID    | Task                                                                                                 | PR            | Risk                   | Status                                                                         |
+| ----- | ---------------------------------------------------------------------------------------------------- | ------------- | ---------------------- | ------------------------------------------------------------------------------ |
+| T4    | Analytics: category, daily and 6-month charts (no new dependency)                                    | #33           | High (core)            | ✅ Reviewed, fixed, Android verified                                           |
+| T1+T3 | Log income; filter transactions                                                                      | #34           | High (core, data)      | ✅ Reviewed, fixed, Android + iOS verified                                     |
+| T2    | Category rules learned from corrections (migration 5)                                                | #35           | High (migration)       | ✅ Reviewed, fixed, Android verified                                           |
+| T5+T6 | Theme, hide-amounts preference, Settings layout, Android heading fix, `FLAG_SECURE` (release builds) | #36           | High (native, App.tsx) | ✅ Reviewed, fixed, Android + iOS verified (release `FLAG_SECURE` not yet run) |
+| A1    | `main` requires CI (admins included), auto-delete merged branches                                    | repo settings | —                      | ✅ Done 2026-12-27                                                             |
+| A2–A4 | Android build and secret scan in CI; risk gate; controlled auto-merge                                | #32           | High (.github)         | ✅ CI green                                                                    |
 
 ## Blocked or deferred
 
