@@ -2,7 +2,7 @@ import {
   calculateDailyAllowance,
   type DailyAllowance,
 } from '../../../core/dailyAllowance';
-import { monthKeyOf, recentMonthKeys, toIstDate } from '../../../core/dates';
+import { monthKeyOf, recentMonthKeys } from '../../../core/dates';
 import { sumPaise } from '../../../core/money';
 import {
   categoryBreakdown,
@@ -15,7 +15,8 @@ import {
   type MonthlyTotals,
   type MonthSpend,
 } from '../../../core/summaries';
-import type { Paise, Transaction } from '../../../core/types';
+import { billsThisMonth, unpaidBills } from '../../../core/bills';
+import type { BillPayment, Paise, Transaction } from '../../../core/types';
 import type { DashboardData, RecurringBill } from '../api/DashboardRepository';
 
 export interface DashboardModel {
@@ -23,14 +24,29 @@ export interface DashboardModel {
   accountCount: number;
   thisMonth: MonthlyTotals;
   monthlyBudget: Paise;
+  /** Bills not yet marked paid this month (upcoming, due today or overdue). */
   upcomingBills: RecurringBill[];
   upcomingBillsTotal: Paise;
+  /** Unpaid bills past their due day. */
+  overdueBills: number;
   allowance: DailyAllowance;
   /** Budget used so far, including bills still due; may exceed 1. */
   budgetUsedFraction: number;
   topCategories: CategorySpend[];
   monthly: MonthSpend[];
   recent: Transaction[];
+}
+
+/**
+ * Bills not yet marked paid this month: committed until the user marks them
+ * paid (F2). Shared with Budgets so both screens commit the same bills.
+ */
+export function unpaidBillsFor(
+  bills: readonly RecurringBill[],
+  payments: readonly BillPayment[],
+  now: string,
+): RecurringBill[] {
+  return unpaidBills(billsThisMonth(bills, payments, now));
 }
 
 const TOP_CATEGORIES = 5;
@@ -46,12 +62,10 @@ export function buildDashboardModel(
   now: string,
 ): DashboardModel {
   const month = monthKeyOf(now);
-  const today = toIstDate(now).day;
   const thisMonth = monthlyTotals(data.transactions, month);
 
-  // A bill counts as upcoming until its due day; on or after that day the
-  // payment shows up as a transaction instead.
-  const upcomingBills = data.recurringBills.filter(bill => bill.dueDay > today);
+  const billRows = billsThisMonth(data.recurringBills, data.billPayments, now);
+  const upcomingBills = unpaidBills(billRows);
   const upcomingBillsTotal = sumPaise(upcomingBills.map(bill => bill.amount));
 
   const committed = thisMonth.expenses + upcomingBillsTotal;
@@ -62,6 +76,7 @@ export function buildDashboardModel(
     monthlyBudget: data.monthlyBudget,
     upcomingBills,
     upcomingBillsTotal,
+    overdueBills: billRows.filter(r => r.status === 'overdue').length,
     allowance: calculateDailyAllowance({
       monthlyBudget: data.monthlyBudget,
       spentThisMonth: thisMonth.expenses,

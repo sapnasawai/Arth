@@ -70,3 +70,25 @@ export type Transaction =
       merchant: string;
     })
   | (TransactionBase & { kind: 'income'; source: string });
+
+/** A monthly bill the user expects (rent, EMI, subscription). Monthly only (F2). */
+export interface RecurringBill {
+  id: string;
+  name: string;
+  /** Expected amount each month. */
+  amount: Paise;
+  /** Day of the month (1–31, IST) the bill is due; clamped in short months. */
+  dueDay: number;
+  categoryId: CategoryId;
+}
+
+/** A bill marked paid for one month, linked to the spend that paid it. */
+export interface BillPayment {
+  billId: string;
+  month: MonthKey;
+  transactionId: string;
+  /** The bill's expected amount when it was marked paid (O8). */
+  expected: Paise;
+  /** The linked spend's amount, read live, so editing the spend updates it. */
+  actual: Paise;
+}

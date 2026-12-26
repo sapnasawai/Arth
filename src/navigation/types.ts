@@ -4,6 +4,7 @@ import type {
   NavigatorScreenParams,
 } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { CategoryId } from '../core/types';
 
 // `undefined` means the route takes no params. Adding a param here makes
 // TypeScript require it at every navigate() call site.
@@ -20,6 +21,12 @@ export type RootStackParamList = {
   MainTabs: NavigatorScreenParams<MainTabParamList>;
   AddExpense: undefined;
   EditExpense: { transactionId: string };
+  /** No category: the overall monthly budget. */
+  EditBudget: { categoryId?: CategoryId };
+  Bills: undefined;
+  /** No billId: a new bill. */
+  EditBill: { billId?: string };
+  MarkBillPaid: { billId: string };
 };
 
 export type RootStackScreenProps<T extends keyof RootStackParamList> =

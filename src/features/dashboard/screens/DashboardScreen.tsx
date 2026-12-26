@@ -30,6 +30,7 @@ interface DashboardViewProps {
   repository: DashboardRepository;
   getNow?: () => string;
   onSeeAllTransactions: () => void;
+  onSetBudget?: () => void;
   /** Bump to re-read data quietly (e.g. after returning from Add spend). */
   refreshKey?: number;
 }
@@ -39,6 +40,7 @@ export function DashboardView({
   repository,
   getNow,
   onSeeAllTransactions,
+  onSetBudget = () => {},
   refreshKey = 0,
 }: DashboardViewProps) {
   const { state, reload, refresh } = useDashboard(repository, getNow);
@@ -116,7 +118,10 @@ export function DashboardView({
         allowance={model.allowance}
         budgetUsedFraction={model.budgetUsedFraction}
         upcomingBillsTotal={model.upcomingBillsTotal}
+        overdueBills={model.overdueBills}
         hidden={hidden}
+        hasBudget={model.monthlyBudget > 0}
+        onSetBudget={onSetBudget}
       />
       <IncomeExpenseCard totals={model.thisMonth} hidden={hidden} />
       <CategoryBreakdownCard categories={model.topCategories} hidden={hidden} />
@@ -148,6 +153,7 @@ export function DashboardScreen({ navigation }: MainTabScreenProps<'Home'>) {
     <DashboardView
       repository={localRepository}
       onSeeAllTransactions={() => navigation.navigate('Transactions')}
+      onSetBudget={() => navigation.navigate('Budgets')}
       refreshKey={refreshKey}
     />
   );

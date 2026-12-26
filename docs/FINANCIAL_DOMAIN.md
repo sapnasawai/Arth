@@ -43,24 +43,35 @@
 |---|---|---|
 | Total available balance | Sum of bank + cash + wallet balances. Card dues are shown separately and **not** subtracted (owner decision, 2026-11-30). | `summariseBalances` |
 | Spent this month | Expenses − refunds in the current IST month. Can be negative. | `monthlyTotals` |
-| Upcoming bills | Recurring bills whose due day is **after** today | `buildDashboardModel` |
-| **Daily allowance** (headline) | `floor((monthly budget − spent this month − upcoming bills) ÷ days remaining)`. Days remaining includes today. At or over budget, it returns `limit_reached` with the amount over. | `calculateDailyAllowance` |
+| Unpaid bills (committed) | This month's bills **not marked paid**, whatever their due date (F2). Shown as upcoming, due today or overdue. | `billsThisMonth`, `unpaidBillsFor` (shared by Home and Budgets) |
+| **Daily allowance** (headline) | `floor((monthly budget − spent this month − upcoming bills) ÷ days remaining)`. Days remaining includes today. At or over budget, it returns `limit_reached` with the amount over. **With no monthly budget set**, Home shows "Set a monthly budget" instead of any allowance. | `calculateDailyAllowance`, `DailyAllowanceCard` |
+| Monthly budget | A standing amount for every month, more than ₹0 and at most ₹1 crore (`settings.monthly_budget_paise`). Validated on read; anything invalid counts as "not set". | `budgetRepository`, `parseStoredBudget` |
+| Budget progress (overall) | Spent this month **plus** upcoming bills, against the monthly budget. "Left after bills" = budget − spent − upcoming bills, so it equals the allowance's remaining amount. "Near" from 80%. | `budgetProgress`, `buildBudgetsModel` |
+| Category limit and progress | An optional standing limit per category (more than ₹0, at most ₹1 crore). Progress = that category's net spend this month (a net refund counts as ₹0 used and is shown as "refunded") **plus** that category's bills not yet marked paid, so a Rent row with the rent unpaid shows nothing left. Limits that add up to more than the monthly budget give a warning, not a block. | `categoryBudgetRows` |
 
 ## 5. Known gaps
 
 These are tracked in `STATUS.md` §5. Each fix needs tests for the edge case named.
 
 - **F1. No transfers.** Moving money between the user's own accounts (paying a card bill, an ATM withdrawal, topping up a wallet) is neither spending nor income. Recording it as an expense counts the spend twice: once at the shop on the card, then again when the bill is paid. A `transfer` kind (from account → to account, excluded from spend) is needed before any import or auto-capture, because those sources are full of transfers. *Mitigation since 2026-12-25 (notification capture, ADR 0006):* the parser **drops** likely transfers and card-bill payments instead of capturing them as spends. They're missed (the user can add them by hand), not double-counted, until a `transfer` kind exists.
-- **F2. Bills drop out on their due day whether or not they were paid.** `bill.dueDay > today` assumes that by the due day the payment has been logged as a transaction. If it wasn't, the bill vanishes from "upcoming" and the daily allowance **rises** that day, overstating safe-to-spend. If the user pays early and logs it, the bill is counted twice until the due day. That understates safe-to-spend, which is the safe direction. **Latent:** users can't create bills yet, and release builds start with no bills. **Decided direction (owner, 2026-12-19):**
-  - "Paid" means the user confirmed it. Automatic matching may later suggest a payment, but never decides.
-  - Unpaid bills stay committed until the end of the month and show as overdue after their due date.
-  - Expected and actual amounts are stored separately, and any difference is shown.
-  - Monthly bills only.
-  - A payment counts once, toward both the overall and the category budget.
-  - Still open: month-end carry-over, late and partial payments, amount changes, and linking a spend that's already logged (`STATUS.md` O5–O9).
-- **F3. Due days 29–31.** In shorter months, `dueDay > today` stays true all month (for example, day 31 in a 30-day month). Clamp to the month's last day.
+- **F2. Bills dropped out on their due day whether or not they were paid. Fixed 2026-12-26 (`src/core/bills.ts`, migration 4).**
+  - **Paid now means the user marked it paid.** "Mark paid" either records a new spend or links one already logged (O9). The link is a `bill_payments` row: one per bill per month, one spend per bill.
+  - **An unpaid bill stays committed** (set aside from safe-to-spend and the budget) **for the whole month**, and shows as overdue after its due day.
+  - **A paid bill stops being committed.** Its spend counts once, in spent, toward both the overall and the category budget.
+  - **Removing the payment makes the bill unpaid again.** Deleting the linked spend does this automatically (`ON DELETE CASCADE`). Moving the spend to another month unlinks it too.
+  - **"Mark unpaid" keeps the spend**, so the money counts twice (spent and committed) until the user deletes it. That's the safe direction, and the confirmation says so.
+  - **"Mark paid" applies to this month or last month only.** When last month's bill was never marked, the screen asks which month the payment is for. A late payment for November then marks November and leaves December committed (O6). The month shown on screen is sent with the action, so a tap just after IST midnight can't mark the wrong month.
+  - **Link candidates come from every category** (the bill's own first). A payment logged under another category can still be linked instead of being recorded twice.
+  - **Wording:** "Not marked paid · was due on the 5th", not "overdue", because autopay may already have paid it. Amounts are "held back from safe-to-spend", not "set aside", because Arth moves no money.
+  - **Decisions on the former open questions** (Claude's recommendations, applied 2026-12-26; the owner may override):
+    - **O5:** an unpaid bill ends with its month. There's no carry-over; each month starts unpaid.
+    - **O6:** a late payment counts in the month the money moved. "Mark paid" always marks the **current** month.
+    - **O7:** a partial payment marks the bill paid, and the difference from the expected amount is shown.
+    - **O8:** a paid month keeps the expected amount it was marked against (`expected_paise`). The actual amount is read live from the linked spend, so editing the spend updates it.
+    - **O9:** "Mark paid" offers this month's unlinked spends in the bill's category.
+- **F3. Due days 29–31. Fixed 2026-12-26:** the due day is clamped to the month's last day (`effectiveDueDay`), e.g. 31 → 30 in November and → 28 or 29 in February.
 - **F4. Balances are estimates.** A balance is a typed-in starting value plus logged spends. It drifts from the bank whenever a spend isn't logged. The UI calls it "Total available balance" without saying it's an estimate (see §6).
-- **F5. Refund timing.** A refund counts in the month it arrives, not the month of the purchase. This is common in budgeting apps, but it should be an explicit choice.
+- **F5. Refund timing.** A refund counts in the month it arrives, not the month of the purchase. This is common in budgeting apps, but it should be an explicit choice. It's now visible on Budgets: a big refund can make "left after bills" more than the budget itself. Home and Budgets agree, because they use the same basis.
 - **Duplicate detection (captured spends):**
   - Only an exact repeat (same app, amount and posted time) is dropped.
   - The same amount within 2 minutes is **flagged** as a possible duplicate, and so is a hand-logged spend with the same amount within 15 minutes.

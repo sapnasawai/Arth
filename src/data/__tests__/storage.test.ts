@@ -132,6 +132,7 @@ describe('dev seed + local dashboard repository', () => {
       accounts: [],
       transactions: [],
       recurringBills: [],
+      billPayments: [],
       monthlyBudget: 0,
     });
   });
