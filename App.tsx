@@ -3,7 +3,7 @@
  */
 
 import { useEffect } from 'react';
-import { Appearance, StatusBar, StyleSheet, View } from 'react-native';
+import { Appearance, StatusBar, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { getAppDatabase } from './src/data/db/appDatabase';
@@ -40,7 +40,7 @@ function App() {
 
 /** Applies the Appearance preference (Settings) to the whole app. */
 function ThemedApp() {
-  const { preferences, loaded } = usePreferences();
+  const { preferences } = usePreferences();
   const { theme } = preferences;
 
   // Also tells the OS, so native UI (alerts, keyboard, pickers) matches.
@@ -51,15 +51,12 @@ function ThemedApp() {
   return (
     <ThemeProvider scheme={theme === 'system' ? undefined : theme}>
       <ThemedStatusBar />
-      {loaded ? (
-        <AppLockGate lock={appLock} onLock={closeScreensAboveTabs}>
-          <RootNavigator />
-        </AppLockGate>
-      ) : (
-        // A moment while the local database is read, so the first frame
-        // isn't drawn in the wrong theme. Nothing sensitive is shown.
-        <BlankScreen />
-      )}
+      {/* Mounted straight away, not after preferences load: if the database
+          were slow or stuck, the lock and the app must not wait on it. Until
+          then the theme follows the phone and amounts stay hidden. */}
+      <AppLockGate lock={appLock} onLock={closeScreensAboveTabs}>
+        <RootNavigator />
+      </AppLockGate>
     </ThemeProvider>
   );
 }
@@ -67,16 +64,6 @@ function ThemedApp() {
 function ThemedStatusBar() {
   const { dark } = useAppTheme();
   return <StatusBar barStyle={dark ? 'light-content' : 'dark-content'} />;
-}
-
-function BlankScreen() {
-  const { colors } = useAppTheme();
-  return (
-    <View
-      testID="preferences-loading"
-      style={[styles.root, { backgroundColor: colors.background }]}
-    />
-  );
 }
 
 const styles = StyleSheet.create({

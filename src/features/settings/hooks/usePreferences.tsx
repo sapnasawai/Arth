@@ -26,6 +26,16 @@ export interface PreferencesContextValue {
   reload(): Promise<void>;
 }
 
+/**
+ * Used until storage has been read, and if it can't be: amounts stay hidden
+ * (fail closed), because the user may have asked for that. The theme is
+ * cosmetic, so it just follows the phone.
+ */
+export const UNREAD_PREFERENCES: Preferences = {
+  ...DEFAULT_PREFERENCES,
+  hideAmounts: true,
+};
+
 // Without a provider (screen tests, previews) everything is the default and
 // changes aren't stored.
 const PreferencesContext = createContext<PreferencesContextValue>({
@@ -46,25 +56,33 @@ export function PreferencesProvider({
   children,
 }: PreferencesProviderProps) {
   const [preferences, setPreferences] =
-    useState<Preferences>(DEFAULT_PREFERENCES);
+    useState<Preferences>(UNREAD_PREFERENCES);
   const [loaded, setLoaded] = useState(false);
-  // Read by the setters so a failed save reverts to the latest value.
-  const current = useRef(preferences);
-  useEffect(() => {
-    current.current = preferences;
-  }, [preferences]);
+  // The latest value, updated synchronously with every change (state only
+  // updates on the next render), so the setters never read a stale value.
+  const latest = useRef(preferences);
+  const commit = useCallback((next: Preferences) => {
+    latest.current = next;
+    setPreferences(next);
+  }, []);
+  // Bumped by every change to a key. A failed save reverts only if no newer
+  // change to that key has happened since, so it can't undo a later choice.
+  const changeCount = useRef<Record<keyof Preferences, number>>({
+    theme: 0,
+    hideAmounts: 0,
+  });
 
   const reload = useCallback(async () => {
     try {
-      setPreferences(await repository.getPreferences());
+      commit(await repository.getPreferences());
     } catch {
-      // Unreadable storage must not keep the app from starting: use defaults.
-      // Not logged (project rule: no storage errors in logs).
-      setPreferences(DEFAULT_PREFERENCES);
+      // Unreadable storage must not keep the app from starting. Not logged
+      // (project rule: no storage errors in logs).
+      commit(UNREAD_PREFERENCES);
     } finally {
       setLoaded(true);
     }
-  }, [repository]);
+  }, [repository, commit]);
 
   useEffect(() => {
     reload();
@@ -76,16 +94,19 @@ export function PreferencesProvider({
       value: Preferences[K],
       save: () => Promise<void>,
     ) => {
-      const previous = current.current[key];
-      setPreferences(p => ({ ...p, [key]: value }));
+      const change = ++changeCount.current[key];
+      const previous = latest.current[key];
+      commit({ ...latest.current, [key]: value });
       try {
         await save();
       } catch (error) {
-        setPreferences(p => ({ ...p, [key]: previous }));
+        if (changeCount.current[key] === change) {
+          commit({ ...latest.current, [key]: previous });
+        }
         throw error;
       }
     },
-    [],
+    [commit],
   );
 
   const value = useMemo<PreferencesContextValue>(

@@ -108,7 +108,44 @@ describe('PreferencesProvider', () => {
       getPreferences: () => Promise.reject(new Error('locked')),
     });
     expect(latest.loaded).toBe(true);
-    expect(latest.preferences).toEqual({ theme: 'system', hideAmounts: false });
+    // Fails closed: the user may have chosen to hide amounts.
+    expect(latest.preferences).toEqual({ theme: 'system', hideAmounts: true });
+  });
+
+  it('renders straight away, amounts hidden, while storage is stuck', async () => {
+    const { prefs } = await realRepositories();
+    const { background } = await mount({
+      ...prefs,
+      getPreferences: () => new Promise(() => {}), // never settles
+    });
+    expect(background()).toBe(lightColors.background);
+    expect(latest.loaded).toBe(false);
+    expect(latest.preferences).toEqual({ theme: 'system', hideAmounts: true });
+  });
+
+  it("doesn't let a failed save undo a newer choice", async () => {
+    const { prefs } = await realRepositories();
+    let failDark!: () => void;
+    const repository: PreferencesRepository = {
+      ...prefs,
+      setTheme: theme =>
+        theme === 'dark'
+          ? new Promise((_, reject) => {
+              failDark = () => reject(new Error('disk full'));
+            })
+          : prefs.setTheme(theme),
+    };
+    await mount(repository);
+    let darkSave!: Promise<void>;
+    await ReactTestRenderer.act(async () => {
+      darkSave = latest.setTheme('dark');
+      await latest.setTheme('light');
+    });
+    await ReactTestRenderer.act(async () => {
+      failDark();
+      await expect(darkSave).rejects.toThrow('disk full');
+    });
+    expect(latest.preferences.theme).toBe('light');
   });
 
   it('returns to the defaults after "Delete all data" and a reload', async () => {
