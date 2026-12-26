@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -9,15 +9,25 @@ import {
   View,
 } from 'react-native';
 import {
+  MAX_SOURCE_LENGTH,
+  incomeSourceProblem,
+  type SourceProblem,
+} from '../../../core/income';
+import {
   formatInr,
   formatPaiseForInput,
   parseRupeesInput,
 } from '../../../core/money';
-import { CATEGORY_IDS, type CategoryId } from '../../../core/types';
+import {
+  CATEGORY_IDS,
+  type Account,
+  type CategoryId,
+} from '../../../core/types';
 import { getAppDatabase } from '../../../data/db/appDatabase';
 import {
   createTransactionRepository,
   type Expense,
+  type Income,
   type QuickAddDefaults,
   type TransactionRepository,
 } from '../../../data/repositories/transactionRepository';
@@ -36,13 +46,28 @@ import {
 const localRepository = createTransactionRepository(getAppDatabase);
 const systemNow = () => new Date().toISOString();
 
+export type EntryKind = 'expense' | 'income';
+
 interface AddExpenseViewProps {
   repository: TransactionRepository;
   onDone: () => void;
   getNow?: () => string;
-  /** Edit this spend instead of adding a new one (adds Delete). */
-  editing?: Expense;
+  /** Edit this spend or income instead of adding a new one (adds Delete). */
+  editing?: Expense | Income;
+  /** Called when the user switches between Spend and Income (e.g. to retitle the screen). */
+  onKindChange?: (kind: EntryKind) => void;
 }
+
+/** One-tap fills for the most common kinds of income; any text is allowed. */
+const COMMON_SOURCES = ['Salary', 'Freelance', 'Business', 'Interest', 'Gift'];
+
+const SOURCE_PROBLEM_TEXT: Record<Exclude<SourceProblem, 'empty'>, string> = {
+  too_long: `Keep it to ${MAX_SOURCE_LENGTH} characters.`,
+  account_number: 'Use a name, not an account or card number.',
+};
+
+/** A card's balance is an amount owed, so income can only land elsewhere. */
+const canReceiveIncome = (account: Account) => account.kind !== 'credit_card';
 
 /** A spend saved without a note was named after its category; show an empty note. */
 function noteFor(expense: Expense): string {
@@ -53,27 +78,37 @@ function noteFor(expense: Expense): string {
 
 /**
  * Log a spend in a few taps: amount → category → (optional) note → Save.
- * With `editing`, the same form updates or deletes an existing spend.
+ * Switching to Income asks for a source instead of a category and note.
+ * With `editing`, the same form updates or deletes an existing entry; its
+ * kind can't change (delete it and add the other kind instead).
  */
 export function AddExpenseView({
   repository,
   onDone,
   getNow = systemNow,
   editing,
+  onKindChange,
 }: AddExpenseViewProps) {
   const { colors, spacing, typography } = useAppTheme();
   const keyboardHeight = useKeyboardHeight();
   const [defaults, setDefaults] = useState<QuickAddDefaults | null>(null);
+  const [kind, setKind] = useState<EntryKind>(editing?.kind ?? 'expense');
   const [amountText, setAmountText] = useState(
     editing ? formatPaiseForInput(editing.amount) : '',
   );
   const [categoryId, setCategoryId] = useState<CategoryId>(
-    editing?.categoryId ?? 'food',
+    editing?.kind === 'expense' ? editing.categoryId : 'food',
   );
   const [accountId, setAccountId] = useState(editing?.accountId ?? '');
-  const [note, setNote] = useState(editing ? noteFor(editing) : '');
+  const [note, setNote] = useState(
+    editing?.kind === 'expense' ? noteFor(editing) : '',
+  );
+  const [source, setSource] = useState(
+    editing?.kind === 'income' ? editing.source : '',
+  );
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
+  const isIncome = kind === 'income';
 
   useEffect(() => {
     repository
@@ -91,8 +126,35 @@ export function AddExpenseView({
       .catch(() => setFailed(true));
   }, [repository, editing]);
 
+  const accounts = (defaults?.accounts ?? []).filter(
+    a => !isIncome || canReceiveIncome(a),
+  );
+  // If the account list failed to load, trust the chosen one; the repository
+  // still rejects unknown accounts and cards for income.
+  const accountValid = defaults
+    ? accounts.some(a => a.id === accountId)
+    : accountId !== '';
   const amount = parseRupeesInput(amountText);
-  const canSave = amount !== null && accountId !== '' && !saving;
+  const sourceProblem = isIncome ? incomeSourceProblem(source) : null;
+  const canSave =
+    amount !== null && accountValid && sourceProblem === null && !saving;
+
+  function switchKind(next: EntryKind) {
+    if (next === kind) {
+      return;
+    }
+    setKind(next);
+    onKindChange?.(next);
+    // Spends may come from a card; income can't go into one.
+    if (next === 'income') {
+      const current = defaults?.accounts.find(a => a.id === accountId);
+      if (!current || !canReceiveIncome(current)) {
+        setAccountId(defaults?.accounts.find(canReceiveIncome)?.id ?? '');
+      }
+    } else if (defaults && accountId === '') {
+      setAccountId(defaults.accountId);
+    }
+  }
 
   async function save() {
     if (amount === null) {
@@ -101,6 +163,19 @@ export function AddExpenseView({
     setSaving(true);
     setFailed(false);
     try {
+      if (isIncome) {
+        const details = { amount, accountId, source: source.trim() };
+        if (editing) {
+          await repository.updateIncome(editing.id, {
+            ...details,
+            occurredAt: editing.occurredAt,
+          });
+        } else {
+          await repository.addIncome({ ...details, occurredAt: getNow() });
+        }
+        onDone();
+        return;
+      }
       const details = {
         amount,
         categoryId,
@@ -130,8 +205,9 @@ export function AddExpenseView({
       return;
     }
     const account = defaults?.accounts.find(a => a.id === editing.accountId);
+    const noun = editing.kind === 'income' ? 'income' : 'spend';
     Alert.alert(
-      'Delete this spend?',
+      `Delete this ${noun}?`,
       `${formatInr(editing.amount, {
         showPaise: editing.amount % 100 !== 0,
       })} will be removed${
@@ -146,7 +222,11 @@ export function AddExpenseView({
             setSaving(true);
             setFailed(false);
             try {
-              await repository.deleteExpense(editing.id);
+              if (editing.kind === 'income') {
+                await repository.deleteIncome(editing.id);
+              } else {
+                await repository.deleteExpense(editing.id);
+              }
               onDone();
             } catch {
               setFailed(true);
@@ -173,6 +253,25 @@ export function AddExpenseView({
         keyboardDismissMode="on-drag"
         contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}
       >
+        {editing ? null : (
+          <View
+            style={[styles.wrap, { gap: spacing.sm }]}
+            accessibilityRole="radiogroup"
+            accessibilityLabel="Type"
+          >
+            <Chip
+              label="Spend"
+              selected={!isIncome}
+              onPress={() => switchKind('expense')}
+            />
+            <Chip
+              label="Income"
+              selected={isIncome}
+              onPress={() => switchKind('income')}
+            />
+          </View>
+        )}
+
         <View style={styles.amountRow}>
           <Text variant="display" tone="textMuted">
             ₹
@@ -197,34 +296,70 @@ export function AddExpenseView({
           </Text>
         ) : null}
 
-        <View style={{ gap: spacing.sm }} accessibilityRole="radiogroup">
-          <Text variant="label" tone="textMuted">
-            Category
-          </Text>
-          <View style={[styles.wrap, { gap: spacing.sm }]}>
-            {CATEGORY_IDS.map(id => (
-              <Chip
-                key={id}
-                label={categoryLabel(id)}
-                dotColor={categoryColor(id)}
-                selected={id === categoryId}
-                onPress={() => {
-                  setCategoryId(id);
-                  // Amount is usually typed by now; reveal the rest of the form.
-                  Keyboard.dismiss();
-                }}
-              />
-            ))}
+        {isIncome ? (
+          <View style={{ gap: spacing.sm }}>
+            <TextField
+              value={source}
+              onChangeText={setSource}
+              placeholder="Where did it come from?"
+              maxLength={MAX_SOURCE_LENGTH}
+              returnKeyType="done"
+              accessibilityLabel="Income source"
+              testID="source-input"
+            />
+            {sourceProblem && sourceProblem !== 'empty' ? (
+              <Text variant="caption" tone="negative">
+                {SOURCE_PROBLEM_TEXT[sourceProblem]}
+              </Text>
+            ) : null}
+            <View
+              style={[styles.wrap, { gap: spacing.sm }]}
+              accessibilityRole="radiogroup"
+              accessibilityLabel="Common sources"
+            >
+              {COMMON_SOURCES.map(label => (
+                <Chip
+                  key={label}
+                  label={label}
+                  selected={source.trim() === label}
+                  onPress={() => {
+                    setSource(label);
+                    Keyboard.dismiss();
+                  }}
+                />
+              ))}
+            </View>
           </View>
-        </View>
-
-        {defaults && defaults.accounts.length > 1 ? (
+        ) : (
           <View style={{ gap: spacing.sm }} accessibilityRole="radiogroup">
             <Text variant="label" tone="textMuted">
-              Paid from
+              Category
             </Text>
             <View style={[styles.wrap, { gap: spacing.sm }]}>
-              {defaults.accounts.map(account => (
+              {CATEGORY_IDS.map(id => (
+                <Chip
+                  key={id}
+                  label={categoryLabel(id)}
+                  dotColor={categoryColor(id)}
+                  selected={id === categoryId}
+                  onPress={() => {
+                    setCategoryId(id);
+                    // Amount is usually typed by now; reveal the rest of the form.
+                    Keyboard.dismiss();
+                  }}
+                />
+              ))}
+            </View>
+          </View>
+        )}
+
+        {accounts.length > 1 ? (
+          <View style={{ gap: spacing.sm }} accessibilityRole="radiogroup">
+            <Text variant="label" tone="textMuted">
+              {isIncome ? 'Received in' : 'Paid from'}
+            </Text>
+            <View style={[styles.wrap, { gap: spacing.sm }]}>
+              {accounts.map(account => (
                 <Chip
                   key={account.id}
                   label={account.name}
@@ -235,16 +370,23 @@ export function AddExpenseView({
             </View>
           </View>
         ) : null}
+        {isIncome && defaults && accounts.length === 0 ? (
+          <Text variant="caption" tone="negative">
+            Add a bank, cash or wallet account to log income.
+          </Text>
+        ) : null}
 
-        <TextField
-          value={note}
-          onChangeText={setNote}
-          placeholder="What was it for? (optional)"
-          maxLength={60}
-          returnKeyType="done"
-          accessibilityLabel="What was it for"
-          testID="note-input"
-        />
+        {isIncome ? null : (
+          <TextField
+            value={note}
+            onChangeText={setNote}
+            placeholder="What was it for? (optional)"
+            maxLength={60}
+            returnKeyType="done"
+            accessibilityLabel="What was it for"
+            testID="note-input"
+          />
+        )}
 
         {failed ? (
           <Text tone="negative" accessibilityLiveRegion="polite">
@@ -277,7 +419,7 @@ export function AddExpenseView({
         {editing ? (
           <View style={{ marginTop: spacing.sm }}>
             <Button
-              label="Delete spend"
+              label={isIncome ? 'Delete income' : 'Delete spend'}
               variant="danger"
               onPress={confirmDelete}
               disabled={saving}
@@ -297,6 +439,12 @@ export function AddExpenseScreen({
     <AddExpenseView
       repository={localRepository}
       onDone={() => navigation.goBack()}
+      // The navigator's static title says "Add spend"; follow the toggle.
+      onKindChange={kind =>
+        navigation.setOptions({
+          title: kind === 'income' ? 'Add income' : 'Add spend',
+        })
+      }
     />
   );
 }
@@ -306,16 +454,24 @@ export function EditExpenseScreen({
   route,
 }: RootStackScreenProps<'EditExpense'>) {
   const { colors, spacing } = useAppTheme();
-  const [expense, setExpense] = useState<Expense | null>(null);
+  const [entry, setEntry] = useState<Expense | Income | null>(null);
   const [missing, setMissing] = useState(false);
   const { transactionId } = route.params;
 
   useEffect(() => {
     localRepository
-      .getExpense(transactionId)
-      .then(setExpense)
+      .getEditable(transactionId)
+      .then(setEntry)
       .catch(() => setMissing(true));
   }, [transactionId]);
+
+  // One route edits both kinds; the navigator's static title says "Edit spend".
+  const isIncome = entry?.kind === 'income';
+  useLayoutEffect(() => {
+    if (isIncome) {
+      navigation.setOptions({ title: 'Edit income' });
+    }
+  }, [isIncome, navigation]);
 
   if (missing) {
     return (
@@ -325,11 +481,11 @@ export function EditExpenseScreen({
           { backgroundColor: colors.background, padding: spacing.lg },
         ]}
       >
-        <Text variant="heading">This spend is no longer available</Text>
+        <Text variant="heading">This transaction is no longer available</Text>
       </View>
     );
   }
-  if (!expense) {
+  if (!entry) {
     return (
       <View style={[styles.center, { backgroundColor: colors.background }]}>
         <ActivityIndicator color={colors.accent} />
@@ -339,7 +495,7 @@ export function EditExpenseScreen({
   return (
     <AddExpenseView
       repository={localRepository}
-      editing={expense}
+      editing={entry}
       onDone={() => navigation.goBack()}
     />
   );

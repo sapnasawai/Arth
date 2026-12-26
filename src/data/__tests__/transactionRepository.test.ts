@@ -252,3 +252,159 @@ describe('updateExpense / deleteExpense', () => {
     );
   });
 });
+
+describe('income', () => {
+  async function withAccounts() {
+    const ctx = await setup();
+    await insertAccount(ctx.db, {
+      id: 'bank',
+      name: 'Savings',
+      kind: 'bank',
+      currency: 'INR',
+      balance: 1_000_00,
+    });
+    await insertAccount(ctx.db, {
+      id: 'cash',
+      name: 'Cash',
+      kind: 'cash',
+      currency: 'INR',
+      balance: 0,
+    });
+    await insertAccount(ctx.db, {
+      id: 'card',
+      name: 'Card',
+      kind: 'credit_card',
+      currency: 'INR',
+      balance: 2_000_00,
+    });
+    return ctx;
+  }
+  const salary = (accountId = 'bank') => ({
+    amount: 50_000_00,
+    accountId,
+    source: '  Test Employer  ',
+    occurredAt: NOW,
+  });
+  const count = async (db: SqlDatabase) =>
+    Number(
+      (await db.execute('SELECT COUNT(*) AS n FROM transactions')).rows[0].n,
+    );
+
+  it('records income with a trimmed source and raises the balance atomically', async () => {
+    const { repo, balanceOf } = await withAccounts();
+    const saved = await repo.addIncome(salary());
+
+    expect(saved).toMatchObject({
+      kind: 'income',
+      amount: 50_000_00,
+      source: 'Test Employer',
+      accountId: 'bank',
+    });
+    expect(await balanceOf('bank')).toBe(51_000_00); // ₹1,000 + ₹50,000
+    expect(await repo.listTransactions()).toEqual([saved]);
+  });
+
+  it('handles ₹1 crore and 1 paisa exactly', async () => {
+    const { repo, balanceOf } = await withAccounts();
+    await repo.addIncome({ ...salary('cash'), amount: 1_00_00_000_00 });
+    await repo.addIncome({ ...salary('cash'), amount: 1 });
+    expect(await balanceOf('cash')).toBe(1_00_00_000_01);
+  });
+
+  it('rejects invalid income and leaves nothing half-written', async () => {
+    const { db, repo, balanceOf } = await withAccounts();
+    await expect(repo.addIncome({ ...salary(), amount: 0 })).rejects.toThrow();
+    await expect(repo.addIncome({ ...salary(), amount: -5 })).rejects.toThrow();
+    await expect(
+      repo.addIncome({ ...salary(), amount: 1.5 }),
+    ).rejects.toThrow();
+    await expect(
+      repo.addIncome({ ...salary(), source: '  ' }),
+    ).rejects.toThrow();
+    await expect(
+      repo.addIncome({ ...salary(), source: 'From 123456789012' }),
+    ).rejects.toThrow('not an account or card number');
+    await expect(repo.addIncome(salary('missing'))).rejects.toThrow(
+      'Unknown account',
+    );
+    await expect(repo.addIncome(salary('card'))).rejects.toThrow(
+      'bank, cash or wallet',
+    );
+
+    expect(await count(db)).toBe(0);
+    expect(await balanceOf('bank')).toBe(1_000_00);
+    expect(await balanceOf('card')).toBe(2_000_00);
+  });
+
+  it('edits income, moving balances between accounts', async () => {
+    const { repo, balanceOf } = await withAccounts();
+    const saved = await repo.addIncome(salary());
+    const updated = await repo.updateIncome(saved.id, {
+      ...salary('cash'),
+      amount: 52_000_00,
+      source: 'Test Employer bonus',
+    });
+
+    expect(updated).toMatchObject({
+      id: saved.id,
+      amount: 52_000_00,
+      accountId: 'cash',
+      source: 'Test Employer bonus',
+    });
+    expect(await balanceOf('bank')).toBe(1_000_00);
+    expect(await balanceOf('cash')).toBe(52_000_00);
+    expect((await repo.listTransactions())[0]).toEqual(updated);
+  });
+
+  it('leaves income unchanged when an edit is invalid', async () => {
+    const { repo, balanceOf } = await withAccounts();
+    const saved = await repo.addIncome(salary());
+    await expect(repo.updateIncome(saved.id, salary('card'))).rejects.toThrow();
+    await expect(
+      repo.updateIncome(saved.id, { ...salary(), source: '' }),
+    ).rejects.toThrow();
+    expect(await balanceOf('bank')).toBe(51_000_00);
+    expect((await repo.listTransactions())[0]).toEqual(saved);
+  });
+
+  it('deletes income and takes the amount back off the account', async () => {
+    const { db, repo, balanceOf } = await withAccounts();
+    const saved = await repo.addIncome(salary());
+    await repo.deleteIncome(saved.id);
+    expect(await count(db)).toBe(0);
+    expect(await balanceOf('bank')).toBe(1_000_00);
+  });
+
+  it('keeps income and spend operations apart', async () => {
+    const { repo } = await withAccounts();
+    const income = await repo.addIncome(salary());
+    const spend = await repo.addExpense(expense('cash'));
+    await expect(repo.deleteIncome(spend.id)).rejects.toThrow('Only income');
+    await expect(repo.updateIncome(spend.id, salary())).rejects.toThrow(
+      'Only income',
+    );
+    await expect(repo.deleteExpense(income.id)).rejects.toThrow(
+      'Only expenses',
+    );
+    await expect(repo.deleteIncome('nope')).rejects.toThrow(
+      'Unknown transaction',
+    );
+  });
+
+  it('getEditable returns spends and income but not refunds', async () => {
+    const { db, repo } = await withAccounts();
+    const income = await repo.addIncome(salary());
+    const spend = await repo.addExpense(expense('cash'));
+    await db.execute(
+      `INSERT INTO transactions (id, account_id, kind, amount_paise, currency, category_id, merchant, occurred_at, created_at)
+       VALUES ('ref', 'cash', 'refund', 100, 'INR', 'food', 'Test Shop', ?, ?)`,
+      [NOW, NOW],
+    );
+    expect(await repo.getEditable(income.id)).toEqual(income);
+    expect(await repo.getEditable(spend.id)).toEqual(spend);
+    await expect(repo.getEditable('ref')).rejects.toThrow('Refunds');
+    await expect(repo.getEditable('nope')).rejects.toThrow(
+      'Unknown transaction',
+    );
+  });
+});

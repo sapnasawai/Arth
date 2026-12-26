@@ -7,6 +7,8 @@ export interface DayGroup {
   dayKey: string;
   /** Net spending that day: expenses minus refunds (never income). */
   spent: Paise;
+  /** Income received that day. */
+  received: Paise;
   /** Newest first. */
   transactions: Transaction[];
 }
@@ -33,6 +35,7 @@ export function groupByDay(transactions: readonly Transaction[]): DayGroup[] {
         t.kind === 'expense' ? t.amount : t.kind === 'refund' ? -t.amount : 0,
       ),
     ),
+    received: sumPaise(txs.map(t => (t.kind === 'income' ? t.amount : 0))),
     transactions: txs,
   }));
 }
