@@ -60,7 +60,7 @@ export function TransactionsView({
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<TransactionFilter>(NO_FILTER);
-  const showingIncome = filter.kind.kind === 'income';
+  const kindShown = filter.kind.kind;
 
   useEffect(() => {
     if (refreshKey > 0) {
@@ -77,6 +77,19 @@ export function TransactionsView({
   );
   const categories = useMemo(() => (all ? spendCategoriesIn(all) : []), [all]);
 
+  // A chosen category can vanish (its last spend deleted or moved); fall back
+  // to all categories rather than leaving an invisible filter applied.
+  const chosenCategory =
+    filter.kind.kind === 'spends' ? filter.kind.categoryId : null;
+  useEffect(() => {
+    if (all && chosenCategory && !categories.includes(chosenCategory)) {
+      setFilter(prev => ({
+        ...prev,
+        kind: { kind: 'spends', categoryId: null },
+      }));
+    }
+  }, [all, categories, chosenCategory]);
+
   const sections = useMemo(() => {
     if (!all) {
       return [];
@@ -90,6 +103,15 @@ export function TransactionsView({
       data: group.transactions,
     }));
   }, [all, filter, query, now]);
+
+  // Day header amounts: the day's net spend, plus what came in when income
+  // is shown. A payday with no spending reads "+₹85,000", not "₹0 +₹85,000".
+  type DayTotals = { spent: number; received: number };
+  const headerShowsReceived = (d: DayTotals) =>
+    kindShown !== 'spends' && d.received > 0;
+  const headerShowsSpent = (d: DayTotals) =>
+    kindShown === 'spends' ||
+    (kindShown === 'all' && (d.spent !== 0 || d.received === 0));
 
   if (state.status === 'loading') {
     return (
@@ -189,11 +211,15 @@ export function TransactionsView({
             ]}
             accessible
             accessibilityRole="header"
-            accessibilityLabel={
-              showingIncome
-                ? `${section.title}, received ${formatInr(section.received)}`
-                : `${section.title}, spent ${formatInr(section.spent)}`
-            }
+            accessibilityLabel={[
+              section.title,
+              ...(headerShowsSpent(section)
+                ? [`spent ${formatInr(section.spent)}`]
+                : []),
+              ...(headerShowsReceived(section)
+                ? [`received ${formatInr(section.received)}`]
+                : []),
+            ].join(', ')}
           >
             {/* flex + one line: Android otherwise mis-measures and wraps "Thu, 26 Nov". */}
             <Text
@@ -204,20 +230,20 @@ export function TransactionsView({
             >
               {section.title}
             </Text>
-            {/* Under the Income filter the day's spend is always ₹0; show what came in. */}
-            {showingIncome ? (
-              <AmountText
-                paise={section.received}
-                variant="label"
-                tone="positive"
-              />
-            ) : (
-              <AmountText
-                paise={section.spent}
-                variant="label"
-                tone="textMuted"
-              />
-            )}
+            <View style={[styles.headerAmounts, { gap: spacing.sm }]}>
+              {headerShowsSpent(section) ? (
+                <AmountText
+                  paise={section.spent}
+                  variant="label"
+                  tone="textMuted"
+                />
+              ) : null}
+              {headerShowsReceived(section) ? (
+                <Text variant="label" tabular tone="positive">
+                  +{formatInr(section.received)}
+                </Text>
+              ) : null}
+            </View>
           </View>
         )}
         renderItem={({ item }) => (
@@ -288,6 +314,7 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between' },
   sectionTitle: { flex: 1 },
+  headerAmounts: { flexDirection: 'row' },
   empty: { alignItems: 'center', gap: 8 },
   emptyText: { textAlign: 'center' },
 });

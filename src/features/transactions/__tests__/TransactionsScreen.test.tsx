@@ -188,7 +188,18 @@ describe('TransactionsView', () => {
   it('shows income as money received, with the source as its name', async () => {
     const { labels } = await render(repoWith([...SAMPLE, SALARY]));
     expect(labels()).toContain('Test Employer, Income, received ₹50,000');
-    // Income doesn't change the day's spend.
+    // Income doesn't change the day's spend, but the header shows it too.
+    expect(labels()).toContain('Today, spent ₹55, received ₹50,000');
+  });
+
+  it('shows a payday with no spending as +₹ received, not ₹0', async () => {
+    const payday = { ...SALARY, occurredAt: '2026-12-10T05:00:00Z' };
+    const { labels, text, tap } = await render(repoWith([...SAMPLE, payday]));
+    expect(labels()).toContain('Thu, 10 Dec, received ₹50,000');
+    expect(text()).toContain('+₹50,000');
+
+    await tap('Spends');
+    expect(labels()).not.toContain('Thu, 10 Dec, received ₹50,000');
     expect(labels()).toContain('Today, spent ₹55');
   });
 
@@ -204,7 +215,7 @@ describe('TransactionsView', () => {
     await tap('Income');
     expect(text()).toContain('Test Employer');
     expect(text()).not.toContain('Chai');
-    expect(labels()).toContain('Today, received ₹50,000');
+    expect(labels()).toContain('Today, received ₹50,000'); // no spend amount
   });
 
   it('filters spends by category, offering only categories in use', async () => {
@@ -223,6 +234,33 @@ describe('TransactionsView', () => {
     await tap('Transport');
     expect(text()).toContain('Test Cab Co');
     expect(text()).not.toContain('Chai');
+  });
+
+  it('drops a chosen category once nothing uses it any more', async () => {
+    const transactions = [...SAMPLE];
+    const repository = repoWith(transactions);
+    const { r, text, tap, chip } = await render(repository);
+    await tap('Spends');
+    await tap('Transport');
+    expect(text()).not.toContain('Chai');
+
+    // Both transport spends deleted elsewhere; the list re-reads.
+    (repository.listTransactions as jest.Mock).mockResolvedValue(
+      SAMPLE.filter(t => t.kind !== 'income' && t.categoryId !== 'transport'),
+    );
+    await ReactTestRenderer.act(async () =>
+      r.update(
+        <ThemeProvider scheme="light">
+          <TransactionsView
+            repository={repository}
+            getNow={() => NOW}
+            refreshKey={1}
+          />
+        </ThemeProvider>,
+      ),
+    );
+    expect(chip('All categories').props.accessibilityState.selected).toBe(true);
+    expect(text()).toContain('Chai');
   });
 
   it('filters by IST month and combines with search', async () => {

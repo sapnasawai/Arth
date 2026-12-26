@@ -307,7 +307,7 @@ describe('AddExpenseView: income', () => {
     const { type, press, chip, saveButton, text } = await render(fakeRepo());
     await press(chip('Income'));
     await type('amount-input', '100');
-    await type('source-input', 'Transfer 1234 5678 9012');
+    await type('source-input', 'Ref 1234.5678.9012');
     expect(text()).toContain('not an account or card number');
     expect(saveButton().props.disabled).toBe(true);
   });
@@ -341,6 +341,72 @@ describe('AddExpenseView: income', () => {
     await press(saveButton());
     expect(repo.addIncome).toHaveBeenCalledWith(
       expect.objectContaining({ accountId: 'cash' }),
+    );
+  });
+
+  it('picks the only valid account when the picker is hidden', async () => {
+    // Last spend on the card; Cash is the only place income can go, so no
+    // "Received in" picker is shown — Save must still work.
+    const repo = fakeRepo({
+      getQuickAddDefaults: jest.fn(async () => ({
+        accounts: [DEFAULTS.accounts[0], WITH_CARD.accounts[2]],
+        categoryId: null,
+        accountId: 'card',
+      })),
+    });
+    const { type, press, chip, saveButton, text } = await render(repo);
+    await press(chip('Income'));
+    expect(text()).not.toContain('Received in');
+    await type('amount-input', '85000');
+    await type('source-input', 'Salary');
+    expect(saveButton().props.disabled).toBe(false);
+    await press(saveButton());
+    expect(repo.addIncome).toHaveBeenCalledWith(
+      expect.objectContaining({ accountId: 'cash', amount: 85_000_00 }),
+    );
+  });
+
+  it('falls back to a valid account when the default is unknown', async () => {
+    const repo = fakeRepo({
+      getQuickAddDefaults: jest.fn(async () => ({
+        ...DEFAULTS,
+        accountId: '',
+      })),
+    });
+    const { type, press, saveButton } = await render(repo);
+    await type('amount-input', '20');
+    await press(saveButton());
+    expect(repo.addExpense).toHaveBeenCalledWith(
+      expect.objectContaining({ accountId: 'cash' }),
+    );
+  });
+
+  it('always shows the transfer and refund hints for income', async () => {
+    const { press, chip, text } = await render(fakeRepo());
+    expect(text()).not.toContain("That isn't income");
+    await press(chip('Income'));
+    expect(text()).toContain(
+      "Moved your own money between accounts? That isn't income. Correct the balances in Accounts instead.",
+    );
+    expect(text()).toContain(
+      'Got money back for a purchase? Edit or delete that spend instead.',
+    );
+  });
+
+  it('warns, without blocking, when the source sounds like a transfer', async () => {
+    const repo = fakeRepo();
+    const { press, chip, type, saveButton, has } = await render(repo);
+    await press(chip('Income'));
+    await type('amount-input', '2000');
+    await type('source-input', 'Salary');
+    expect(has('source-transfer-warning')).toBe(false);
+
+    await type('source-input', 'ATM withdrawal');
+    expect(has('source-transfer-warning')).toBe(true);
+    expect(saveButton().props.disabled).toBe(false);
+    await press(saveButton());
+    expect(repo.addIncome).toHaveBeenCalledWith(
+      expect.objectContaining({ source: 'ATM withdrawal' }),
     );
   });
 

@@ -1,12 +1,7 @@
+import { looksLikeAccountNumber } from './sensitiveText';
+
 /** Longest income source we store; matches the spend note's limit. */
 export const MAX_SOURCE_LENGTH = 60;
-
-/**
- * 9+ digits in a row looks like a bank account or card number, which Arth must
- * never store (SECURITY_BASELINE: no account numbers). Same rule as account
- * names, so "Salary from XXXX1234" is fine but a pasted account number isn't.
- */
-const LOOKS_LIKE_ACCOUNT_NUMBER = /\d{9,}/;
 
 export type SourceProblem = 'empty' | 'too_long' | 'account_number';
 
@@ -19,8 +14,8 @@ export function incomeSourceProblem(raw: string): SourceProblem | null {
   if (source.length > MAX_SOURCE_LENGTH) {
     return 'too_long';
   }
-  // Spaces and dashes are ignored, so "1234 5678 9012" is caught too.
-  if (LOOKS_LIKE_ACCOUNT_NUMBER.test(source.replace(/[\s-]/g, ''))) {
+  // Same rule as account names: "Salary XXXX1234" is fine, an account number isn't.
+  if (looksLikeAccountNumber(source)) {
     return 'account_number';
   }
   return null;
@@ -38,4 +33,18 @@ export function validateIncomeSource(raw: string): string {
     throw new RangeError('Use a name, not an account or card number');
   }
   return raw.trim();
+}
+
+export type IncomeSourceHint = 'own_transfer' | null;
+
+/**
+ * Sources that suggest money moved between the user's own accounts (an ATM
+ * withdrawal, a wallet top-up). That isn't income, and logging it as income
+ * inflates income and "left over" until a transfer kind exists (F1). A soft
+ * warning only: "Self-employed work" or a real "Top-up bonus" may be fine.
+ */
+const OWN_TRANSFER_WORDS = /transfer|self|atm|top.?up|own account/i;
+
+export function incomeSourceHint(raw: string): IncomeSourceHint {
+  return OWN_TRANSFER_WORDS.test(raw) ? 'own_transfer' : null;
 }

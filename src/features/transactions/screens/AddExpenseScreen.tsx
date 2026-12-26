@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import {
   MAX_SOURCE_LENGTH,
+  incomeSourceHint,
   incomeSourceProblem,
   type SourceProblem,
 } from '../../../core/income';
@@ -129,13 +130,20 @@ export function AddExpenseView({
   const accounts = (defaults?.accounts ?? []).filter(
     a => !isIncome || canReceiveIncome(a),
   );
+  // The chosen account, or — when it isn't valid for this kind (e.g. the
+  // last-used card when logging income, or nothing chosen yet) — the first
+  // valid one, so Save is never disabled by a picker that may be hidden.
   // If the account list failed to load, trust the chosen one; the repository
   // still rejects unknown accounts and cards for income.
-  const accountValid = defaults
-    ? accounts.some(a => a.id === accountId)
-    : accountId !== '';
+  const selectedAccountId = !defaults
+    ? accountId
+    : accounts.some(a => a.id === accountId)
+    ? accountId
+    : accounts[0]?.id ?? '';
+  const accountValid = selectedAccountId !== '';
   const amount = parseRupeesInput(amountText);
   const sourceProblem = isIncome ? incomeSourceProblem(source) : null;
+  const sourceHint = isIncome ? incomeSourceHint(source) : null;
   const canSave =
     amount !== null && accountValid && sourceProblem === null && !saving;
 
@@ -145,14 +153,13 @@ export function AddExpenseView({
     }
     setKind(next);
     onKindChange?.(next);
-    // Spends may come from a card; income can't go into one.
-    if (next === 'income') {
-      const current = defaults?.accounts.find(a => a.id === accountId);
-      if (!current || !canReceiveIncome(current)) {
-        setAccountId(defaults?.accounts.find(canReceiveIncome)?.id ?? '');
+    // Income can't go into a card: pin the valid account shown, so switching
+    // back to Spend keeps it rather than jumping back to the card.
+    if (next === 'income' && defaults) {
+      const income = defaults.accounts.filter(canReceiveIncome);
+      if (!income.some(a => a.id === accountId)) {
+        setAccountId(income[0]?.id ?? '');
       }
-    } else if (defaults && accountId === '') {
-      setAccountId(defaults.accountId);
     }
   }
 
@@ -164,7 +171,11 @@ export function AddExpenseView({
     setFailed(false);
     try {
       if (isIncome) {
-        const details = { amount, accountId, source: source.trim() };
+        const details = {
+          amount,
+          accountId: selectedAccountId,
+          source: source.trim(),
+        };
         if (editing) {
           await repository.updateIncome(editing.id, {
             ...details,
@@ -179,7 +190,7 @@ export function AddExpenseView({
       const details = {
         amount,
         categoryId,
-        accountId,
+        accountId: selectedAccountId,
         // No note? Use the category name so the transaction list stays readable.
         merchant: note.trim() || categoryLabel(categoryId),
       };
@@ -311,7 +322,27 @@ export function AddExpenseView({
               <Text variant="caption" tone="negative">
                 {SOURCE_PROBLEM_TEXT[sourceProblem]}
               </Text>
+            ) : sourceHint === 'own_transfer' ? (
+              // A nudge, not a block: the words can have innocent meanings.
+              <Text
+                variant="caption"
+                tone="warning"
+                accessibilityLiveRegion="polite"
+                testID="source-transfer-warning"
+              >
+                This looks like money moved between your own accounts. That
+                isn't income, and would count twice. Correct the balances in
+                Accounts instead.
+              </Text>
             ) : null}
+            {/* No transfer kind yet (F1), and refunds have no editor (F5):
+                both are easy to mis-log as income, which double counts. */}
+            <Text variant="caption" tone="textMuted" testID="income-hints">
+              Moved your own money between accounts? That isn't income. Correct
+              the balances in Accounts instead.
+              {'\n'}
+              Got money back for a purchase? Edit or delete that spend instead.
+            </Text>
             <View
               style={[styles.wrap, { gap: spacing.sm }]}
               accessibilityRole="radiogroup"
@@ -363,7 +394,7 @@ export function AddExpenseView({
                 <Chip
                   key={account.id}
                   label={account.name}
-                  selected={account.id === accountId}
+                  selected={account.id === selectedAccountId}
                   onPress={() => setAccountId(account.id)}
                 />
               ))}

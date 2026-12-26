@@ -1,5 +1,6 @@
 import {
   MAX_SOURCE_LENGTH,
+  incomeSourceHint,
   incomeSourceProblem,
   validateIncomeSource,
 } from '../income';
@@ -35,6 +36,11 @@ describe('incomeSourceProblem / validateIncomeSource', () => {
     'From 000000000000',
     '1234 5678 9012',
     '1234-5678-9012-3456',
+    'From 1234.5678.9012',
+    'From 1234/5678/9012',
+    'From 1234_5678_9012',
+    'From 1,234,567,890',
+    'से १२३४५६७८९०',
   ])('rejects %p, which looks like an account or card number', source => {
     expect(incomeSourceProblem(source)).toBe('account_number');
     expect(() => validateIncomeSource(source)).toThrow(
@@ -46,4 +52,27 @@ describe('incomeSourceProblem / validateIncomeSource', () => {
     expect(incomeSourceProblem('Bonus 2026')).toBeNull();
     expect(incomeSourceProblem('Invoice 12345678')).toBeNull(); // 8 digits
   });
+});
+
+describe('incomeSourceHint', () => {
+  it.each([
+    'Transfer from savings',
+    'ATM withdrawal',
+    'Self',
+    'Wallet top-up',
+    'Wallet topup',
+    'Top up',
+    'From own account',
+  ])('warns that %p may be a move between own accounts', source => {
+    expect(incomeSourceHint(source)).toBe('own_transfer');
+    // A warning only: the source is still valid.
+    expect(incomeSourceProblem(source)).toBeNull();
+  });
+
+  it.each(['Salary', 'Freelance', 'Test Employer', 'Gift', ''])(
+    'stays quiet for %p',
+    source => {
+      expect(incomeSourceHint(source)).toBeNull();
+    },
+  );
 });
