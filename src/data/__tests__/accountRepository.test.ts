@@ -1,0 +1,111 @@
+import { migrate } from '../db/migrations';
+import type { SqlDatabase } from '../db/SqlDatabase';
+import {
+  createAccountRepository,
+  validateAccountName,
+} from '../repositories/accountRepository';
+import { createTransactionRepository } from '../repositories/transactionRepository';
+import { createNodeSqliteDatabase } from '../testing/nodeSqliteDatabase';
+
+async function setup() {
+  const db: SqlDatabase = createNodeSqliteDatabase();
+  await db.execute('PRAGMA foreign_keys = ON');
+  await migrate(db);
+  const getDb = async () => db;
+  return {
+    accounts: createAccountRepository(getDb),
+    transactions: createTransactionRepository(
+      getDb,
+      () => '2026-12-15T08:30:00Z',
+    ),
+  };
+}
+
+describe('validateAccountName', () => {
+  it.each([
+    'Test Savings',
+    'Savings ••0000',
+    'Card XXXX1234',
+    'Wallet 2',
+    'Joint a/c 12',
+  ])('accepts %p', name => {
+    expect(validateAccountName(`  ${name} `)).toBe(name);
+  });
+
+  it.each([
+    ['empty', '  '],
+    ['too long', 'x'.repeat(41)],
+    ['account number', 'Savings 123456789012'],
+    ['spaced card number', 'Card 4111 1111 1111 1111'],
+    ['dashed number', 'Acc 1234-5678-90'],
+  ])('rejects %s', (_label, name) => {
+    expect(() => validateAccountName(name)).toThrow(RangeError);
+  });
+});
+
+describe('accountRepository', () => {
+  it('adds, lists with usage, updates and deletes an unused account', async () => {
+    const { accounts } = await setup();
+    const card = await accounts.addAccount({
+      name: 'Test Card',
+      kind: 'credit_card',
+      balance: 2_500_00,
+    });
+    expect(await accounts.listAccounts()).toEqual([
+      { ...card, transactionCount: 0 },
+    ]);
+    await accounts.updateAccount(card.id, {
+      name: 'Test Card ••0000',
+      balance: 3_000_00,
+    });
+    expect((await accounts.listAccounts())[0]).toMatchObject({
+      name: 'Test Card ••0000',
+      balance: 3_000_00,
+      kind: 'credit_card',
+    });
+    await accounts.deleteAccount(card.id);
+    expect(await accounts.listAccounts()).toEqual([]);
+  });
+
+  it('refuses to delete an account with spends', async () => {
+    const { accounts, transactions } = await setup();
+    const cash = await accounts.addAccount({
+      name: 'Cash',
+      kind: 'cash',
+      balance: 1_000_00,
+    });
+    await transactions.addExpense({
+      amount: 20_00,
+      categoryId: 'food',
+      accountId: cash.id,
+      merchant: 'Test Chai',
+      occurredAt: '2026-12-15T08:00:00Z',
+    });
+    expect((await accounts.listAccounts())[0].transactionCount).toBe(1);
+    await expect(accounts.deleteAccount(cash.id)).rejects.toThrow(
+      'spends logged',
+    );
+    expect(await accounts.listAccounts()).toHaveLength(1);
+  });
+
+  it.each([-1, 10.5, 1_00_00_000_01])(
+    'rejects the balance %p',
+    async balance => {
+      const { accounts } = await setup();
+      await expect(
+        accounts.addAccount({ name: 'Test', kind: 'bank', balance }),
+      ).rejects.toThrow();
+    },
+  );
+
+  it('rejects an unknown account type', async () => {
+    const { accounts } = await setup();
+    await expect(
+      accounts.addAccount({
+        name: 'Test',
+        kind: 'crypto' as never,
+        balance: 0,
+      }),
+    ).rejects.toThrow('Unknown account type');
+  });
+});
