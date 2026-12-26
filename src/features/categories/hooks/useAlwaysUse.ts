@@ -34,6 +34,12 @@ export function useAlwaysUse(
   const statement = offer.offer
     ? `${normaliseMerchant(merchant)}\u0000${categoryId}`
     : null;
+  // Agreement is to one statement. Once it changes, forget it, so changing
+  // the note away and back doesn't switch the toggle on again by itself.
+  // (Setting state during render is React's pattern for resetting on change.)
+  if (acceptedFor !== null && acceptedFor !== statement) {
+    setAcceptedFor(null);
+  }
   return {
     offer,
     learn: statement !== null && acceptedFor === statement,

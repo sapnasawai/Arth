@@ -147,7 +147,8 @@ export function ReviewCapturesView({
             learn: boolean,
           ) =>
             act(capture.id, async () => {
-              // The rule first, as on Add spend: a failure saves nothing.
+              // Rule, then confirm, as on Add spend: a failed rule saves
+              // nothing; a failed confirm leaves the rule the user asked for.
               if (learn && rules && capture.payee) {
                 await rules.upsertRule(capture.payee, categoryId);
               }

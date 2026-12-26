@@ -347,6 +347,69 @@ describe('AddExpenseView with category rules', () => {
     expect(rules.upsertRule).not.toHaveBeenCalled();
   });
 
+  it('does not switch itself back on when the note changes away and back', async () => {
+    const rules = fakeRules([]);
+    const { type, flip, alwaysUse, press, saveButton } = await render(
+      fakeRepo(),
+      undefined,
+      { rules },
+    );
+    await type('amount-input', '45');
+    await type('note-input', 'Test Bakery');
+    await flip(true);
+    expect(alwaysUse().props.value).toBe(true);
+    await type('note-input', 'Test Bakery 2');
+    expect(alwaysUse().props.value).toBe(false);
+    await type('note-input', 'Test Bakery');
+    expect(alwaysUse().props.value).toBe(false);
+    await press(saveButton());
+    expect(rules.upsertRule).not.toHaveBeenCalled();
+  });
+
+  it('re-reads rules when asked (e.g. back from Manage category rules)', async () => {
+    const rules = fakeRules([]);
+    const repo = fakeRepo();
+    const props = {
+      repository: repo,
+      onDone: jest.fn(),
+      getNow: () => NOW,
+      rules,
+    };
+    let r!: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      r = ReactTestRenderer.create(
+        <ThemeProvider scheme="light">
+          <AddExpenseView {...props} rulesRefreshKey={0} />
+        </ThemeProvider>,
+      );
+    });
+    expect(rules.listRules).toHaveBeenCalledTimes(1);
+    rules.listRules.mockResolvedValueOnce(RULES);
+    await ReactTestRenderer.act(async () => {
+      r.update(
+        <ThemeProvider scheme="light">
+          <AddExpenseView {...props} rulesRefreshKey={1} />
+        </ThemeProvider>,
+      );
+    });
+    expect(rules.listRules).toHaveBeenCalledTimes(2);
+    const note = r.root.find(
+      n =>
+        n.props.testID === 'note-input' &&
+        typeof n.props.onChangeText === 'function',
+    );
+    await ReactTestRenderer.act(async () =>
+      note.props.onChangeText('Test Cafe'),
+    );
+    const food = r.root.find(
+      n =>
+        n.props.accessibilityRole === 'radio' &&
+        n.props.accessibilityLabel === 'Food & dining' &&
+        n.props.onPress,
+    );
+    expect(food.props.accessibilityState.selected).toBe(true);
+  });
+
   it('offers to change a rule the user overrode, and offers nothing when it agrees', async () => {
     const { type, press, chip, text, alwaysUse } = await render(
       fakeRepo(),

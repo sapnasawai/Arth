@@ -38,6 +38,7 @@ import {
 import { categoryRuleRepository } from '../../categories/categoryRulesService';
 import { AlwaysUseToggle } from '../../categories/components/AlwaysUseToggle';
 import { useAlwaysUse } from '../../categories/hooks/useAlwaysUse';
+import { useRefocusKey } from '../../categories/hooks/useRefocusKey';
 
 const localRepository = createTransactionRepository(getAppDatabase);
 const systemNow = () => new Date().toISOString();
@@ -52,6 +53,8 @@ interface AddExpenseViewProps {
   rules?: Pick<CategoryRuleRepository, 'listRules' | 'upsertRule'>;
   /** Shows a "Manage category rules" link (edit mode). */
   onManageRules?: () => void;
+  /** Bump to re-read rules (e.g. back from "Manage category rules"). */
+  rulesRefreshKey?: number;
 }
 
 /** A spend saved without a note was named after its category; show an empty note. */
@@ -72,6 +75,7 @@ export function AddExpenseView({
   editing,
   rules,
   onManageRules,
+  rulesRefreshKey = 0,
 }: AddExpenseViewProps) {
   const { colors, spacing, typography } = useAppTheme();
   const keyboardHeight = useKeyboardHeight();
@@ -112,7 +116,7 @@ export function AddExpenseView({
       ?.listRules()
       .then(setRuleList)
       .catch(() => setRuleList(null));
-  }, [rules]);
+  }, [rules, rulesRefreshKey]);
 
   // Derived, not stored: clearing or changing the note undoes a rule's pick.
   const ruleCategory =
@@ -139,8 +143,10 @@ export function AddExpenseView({
         // No note? Use the category name so the transaction list stays readable.
         merchant: note.trim() || categoryLabel(categoryId),
       };
-      // The rule first: if it fails, nothing is saved and Save can be retried.
-      // Saving it again is harmless (same key, same category).
+      // Two separate writes (rule, then spend), not one transaction. The rule
+      // goes first so a failed rule saves nothing. If the spend then fails,
+      // the rule the user explicitly asked for stays saved; retrying Save
+      // upserts it again harmlessly (same key, same category).
       if (alwaysUse.learn && rules) {
         await rules.upsertRule(note, categoryId);
       }
@@ -378,6 +384,7 @@ export function EditExpenseScreen({
   const { colors, spacing } = useAppTheme();
   const [expense, setExpense] = useState<Expense | null>(null);
   const [missing, setMissing] = useState(false);
+  const rulesRefreshKey = useRefocusKey();
   const { transactionId } = route.params;
 
   useEffect(() => {
@@ -413,6 +420,7 @@ export function EditExpenseScreen({
       editing={expense}
       onDone={() => navigation.goBack()}
       onManageRules={() => navigation.navigate('CategoryRules')}
+      rulesRefreshKey={rulesRefreshKey}
     />
   );
 }

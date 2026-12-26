@@ -8,6 +8,7 @@ import type { CategoryRule } from '../../../core/categoryRules';
 import type { PendingCapture } from '../../../data/repositories/captureRepository';
 import type { QuickAddDefaults } from '../../../data/repositories/transactionRepository';
 import { ThemeProvider } from '../../../ui';
+import { CaptureCard } from '../components/CaptureCard';
 import { CaptureSetupView } from '../screens/CaptureSetupScreen';
 import { ReviewCapturesView } from '../screens/ReviewCapturesScreen';
 
@@ -219,7 +220,7 @@ describe('ReviewCapturesView with category rules', () => {
       />,
     );
     expect(chip('Health').props.accessibilityState.selected).toBe(true);
-    expect(text()).toContain('Picked by your rule for this payee.');
+    expect(text()).toContain('Matches your rule for this payee.');
   });
 
   it('saves a rule only when the user switches "Always use" on', async () => {
@@ -257,5 +258,44 @@ describe('ReviewCapturesView with category rules', () => {
       />,
     );
     expect(r.root.findAllByType(Switch)).toHaveLength(0);
+  });
+});
+
+describe('CaptureCard rule caption', () => {
+  it('follows the current rules, not the ones it started with', async () => {
+    const card = (rules: CategoryRule[]) => (
+      <ThemeProvider scheme="light">
+        <CaptureCard
+          capture={CAPTURE}
+          accounts={DEFAULTS.accounts}
+          defaultCategory="groceries"
+          defaultAccountId="bank"
+          rules={rules}
+          busy={false}
+          onConfirm={jest.fn()}
+          onDismiss={jest.fn()}
+        />
+      </ThemeProvider>
+    );
+    const health: CategoryRule = {
+      merchantKey: 'test grocer',
+      merchantName: 'Test Grocer',
+      categoryId: 'health',
+    };
+    let r!: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      r = ReactTestRenderer.create(card([health]));
+    });
+    const caption = () =>
+      r.root.findAll(
+        n => n.props.testID === 'rule-applied-c1' && typeof n.type === 'string',
+      );
+    expect(caption()).toHaveLength(1);
+
+    // The rule changed elsewhere: the pick stays, but no longer claims a rule.
+    await ReactTestRenderer.act(async () => {
+      r.update(card([{ ...health, categoryId: 'food' }]));
+    });
+    expect(caption()).toHaveLength(0);
   });
 });

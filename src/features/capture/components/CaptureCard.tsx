@@ -56,11 +56,11 @@ export function CaptureCard({
   onDismiss,
 }: CaptureCardProps) {
   const { spacing } = useAppTheme();
-  // Fixed when the card appears, so it never changes under the user's finger.
-  const [suggested] = useState(() =>
-    capture.payee && rules ? matchCategory(capture.payee, rules) : null,
-  );
-  const [categoryId, setCategoryId] = useState(suggested ?? defaultCategory);
+  const ruleCategory =
+    capture.payee && rules ? matchCategory(capture.payee, rules) : null;
+  // The starting pick is fixed when the card appears, so it never changes
+  // under the user's finger; the caption below follows the current rules.
+  const [categoryId, setCategoryId] = useState(ruleCategory ?? defaultCategory);
   const alwaysUse = useAlwaysUse(capture.payee ?? '', categoryId, rules);
   const [accountId, setAccountId] = useState(defaultAccountId);
   const amountLabel = formatInr(capture.amount, {
@@ -109,14 +109,14 @@ export function CaptureCard({
             />
           ))}
         </View>
-        {suggested !== null && categoryId === suggested ? (
+        {ruleCategory !== null && categoryId === ruleCategory ? (
           <Text
             variant="caption"
             tone="textMuted"
             style={{ marginTop: spacing.xs }}
             testID={`rule-applied-${capture.id}`}
           >
-            Picked by your rule for this payee.
+            Matches your rule for this payee.
           </Text>
         ) : null}
       </View>
