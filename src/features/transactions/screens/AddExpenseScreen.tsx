@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   Keyboard,
+  Pressable,
   ScrollView,
   StyleSheet,
   TextInput,
@@ -13,8 +14,10 @@ import {
   formatPaiseForInput,
   parseRupeesInput,
 } from '../../../core/money';
+import { matchCategory, type CategoryRule } from '../../../core/categoryRules';
 import { CATEGORY_IDS, type CategoryId } from '../../../core/types';
 import { getAppDatabase } from '../../../data/db/appDatabase';
+import type { CategoryRuleRepository } from '../../../data/repositories/categoryRuleRepository';
 import {
   createTransactionRepository,
   type Expense,
@@ -32,6 +35,9 @@ import {
   useAppTheme,
   useKeyboardHeight,
 } from '../../../ui';
+import { categoryRuleRepository } from '../../categories/categoryRulesService';
+import { AlwaysUseToggle } from '../../categories/components/AlwaysUseToggle';
+import { useAlwaysUse } from '../../categories/hooks/useAlwaysUse';
 
 const localRepository = createTransactionRepository(getAppDatabase);
 const systemNow = () => new Date().toISOString();
@@ -42,6 +48,10 @@ interface AddExpenseViewProps {
   getNow?: () => string;
   /** Edit this spend instead of adding a new one (adds Delete). */
   editing?: Expense;
+  /** Category rules: preselect from them and offer "Always use …". Omit to turn off. */
+  rules?: Pick<CategoryRuleRepository, 'listRules' | 'upsertRule'>;
+  /** Shows a "Manage category rules" link (edit mode). */
+  onManageRules?: () => void;
 }
 
 /** A spend saved without a note was named after its category; show an empty note. */
@@ -60,6 +70,8 @@ export function AddExpenseView({
   onDone,
   getNow = systemNow,
   editing,
+  rules,
+  onManageRules,
 }: AddExpenseViewProps) {
   const { colors, spacing, typography } = useAppTheme();
   const keyboardHeight = useKeyboardHeight();
@@ -67,9 +79,12 @@ export function AddExpenseView({
   const [amountText, setAmountText] = useState(
     editing ? formatPaiseForInput(editing.amount) : '',
   );
-  const [categoryId, setCategoryId] = useState<CategoryId>(
+  const [chosenCategory, setChosenCategory] = useState<CategoryId>(
     editing?.categoryId ?? 'food',
   );
+  // Until the user taps a category, a matching rule may pick it (add only).
+  const [categoryTouched, setCategoryTouched] = useState(false);
+  const [ruleList, setRuleList] = useState<CategoryRule[] | null>(null);
   const [accountId, setAccountId] = useState(editing?.accountId ?? '');
   const [note, setNote] = useState(editing ? noteFor(editing) : '');
   const [saving, setSaving] = useState(false);
@@ -84,12 +99,28 @@ export function AddExpenseView({
         if (!editing) {
           setAccountId(loaded.accountId);
           if (loaded.categoryId) {
-            setCategoryId(loaded.categoryId);
+            setChosenCategory(loaded.categoryId);
           }
         }
       })
       .catch(() => setFailed(true));
   }, [repository, editing]);
+
+  useEffect(() => {
+    // Rules are a convenience: if they can't load, logging still works.
+    rules
+      ?.listRules()
+      .then(setRuleList)
+      .catch(() => setRuleList(null));
+  }, [rules]);
+
+  // Derived, not stored: clearing or changing the note undoes a rule's pick.
+  const ruleCategory =
+    !editing && !categoryTouched && ruleList
+      ? matchCategory(note, ruleList)
+      : null;
+  const categoryId = ruleCategory ?? chosenCategory;
+  const alwaysUse = useAlwaysUse(note, categoryId, ruleList);
 
   const amount = parseRupeesInput(amountText);
   const canSave = amount !== null && accountId !== '' && !saving;
@@ -108,6 +139,11 @@ export function AddExpenseView({
         // No note? Use the category name so the transaction list stays readable.
         merchant: note.trim() || categoryLabel(categoryId),
       };
+      // The rule first: if it fails, nothing is saved and Save can be retried.
+      // Saving it again is harmless (same key, same category).
+      if (alwaysUse.learn && rules) {
+        await rules.upsertRule(note, categoryId);
+      }
       if (editing) {
         // Editing keeps when it happened; only quick-add stamps "now".
         await repository.updateExpense(editing.id, {
@@ -209,13 +245,24 @@ export function AddExpenseView({
                 dotColor={categoryColor(id)}
                 selected={id === categoryId}
                 onPress={() => {
-                  setCategoryId(id);
+                  setChosenCategory(id);
+                  setCategoryTouched(true);
                   // Amount is usually typed by now; reveal the rest of the form.
                   Keyboard.dismiss();
                 }}
               />
             ))}
           </View>
+          {ruleCategory ? (
+            <Text
+              variant="caption"
+              tone="textMuted"
+              accessibilityLiveRegion="polite"
+              testID="rule-applied"
+            >
+              Picked by your rule for “{note.trim()}”. Tap another to change it.
+            </Text>
+          ) : null}
         </View>
 
         {defaults && defaults.accounts.length > 1 ? (
@@ -246,10 +293,32 @@ export function AddExpenseView({
           testID="note-input"
         />
 
+        <AlwaysUseToggle
+          offer={alwaysUse.offer}
+          categoryId={categoryId}
+          value={alwaysUse.learn}
+          onValueChange={alwaysUse.setLearn}
+          disabled={saving}
+        />
+
         {failed ? (
           <Text tone="negative" accessibilityLiveRegion="polite">
             Couldn't save. Please try again.
           </Text>
+        ) : null}
+
+        {editing && onManageRules ? (
+          <Pressable
+            onPress={onManageRules}
+            accessibilityRole="link"
+            accessibilityLabel="Manage category rules"
+            hitSlop={8}
+            testID="manage-rules"
+          >
+            <Text variant="label" tone="accent">
+              Manage category rules
+            </Text>
+          </Pressable>
         ) : null}
       </ScrollView>
       {/* Pinned below the scroll area and above the keyboard, so the quickest
@@ -296,6 +365,7 @@ export function AddExpenseScreen({
   return (
     <AddExpenseView
       repository={localRepository}
+      rules={categoryRuleRepository}
       onDone={() => navigation.goBack()}
     />
   );
@@ -339,8 +409,10 @@ export function EditExpenseScreen({
   return (
     <AddExpenseView
       repository={localRepository}
+      rules={categoryRuleRepository}
       editing={expense}
       onDone={() => navigation.goBack()}
+      onManageRules={() => navigation.navigate('CategoryRules')}
     />
   );
 }

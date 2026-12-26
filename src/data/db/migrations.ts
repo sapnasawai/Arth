@@ -91,6 +91,22 @@ export const MIGRATIONS: readonly string[][] = [
       PRIMARY KEY (bill_id, month)
     )`,
   ],
+  // 5 — Category rules the user asked for ("Always use Food for Test Cafe").
+  // Keyed by the normalised merchant (src/core/categoryRules.ts). Like
+  // category_budgets, category_id isn't constrained here: SQLite can't alter a
+  // CHECK, so a new category would need a table rebuild. It's validated in
+  // TypeScript on write and on read instead.
+  [
+    `CREATE TABLE category_rules (
+      merchant_key TEXT PRIMARY KEY NOT NULL
+        CHECK (length(merchant_key) BETWEEN 1 AND 100),
+      merchant_name TEXT NOT NULL
+        CHECK (length(merchant_name) BETWEEN 1 AND 60),
+      category_id TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
+  ],
 ];
 
 /** Brings the schema up to date. Each migration runs in its own transaction. */

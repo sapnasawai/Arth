@@ -3,8 +3,8 @@
  */
 
 import ReactTestRenderer from 'react-test-renderer';
-import { Text as RNText } from 'react-native';
-import { AmountText, ThemeProvider, useAppTheme } from '..';
+import { Text as RNText, Switch } from 'react-native';
+import { AmountText, ThemeProvider, Toggle, useAppTheme } from '..';
 import { barFractions } from '../primitives/BarChart';
 import { clampFraction } from '../primitives/ProgressBar';
 import { darkColors, lightColors } from '../theme/tokens';
@@ -80,5 +80,30 @@ describe('barFractions', () => {
     expect(barFractions([0, 0])).toEqual([0, 0]);
     expect(barFractions([-10, 20])).toEqual([0, 1]);
     expect(barFractions([])).toEqual([]);
+  });
+});
+
+describe('Toggle', () => {
+  it('is a labelled switch that reports changes', async () => {
+    const onValueChange = jest.fn();
+    const r = await render(
+      <ThemeProvider scheme="light">
+        <Toggle
+          label="Test setting"
+          value={false}
+          onValueChange={onValueChange}
+          testID="toggle"
+        />
+      </ThemeProvider>,
+    );
+    const control = r.root.findByType(Switch);
+    expect(control.props.accessibilityRole).toBe('switch');
+    expect(control.props.accessibilityLabel).toBe('Test setting');
+    expect(control.props.accessibilityState).toEqual({
+      checked: false,
+      disabled: false,
+    });
+    await ReactTestRenderer.act(async () => control.props.onValueChange(true));
+    expect(onValueChange).toHaveBeenCalledWith(true);
   });
 });

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { formatIstTime, formatShortDate } from '../../../core/dates';
+import { matchCategory, type CategoryRule } from '../../../core/categoryRules';
 import { formatInr } from '../../../core/money';
 import {
   CATEGORY_IDS,
@@ -17,14 +18,23 @@ import {
   categoryLabel,
   useAppTheme,
 } from '../../../ui';
+import { AlwaysUseToggle } from '../../categories/components/AlwaysUseToggle';
+import { useAlwaysUse } from '../../categories/hooks/useAlwaysUse';
 
 interface CaptureCardProps {
   capture: PendingCapture;
   accounts: Account[];
   defaultCategory: CategoryId;
   defaultAccountId: string;
+  /** The user's category rules; a rule for the payee beats the default. Null: none loaded. */
+  rules?: readonly CategoryRule[] | null;
   busy: boolean;
-  onConfirm: (categoryId: CategoryId, accountId: string) => void;
+  /** `learn`: the user asked to always use this category for the payee. */
+  onConfirm: (
+    categoryId: CategoryId,
+    accountId: string,
+    learn: boolean,
+  ) => void;
   onDismiss: () => void;
 }
 
@@ -40,12 +50,18 @@ export function CaptureCard({
   accounts,
   defaultCategory,
   defaultAccountId,
+  rules = null,
   busy,
   onConfirm,
   onDismiss,
 }: CaptureCardProps) {
   const { spacing } = useAppTheme();
-  const [categoryId, setCategoryId] = useState(defaultCategory);
+  // Fixed when the card appears, so it never changes under the user's finger.
+  const [suggested] = useState(() =>
+    capture.payee && rules ? matchCategory(capture.payee, rules) : null,
+  );
+  const [categoryId, setCategoryId] = useState(suggested ?? defaultCategory);
+  const alwaysUse = useAlwaysUse(capture.payee ?? '', categoryId, rules);
   const [accountId, setAccountId] = useState(defaultAccountId);
   const amountLabel = formatInr(capture.amount, {
     showPaise: capture.amount % 100 !== 0,
@@ -93,6 +109,16 @@ export function CaptureCard({
             />
           ))}
         </View>
+        {suggested !== null && categoryId === suggested ? (
+          <Text
+            variant="caption"
+            tone="textMuted"
+            style={{ marginTop: spacing.xs }}
+            testID={`rule-applied-${capture.id}`}
+          >
+            Picked by your rule for this payee.
+          </Text>
+        ) : null}
       </View>
 
       {accounts.length > 1 ? (
@@ -110,6 +136,15 @@ export function CaptureCard({
         </View>
       ) : null}
 
+      <AlwaysUseToggle
+        offer={alwaysUse.offer}
+        categoryId={categoryId}
+        value={alwaysUse.learn}
+        onValueChange={alwaysUse.setLearn}
+        disabled={busy}
+        testID={`always-use-${capture.id}`}
+      />
+
       <View style={[styles.actions, { gap: spacing.sm }]}>
         <View style={styles.action}>
           <Button
@@ -124,7 +159,7 @@ export function CaptureCard({
         <View style={styles.action}>
           <Button
             label={`Add ${amountLabel}`}
-            onPress={() => onConfirm(categoryId, accountId)}
+            onPress={() => onConfirm(categoryId, accountId, alwaysUse.learn)}
             disabled={busy || accountId === ''}
             accessibilityLabel={`Add ${amountLabel} to ${payee} as ${categoryLabel(
               categoryId,

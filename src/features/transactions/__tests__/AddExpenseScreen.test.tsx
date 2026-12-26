@@ -3,7 +3,8 @@
  */
 
 import ReactTestRenderer from 'react-test-renderer';
-import { Alert, Text } from 'react-native';
+import { Alert, Switch, Text } from 'react-native';
+import type { CategoryRule } from '../../../core/categoryRules';
 import type {
   QuickAddDefaults,
   TransactionRepository,
@@ -34,9 +35,12 @@ function fakeRepo(overrides: Partial<TransactionRepository> = {}) {
   } satisfies TransactionRepository;
 }
 
+type ViewProps = Parameters<typeof AddExpenseView>[0];
+
 async function render(
   repo: TransactionRepository,
-  editing?: Parameters<typeof AddExpenseView>[0]['editing'],
+  editing?: ViewProps['editing'],
+  extra: Partial<ViewProps> = {},
 ) {
   const onDone = jest.fn();
   let r!: ReactTestRenderer.ReactTestRenderer;
@@ -48,6 +52,7 @@ async function render(
           onDone={onDone}
           getNow={() => NOW}
           editing={editing}
+          {...extra}
         />
       </ThemeProvider>,
     );
@@ -77,7 +82,10 @@ async function render(
       .findAllByType(Text)
       .map(t => [t.props.children].flat().join(''))
       .join('\n');
-  return { r, onDone, type, press, chip, saveButton, text };
+  const alwaysUse = () => r.root.findAllByType(Switch)[0];
+  const flip = (on: boolean) =>
+    ReactTestRenderer.act(async () => alwaysUse().props.onValueChange(on));
+  return { r, onDone, type, press, chip, saveButton, text, alwaysUse, flip };
 }
 
 describe('AddExpenseView', () => {
@@ -225,5 +233,215 @@ describe('AddExpenseView in edit mode', () => {
     expect(
       r.root.findAll(n => n.props.testID === 'delete-expense'),
     ).toHaveLength(0);
+  });
+});
+
+describe('AddExpenseView with category rules', () => {
+  // Synthetic merchants only.
+  const RULES: CategoryRule[] = [
+    { merchantKey: 'test cafe', merchantName: 'Test Cafe', categoryId: 'food' },
+  ];
+  function fakeRules(rules: CategoryRule[] = RULES) {
+    return {
+      listRules: jest.fn(async () => rules),
+      upsertRule: jest.fn(async (merchant: string, categoryId) => ({
+        merchantKey: merchant.toLowerCase(),
+        merchantName: merchant,
+        categoryId,
+      })),
+    } satisfies ViewProps['rules'];
+  }
+
+  it('preselects the rule’s category for a matching merchant, visibly', async () => {
+    const repo = fakeRepo();
+    const { type, press, chip, saveButton, text } = await render(
+      repo,
+      undefined,
+      { rules: fakeRules() },
+    );
+    expect(chip('Transport').props.accessibilityState.selected).toBe(true);
+
+    await type('note-input', 'test  cafe');
+    expect(chip('Food & dining').props.accessibilityState.selected).toBe(true);
+    expect(text()).toContain('Picked by your rule for “test  cafe”');
+
+    await type('amount-input', '80');
+    await press(saveButton());
+    expect(repo.addExpense).toHaveBeenCalledWith(
+      expect.objectContaining({ categoryId: 'food', merchant: 'test  cafe' }),
+    );
+  });
+
+  it('goes back to the default when the note stops matching', async () => {
+    const { type, chip, text } = await render(fakeRepo(), undefined, {
+      rules: fakeRules(),
+    });
+    await type('note-input', 'Test Cafe');
+    await type('note-input', 'Test Cafeteria');
+    expect(chip('Transport').props.accessibilityState.selected).toBe(true);
+    expect(text()).not.toContain('Picked by your rule');
+  });
+
+  it('never overrides a category the user picked', async () => {
+    const { type, press, chip } = await render(fakeRepo(), undefined, {
+      rules: fakeRules(),
+    });
+    await press(chip('Shopping'));
+    await type('note-input', 'Test Cafe');
+    expect(chip('Shopping').props.accessibilityState.selected).toBe(true);
+  });
+
+  it('offers "Always use", off by default, and saves no rule unless switched on', async () => {
+    const repo = fakeRepo();
+    const rules = fakeRules([]);
+    const { type, saveButton, press, alwaysUse, text } = await render(
+      repo,
+      undefined,
+      { rules },
+    );
+    // No merchant yet: nothing to offer.
+    expect(alwaysUse()).toBeUndefined();
+
+    await type('amount-input', '45');
+    await type('note-input', 'Test Bakery');
+    expect(text()).toContain('Always use Transport for “Test Bakery”');
+    expect(alwaysUse().props.value).toBe(false);
+
+    await press(saveButton());
+    expect(repo.addExpense).toHaveBeenCalled();
+    expect(rules.upsertRule).not.toHaveBeenCalled();
+  });
+
+  it('saves the rule when the user switches it on', async () => {
+    const repo = fakeRepo();
+    const rules = fakeRules([]);
+    const { type, saveButton, press, chip, flip } = await render(
+      repo,
+      undefined,
+      { rules },
+    );
+    await type('amount-input', '45');
+    await type('note-input', 'Test Bakery');
+    await press(chip('Food & dining'));
+    await flip(true);
+    await press(saveButton());
+    expect(rules.upsertRule).toHaveBeenCalledWith('Test Bakery', 'food');
+    expect(repo.addExpense).toHaveBeenCalledWith(
+      expect.objectContaining({ categoryId: 'food', merchant: 'Test Bakery' }),
+    );
+  });
+
+  it('turns the toggle off again when the category changes after agreeing', async () => {
+    const rules = fakeRules([]);
+    const { type, saveButton, press, chip, flip, alwaysUse } = await render(
+      fakeRepo(),
+      undefined,
+      { rules },
+    );
+    await type('amount-input', '45');
+    await type('note-input', 'Test Bakery');
+    await flip(true);
+    await press(chip('Groceries'));
+    expect(alwaysUse().props.value).toBe(false);
+    await press(saveButton());
+    expect(rules.upsertRule).not.toHaveBeenCalled();
+  });
+
+  it('offers to change a rule the user overrode, and offers nothing when it agrees', async () => {
+    const { type, press, chip, text, alwaysUse } = await render(
+      fakeRepo(),
+      undefined,
+      { rules: fakeRules() },
+    );
+    await type('note-input', 'Test Cafe');
+    expect(alwaysUse()).toBeUndefined(); // the rule already says Food
+    await press(chip('Groceries'));
+    expect(text()).toContain('Always use Groceries for “Test Cafe”');
+    expect(text()).toContain('Replaces your rule (Food & dining)');
+  });
+
+  it('saves nothing if the rule can’t be saved', async () => {
+    const repo = fakeRepo();
+    const rules = fakeRules([]);
+    rules.upsertRule.mockRejectedValueOnce(new Error('db'));
+    const { type, saveButton, press, flip, text, onDone } = await render(
+      repo,
+      undefined,
+      { rules },
+    );
+    await type('amount-input', '45');
+    await type('note-input', 'Test Bakery');
+    await flip(true);
+    await press(saveButton());
+    expect(repo.addExpense).not.toHaveBeenCalled();
+    expect(onDone).not.toHaveBeenCalled();
+    expect(text()).toContain("Couldn't save");
+  });
+
+  it('still works when rules can’t be loaded', async () => {
+    const repo = fakeRepo();
+    const rules = fakeRules();
+    rules.listRules.mockRejectedValueOnce(new Error('db'));
+    const { type, saveButton, press, alwaysUse } = await render(
+      repo,
+      undefined,
+      { rules },
+    );
+    await type('amount-input', '20');
+    await type('note-input', 'Test Cafe');
+    expect(alwaysUse()).toBeUndefined();
+    await press(saveButton());
+    expect(repo.addExpense).toHaveBeenCalledWith(
+      expect.objectContaining({ categoryId: 'transport' }),
+    );
+  });
+
+  it('does not change an edited spend’s category from a rule, but offers to learn', async () => {
+    const repo = fakeRepo();
+    const rules = fakeRules();
+    const spend = {
+      id: 'spend-2',
+      accountId: 'cash',
+      currency: 'INR' as const,
+      kind: 'expense' as const,
+      amount: 80_00,
+      categoryId: 'shopping' as const,
+      merchant: 'Test Cafe',
+      occurredAt: '2026-12-01T06:00:00Z',
+    };
+    const { chip, flip, press, saveButton } = await render(repo, spend, {
+      rules,
+    });
+    expect(chip('Shopping').props.accessibilityState.selected).toBe(true);
+    await flip(true);
+    await press(saveButton());
+    expect(rules.upsertRule).toHaveBeenCalledWith('Test Cafe', 'shopping');
+    expect(repo.updateExpense).toHaveBeenCalledWith(
+      'spend-2',
+      expect.objectContaining({ categoryId: 'shopping' }),
+    );
+  });
+
+  it('links to the rules screen when editing', async () => {
+    const onManageRules = jest.fn();
+    const spend = {
+      id: 'spend-3',
+      accountId: 'cash',
+      currency: 'INR' as const,
+      kind: 'expense' as const,
+      amount: 80_00,
+      categoryId: 'food' as const,
+      merchant: 'Test Cafe',
+      occurredAt: '2026-12-01T06:00:00Z',
+    };
+    const { r, press } = await render(fakeRepo(), spend, { onManageRules });
+    const link = r.root.find(
+      n =>
+        n.props.testID === 'manage-rules' &&
+        typeof n.props.onPress === 'function',
+    );
+    expect(link.props.accessibilityRole).toBe('link');
+    await press(link);
+    expect(onManageRules).toHaveBeenCalled();
   });
 });

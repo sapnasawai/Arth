@@ -1,7 +1,9 @@
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import type { CategoryRule } from '../../../core/categoryRules';
 import type { CategoryId } from '../../../core/types';
+import type { CategoryRuleRepository } from '../../../data/repositories/categoryRuleRepository';
 import type {
   CaptureRepository,
   PendingCapture,
@@ -19,11 +21,14 @@ import {
   notifyCapturesChanged,
   onCapturesChanged,
 } from '../captureService';
+import { categoryRuleRepository } from '../../categories/categoryRulesService';
 import { CaptureCard } from '../components/CaptureCard';
 
 interface ReviewCapturesViewProps {
   captures: Pick<CaptureRepository, 'listPending' | 'confirm' | 'dismiss'>;
   transactions: Pick<TransactionRepository, 'getQuickAddDefaults'>;
+  /** Category rules: suggest from them and offer "Always use …". Omit to turn off. */
+  rules?: Pick<CategoryRuleRepository, 'listRules' | 'upsertRule'>;
   /** Bump to reload (new arrivals). */
   refreshKey?: number;
   /** Called after a confirm or dismiss changed the pending list. */
@@ -33,7 +38,12 @@ interface ReviewCapturesViewProps {
 type State =
   | { status: 'loading' }
   | { status: 'error' }
-  | { status: 'ready'; pending: PendingCapture[]; defaults: QuickAddDefaults };
+  | {
+      status: 'ready';
+      pending: PendingCapture[];
+      defaults: QuickAddDefaults;
+      ruleList: CategoryRule[] | null;
+    };
 
 /**
  * Captured payments waiting for a one-tap confirm (ADR 0006, decision O11).
@@ -42,6 +52,7 @@ type State =
 export function ReviewCapturesView({
   captures,
   transactions,
+  rules,
   refreshKey = 0,
   onChanged,
 }: ReviewCapturesViewProps) {
@@ -52,15 +63,17 @@ export function ReviewCapturesView({
 
   const load = useCallback(async () => {
     try {
-      const [pending, defaults] = await Promise.all([
+      const [pending, defaults, ruleList] = await Promise.all([
         captures.listPending(),
         transactions.getQuickAddDefaults(),
+        // Rules are a convenience: if they can't load, review still works.
+        rules ? rules.listRules().catch(() => null) : null,
       ]);
-      setState({ status: 'ready', pending, defaults });
+      setState({ status: 'ready', pending, defaults, ruleList });
     } catch {
       setState({ status: 'error' });
     }
-  }, [captures, transactions]);
+  }, [captures, transactions, rules]);
 
   useEffect(() => {
     load();
@@ -96,7 +109,7 @@ export function ReviewCapturesView({
     );
   }
 
-  const { pending, defaults } = state;
+  const { pending, defaults, ruleList } = state;
   return (
     <Screen testID="review-captures">
       {pending.length === 0 ? (
@@ -126,16 +139,25 @@ export function ReviewCapturesView({
           accounts={defaults.accounts}
           defaultCategory={defaults.categoryId ?? 'food'}
           defaultAccountId={defaults.accountId}
+          rules={ruleList}
           busy={busyId !== null}
-          onConfirm={(categoryId: CategoryId, accountId: string) =>
-            act(capture.id, () =>
-              captures.confirm(capture.id, {
+          onConfirm={(
+            categoryId: CategoryId,
+            accountId: string,
+            learn: boolean,
+          ) =>
+            act(capture.id, async () => {
+              // The rule first, as on Add spend: a failure saves nothing.
+              if (learn && rules && capture.payee) {
+                await rules.upsertRule(capture.payee, categoryId);
+              }
+              await captures.confirm(capture.id, {
                 categoryId,
                 accountId,
                 // The payee as written, or the category when there's none.
                 merchant: capture.payee ?? categoryLabel(categoryId),
-              }),
-            )
+              });
+            })
           }
           onDismiss={() => act(capture.id, () => captures.dismiss(capture.id))}
         />
@@ -159,6 +181,7 @@ export function ReviewCapturesScreen(
     <ReviewCapturesView
       captures={captureRepository}
       transactions={captureTransactions}
+      rules={categoryRuleRepository}
       refreshKey={refreshKey}
       onChanged={notifyCapturesChanged}
     />

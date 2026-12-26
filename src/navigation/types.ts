@@ -34,6 +34,7 @@ export type RootStackParamList = {
   EditAccount: { accountId?: string };
   /** `hidden` carries Home's "Hide amounts" choice. */
   MonthlySummary: { hidden?: boolean } | undefined;
+  CategoryRules: undefined;
 };
 
 export type RootStackScreenProps<T extends keyof RootStackParamList> =

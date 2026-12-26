@@ -22,6 +22,7 @@ import { EditBudgetScreen } from '../features/budgets/screens/EditBudgetScreen';
 import { AccountsScreen } from '../features/accounts/screens/AccountsScreen';
 import { EditAccountScreen } from '../features/accounts/screens/EditAccountScreen';
 import { MonthlySummaryScreen } from '../features/insights/screens/MonthlySummaryScreen';
+import { CategoryRulesScreen } from '../features/categories/screens/CategoryRulesScreen';
 import { MainTabs } from './MainTabs';
 import type { RootStackParamList } from './types';
 
@@ -125,6 +126,11 @@ export function RootNavigator() {
           name="MonthlySummary"
           component={MonthlySummaryScreen}
           options={{ title: 'Monthly summary' }}
+        />
+        <Stack.Screen
+          name="CategoryRules"
+          component={CategoryRulesScreen}
+          options={{ title: 'Category rules' }}
         />
       </Stack.Navigator>
     </NavigationContainer>
