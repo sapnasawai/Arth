@@ -15,7 +15,13 @@ import {
   type MonthlyTotals,
   type MonthSpend,
 } from '../../../core/summaries';
-import type { Paise, Transaction } from '../../../core/types';
+import { generateInsights, type Insight } from '../../../core/insights';
+import {
+  CATEGORY_IDS,
+  type Paise,
+  type Transaction,
+} from '../../../core/types';
+import { categoryLabel } from '../../../ui/categoryMeta';
 import type { DashboardData, RecurringBill } from '../api/DashboardRepository';
 
 export interface DashboardModel {
@@ -31,6 +37,7 @@ export interface DashboardModel {
   topCategories: CategorySpend[];
   monthly: MonthSpend[];
   recent: Transaction[];
+  insights: Insight[];
 }
 
 const TOP_CATEGORIES = 5;
@@ -79,5 +86,9 @@ export function buildDashboardModel(
       recentMonthKeys(now, MONTHS_SHOWN),
     ),
     recent: recentTransactions(data.transactions, RECENT_COUNT),
+    // Category names stand in for a merchant when a spend has no note.
+    insights: generateInsights(data.transactions, now, {
+      ignoreMerchants: CATEGORY_IDS.map(categoryLabel),
+    }),
   };
 }

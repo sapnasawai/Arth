@@ -20,6 +20,8 @@ export type RootStackParamList = {
   MainTabs: NavigatorScreenParams<MainTabParamList>;
   AddExpense: undefined;
   EditExpense: { transactionId: string };
+  /** `hidden` carries Home's "Hide amounts" choice. */
+  MonthlySummary: { hidden?: boolean } | undefined;
 };
 
 export type RootStackScreenProps<T extends keyof RootStackParamList> =
