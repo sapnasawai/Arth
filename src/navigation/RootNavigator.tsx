@@ -2,6 +2,8 @@ import {
   DarkTheme,
   DefaultTheme,
   NavigationContainer,
+  StackActions,
+  createNavigationContainerRef,
   type Theme as NavigationTheme,
 } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -17,6 +19,19 @@ import { MainTabs } from './MainTabs';
 import type { RootStackParamList } from './types';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
+
+export const navigationRef = createNavigationContainerRef<RootStackParamList>();
+
+/**
+ * Closes every screen above the tabs. Used when the app locks: on iOS, native
+ * modal screens are presented above the whole React tree and would otherwise
+ * stay visible and usable over the lock screen.
+ */
+export function closeScreensAboveTabs(): void {
+  if (navigationRef.isReady() && navigationRef.canGoBack()) {
+    navigationRef.dispatch(StackActions.popToTop());
+  }
+}
 
 // Maps Arth tokens onto React Navigation's theme so headers and the tab bar
 // use the same colours as our own components.
@@ -41,7 +56,7 @@ export function RootNavigator() {
   const navigationTheme = useMemo(() => toNavigationTheme(theme), [theme]);
 
   return (
-    <NavigationContainer theme={navigationTheme}>
+    <NavigationContainer ref={navigationRef} theme={navigationTheme}>
       <Stack.Navigator>
         <Stack.Screen
           name="MainTabs"

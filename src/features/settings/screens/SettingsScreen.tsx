@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, Share, View } from 'react-native';
 import { getAppDatabase } from '../../../data/db/appDatabase';
 import { createDataRepository } from '../../../data/repositories/dataRepository';
+import { appLock } from '../../../data/security/appLock';
 import type { MainTabScreenProps } from '../../../navigation/types';
 import {
   Button,
@@ -34,6 +35,8 @@ interface SettingsViewProps {
   onOpenAccessSettings: () => void;
   onExport: () => void;
   onDeleteAll: () => void;
+  lockEnabled: boolean;
+  onToggleLock: () => void;
 }
 
 export function SettingsView({
@@ -43,10 +46,27 @@ export function SettingsView({
   onOpenAccessSettings,
   onExport,
   onDeleteAll,
+  lockEnabled,
+  onToggleLock,
 }: SettingsViewProps) {
   const { spacing } = useAppTheme();
   return (
     <Screen testID="settings">
+      <SectionHeader title="App lock" />
+      <Card style={{ gap: spacing.md }}>
+        <Text tone="textMuted" testID={lockEnabled ? 'lock-on' : 'lock-off'}>
+          {lockEnabled
+            ? 'On. Arth asks for Face ID, your fingerprint or your phone PIN when you open it, and after 30 seconds away.'
+            : 'Off. Ask for Face ID, your fingerprint or your phone PIN whenever Arth opens.'}
+        </Text>
+        <Button
+          label={lockEnabled ? 'Turn off app lock' : 'Turn on app lock'}
+          variant={lockEnabled ? 'secondary' : 'primary'}
+          onPress={onToggleLock}
+          testID="toggle-lock"
+        />
+      </Card>
+
       <SectionHeader title="Automatic capture" />
       <Card style={{ gap: spacing.md }}>
         {!capture.supported ? (
@@ -186,6 +206,38 @@ function confirmDeleteAll(onDeleted: () => void) {
 export function SettingsScreen({ navigation }: MainTabScreenProps<'Settings'>) {
   const { supported, granted } = useCaptureAccess();
   const [pending, setPending] = useState(0);
+  const [lockEnabled, setLockEnabled] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      appLock
+        .isEnabled()
+        .then(setLockEnabled)
+        .catch(() => setLockEnabled(false));
+    }, []),
+  );
+
+  async function toggleLock() {
+    if (lockEnabled) {
+      if (await appLock.disable()) {
+        setLockEnabled(false);
+      }
+      return;
+    }
+    const result = await appLock.enable();
+    if (result === 'enabled') {
+      setLockEnabled(true);
+    } else if (result === 'unsupported_android') {
+      Alert.alert(
+        'Needs Android 11 or later',
+        "App lock uses your phone's screen lock, which Arth can only check on Android 11 and later.",
+      );
+    } else if (result === 'no_screen_lock') {
+      Alert.alert(
+        'Set a screen lock first',
+        "App lock uses your phone's own Face ID, fingerprint or PIN. Set one up in your phone's settings, then try again.",
+      );
+    }
+  }
   const refresh = useCallback(() => {
     captureRepository
       .countPending()
@@ -203,6 +255,8 @@ export function SettingsScreen({ navigation }: MainTabScreenProps<'Settings'>) {
       onOpenAccessSettings={() => openAccessSettings()}
       onExport={confirmExport}
       onDeleteAll={() => confirmDeleteAll(() => navigation.navigate('Home'))}
+      lockEnabled={lockEnabled}
+      onToggleLock={toggleLock}
     />
   );
 }
