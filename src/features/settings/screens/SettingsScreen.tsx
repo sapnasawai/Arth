@@ -57,6 +57,7 @@ interface SettingsViewProps {
   onChangeHideAmounts: (hide: boolean) => void;
   onOpenAccounts: () => void;
   onOpenBills: () => void;
+  onOpenCategoryRules: () => void;
 }
 
 export function SettingsView({
@@ -74,6 +75,7 @@ export function SettingsView({
   onChangeHideAmounts,
   onOpenAccounts,
   onOpenBills,
+  onOpenCategoryRules,
 }: SettingsViewProps) {
   const { spacing } = useAppTheme();
   return (
@@ -170,6 +172,14 @@ export function SettingsView({
           accessibilityLabel="Bills"
           trailing={chevron}
           testID="open-bills"
+        />
+        <ListRow
+          title="Category rules"
+          subtitle="Merchants Arth files under a category for you"
+          onPress={onOpenCategoryRules}
+          accessibilityLabel="Category rules"
+          trailing={chevron}
+          testID="open-category-rules"
         />
       </Card>
 
@@ -355,6 +365,7 @@ export function SettingsScreen({ navigation }: MainTabScreenProps<'Settings'>) {
       onChangeHideAmounts={hide => setHideAmounts(hide).catch(alertNotSaved)}
       onOpenAccounts={() => navigation.navigate('Accounts')}
       onOpenBills={() => navigation.navigate('Bills')}
+      onOpenCategoryRules={() => navigation.navigate('CategoryRules')}
     />
   );
 }

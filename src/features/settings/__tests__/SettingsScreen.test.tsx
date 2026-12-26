@@ -27,6 +27,7 @@ async function mount(
     onChangeHideAmounts: jest.fn(),
     onOpenAccounts: jest.fn(),
     onOpenBills: jest.fn(),
+    onOpenCategoryRules: jest.fn(),
   };
   let r!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
@@ -167,12 +168,14 @@ describe('SettingsView — layout', () => {
     }
   });
 
-  it('opens Accounts and Bills', async () => {
+  it('opens Accounts, Bills and Category rules', async () => {
     const { pressId, handlers } = await mount(capture);
     await pressId('open-accounts');
     expect(handlers.onOpenAccounts).toHaveBeenCalled();
     await pressId('open-bills');
     expect(handlers.onOpenBills).toHaveBeenCalled();
+    await pressId('open-category-rules');
+    expect(handlers.onOpenCategoryRules).toHaveBeenCalled();
   });
 
   it('shows the app version', async () => {
