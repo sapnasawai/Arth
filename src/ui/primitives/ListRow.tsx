@@ -10,6 +10,7 @@ interface ListRowProps {
   trailing?: ReactNode;
   onPress?: () => void;
   accessibilityLabel?: string;
+  testID?: string;
 }
 
 export function ListRow({
@@ -19,6 +20,7 @@ export function ListRow({
   trailing,
   onPress,
   accessibilityLabel,
+  testID,
 }: ListRowProps) {
   const { spacing } = useAppTheme();
   const content = (
@@ -41,7 +43,7 @@ export function ListRow({
   if (!onPress) {
     // Group the row so a screen reader reads it as one item.
     return (
-      <View accessible accessibilityLabel={accessibilityLabel}>
+      <View accessible accessibilityLabel={accessibilityLabel} testID={testID}>
         {content}
       </View>
     );
@@ -51,6 +53,7 @@ export function ListRow({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      testID={testID}
     >
       {content}
     </Pressable>

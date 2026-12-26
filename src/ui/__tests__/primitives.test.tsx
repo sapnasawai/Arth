@@ -3,8 +3,15 @@
  */
 
 import ReactTestRenderer from 'react-test-renderer';
-import { Text as RNText } from 'react-native';
-import { AmountText, ThemeProvider, useAppTheme } from '..';
+import { StyleSheet, Text as RNText } from 'react-native';
+import {
+  AmountText,
+  Button,
+  SectionHeader,
+  SegmentedControl,
+  ThemeProvider,
+  useAppTheme,
+} from '..';
 import { barFractions } from '../primitives/BarChart';
 import { clampFraction } from '../primitives/ProgressBar';
 import { darkColors, lightColors } from '../theme/tokens';
@@ -80,5 +87,90 @@ describe('barFractions', () => {
     expect(barFractions([0, 0])).toEqual([0, 0]);
     expect(barFractions([-10, 20])).toEqual([0, 1]);
     expect(barFractions([])).toEqual([]);
+  });
+});
+
+// Regression for the Android "App lock" → "App" heading: a label whose box is
+// shrink-wrapped to its measured width can be drawn wider than measured and
+// lose its last word. Headings and button labels must take the width of their
+// container instead, so there's no exact-fit box to overflow.
+describe('label layout (Android text clipping)', () => {
+  const labelStyle = (r: ReactTestRenderer.ReactTestRenderer, text: string) =>
+    StyleSheet.flatten(
+      r.root.find(n => n.type === RNText && n.props.children === text).props
+        .style,
+    );
+
+  it('lets a section title fill its row', async () => {
+    const r = await render(
+      <ThemeProvider scheme="light">
+        <SectionHeader title="App lock" />
+      </ThemeProvider>,
+    );
+    expect(labelStyle(r, 'App lock').flex).toBe(1);
+  });
+
+  it('keeps the title filling the row when there is an action', async () => {
+    const onAction = jest.fn();
+    const r = await render(
+      <ThemeProvider scheme="light">
+        <SectionHeader
+          title="Recent"
+          actionLabel="See all"
+          onAction={onAction}
+        />
+      </ThemeProvider>,
+    );
+    expect(labelStyle(r, 'Recent').flex).toBe(1);
+    const action = r.root.find(
+      n => n.props.accessibilityLabel === 'See all' && n.props.onPress,
+    );
+    await ReactTestRenderer.act(async () => action.props.onPress());
+    expect(onAction).toHaveBeenCalled();
+  });
+
+  it('stretches a button label across the button, centred', async () => {
+    const r = await render(
+      <ThemeProvider scheme="light">
+        <Button label="Turn on app lock" onPress={jest.fn()} />
+      </ThemeProvider>,
+    );
+    const style = labelStyle(r, 'Turn on app lock');
+    expect(style.alignSelf).toBe('stretch');
+    expect(style.textAlign).toBe('center');
+  });
+});
+
+describe('SegmentedControl', () => {
+  it('is a radio group with one selected option', async () => {
+    const onChange = jest.fn();
+    const r = await render(
+      <ThemeProvider scheme="dark">
+        <SegmentedControl
+          options={[
+            { value: 'a', label: 'Alpha' },
+            { value: 'b', label: 'Beta' },
+          ]}
+          value="b"
+          onChange={onChange}
+          accessibilityLabel="Test group"
+          testID="seg"
+        />
+      </ThemeProvider>,
+    );
+    const group = r.root.find(
+      n =>
+        n.props.accessibilityRole === 'radiogroup' && n.props.testID === 'seg',
+    );
+    expect(group.props.accessibilityLabel).toBe('Test group');
+    const radios = r.root.findAll(
+      n => n.props.accessibilityRole === 'radio' && n.props.onPress,
+    );
+    expect(radios.map(n => n.props.accessibilityState.selected)).toEqual([
+      false,
+      true,
+    ]);
+    await ReactTestRenderer.act(async () => radios[0].props.onPress());
+    expect(onChange).toHaveBeenCalledWith('a');
   });
 });
