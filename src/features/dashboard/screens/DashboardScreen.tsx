@@ -36,6 +36,7 @@ interface DashboardViewProps {
   getNow?: () => string;
   onSeeAllTransactions: () => void;
   onSetBudget?: () => void;
+  onOpenAccounts?: () => void;
   /** Bump to re-read data quietly (e.g. after returning from Add spend). */
   refreshKey?: number;
   /** Captured payments waiting for review (ADR 0006); 0 hides the prompt. */
@@ -49,6 +50,7 @@ export function DashboardView({
   getNow,
   onSeeAllTransactions,
   onSetBudget = () => {},
+  onOpenAccounts,
   refreshKey = 0,
   pendingCaptures = 0,
   onReviewCaptures,
@@ -129,6 +131,7 @@ export function DashboardView({
         balances={model.balances}
         accountCount={model.accountCount}
         hidden={hidden}
+        onOpenAccounts={onOpenAccounts}
       />
       <DailyAllowanceCard
         allowance={model.allowance}
@@ -187,6 +190,7 @@ export function DashboardScreen({ navigation }: MainTabScreenProps<'Home'>) {
       repository={localRepository}
       onSeeAllTransactions={() => navigation.navigate('Transactions')}
       onSetBudget={() => navigation.navigate('Budgets')}
+      onOpenAccounts={() => navigation.navigate('Accounts')}
       refreshKey={refreshKey}
       pendingCaptures={pendingCaptures}
       onReviewCaptures={() => navigation.navigate('ReviewCaptures')}

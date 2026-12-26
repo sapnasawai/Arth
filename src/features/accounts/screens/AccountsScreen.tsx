@@ -1,0 +1,111 @@
+import { useFocusEffect } from '@react-navigation/native';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { formatInr } from '../../../core/money';
+import type { AccountWithUsage } from '../../../data/repositories/accountRepository';
+import type { RootStackScreenProps } from '../../../navigation/types';
+import { Button, Card, Screen, Text, useAppTheme } from '../../../ui';
+import { BALANCE_LABEL, KIND_LABEL } from '../accountKinds';
+import { accountRepository } from '../accountsService';
+
+interface AccountsViewProps {
+  accounts: AccountWithUsage[];
+  onAdd: () => void;
+  onEdit: (accountId: string) => void;
+}
+
+const inr = (paise: number) =>
+  formatInr(paise, { showPaise: paise % 100 !== 0 });
+
+export function AccountsView({ accounts, onAdd, onEdit }: AccountsViewProps) {
+  const { spacing } = useAppTheme();
+  return (
+    <Screen testID="accounts">
+      <Text tone="textMuted">
+        Balances are what you enter here, updated by the spends you log. Arth
+        doesn't connect to your bank.
+      </Text>
+      {accounts.map(account => (
+        <Pressable
+          key={account.id}
+          onPress={() => onEdit(account.id)}
+          accessibilityRole="button"
+          accessibilityLabel={`${account.name}, ${KIND_LABEL[account.kind]}, ${
+            BALANCE_LABEL[account.kind]
+          } ${inr(account.balance)}. Edit`}
+          testID={`account-${account.id}`}
+        >
+          <Card style={{ gap: spacing.xs }}>
+            <View style={styles.row}>
+              <Text variant="heading" style={styles.flex} numberOfLines={1}>
+                {account.name}
+              </Text>
+              <Text
+                tabular
+                tone={account.kind === 'credit_card' ? 'negative' : 'text'}
+              >
+                {inr(account.balance)}
+              </Text>
+            </View>
+            <Text variant="caption" tone="textMuted">
+              {KIND_LABEL[account.kind]} ·{' '}
+              {BALANCE_LABEL[account.kind].toLowerCase()}
+            </Text>
+          </Card>
+        </Pressable>
+      ))}
+      <Button label="Add an account" onPress={onAdd} testID="add-account" />
+    </Screen>
+  );
+}
+
+export function AccountsScreen({
+  navigation,
+}: RootStackScreenProps<'Accounts'>) {
+  const { colors } = useAppTheme();
+  const [accounts, setAccounts] = useState<AccountWithUsage[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      accountRepository
+        .listAccounts()
+        .then(list => {
+          setAccounts(list);
+          setFailed(false);
+        })
+        .catch(() => setFailed(true));
+    }, []),
+  );
+  if (!accounts) {
+    return (
+      <View style={[styles.center, { backgroundColor: colors.background }]}>
+        {failed ? (
+          <Text variant="heading">Couldn't load your accounts</Text>
+        ) : (
+          <ActivityIndicator
+            color={colors.accent}
+            accessibilityLabel="Loading accounts"
+          />
+        )}
+      </View>
+    );
+  }
+  return (
+    <AccountsView
+      accounts={accounts}
+      onAdd={() => navigation.navigate('EditAccount', {})}
+      onEdit={accountId => navigation.navigate('EditAccount', { accountId })}
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  center: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  flex: { flex: 1 },
+});

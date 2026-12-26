@@ -19,6 +19,8 @@ import { BillsScreen } from '../features/bills/screens/BillsScreen';
 import { EditBillScreen } from '../features/bills/screens/EditBillScreen';
 import { MarkBillPaidScreen } from '../features/bills/screens/MarkBillPaidScreen';
 import { EditBudgetScreen } from '../features/budgets/screens/EditBudgetScreen';
+import { AccountsScreen } from '../features/accounts/screens/AccountsScreen';
+import { EditAccountScreen } from '../features/accounts/screens/EditAccountScreen';
 import { MainTabs } from './MainTabs';
 import type { RootStackParamList } from './types';
 
@@ -107,6 +109,16 @@ export function RootNavigator() {
           name="MarkBillPaid"
           component={MarkBillPaidScreen}
           options={{ presentation: 'modal', title: 'Mark paid' }}
+        />
+        <Stack.Screen
+          name="Accounts"
+          component={AccountsScreen}
+          options={{ title: 'Accounts' }}
+        />
+        <Stack.Screen
+          name="EditAccount"
+          component={EditAccountScreen}
+          options={{ presentation: 'modal', title: 'Account' }}
         />
       </Stack.Navigator>
     </NavigationContainer>
