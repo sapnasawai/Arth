@@ -7,6 +7,8 @@ export interface BarDatum {
   label: string;
   value: number;
   highlight?: boolean;
+  /** Drawn as an empty slot, e.g. a day that hasn't happened yet. */
+  muted?: boolean;
 }
 
 interface BarChartProps {
@@ -14,6 +16,11 @@ interface BarChartProps {
   height?: number;
   /** One sentence summarising the chart; screen readers can't see bars. */
   accessibilityLabel: string;
+  /** Thin bars with small gaps, for many bars such as every day of a month. */
+  compact?: boolean;
+  /** Hide the per-bar labels, e.g. when the caller draws its own axis. */
+  showLabels?: boolean;
+  testID?: string;
 }
 
 /** Bar heights as fractions of the tallest bar. Negative values count as 0. */
@@ -30,13 +37,17 @@ export function BarChart({
   data,
   height = 120,
   accessibilityLabel,
+  compact = false,
+  showLabels = true,
+  testID,
 }: BarChartProps) {
   const { colors, radii, spacing } = useAppTheme();
   const fractions = barFractions(data.map(d => d.value));
+  const gap = compact ? 2 : spacing.sm;
 
   return (
-    <View accessible accessibilityLabel={accessibilityLabel}>
-      <View style={[styles.bars, { height, gap: spacing.sm }]}>
+    <View accessible accessibilityLabel={accessibilityLabel} testID={testID}>
+      <View style={[styles.bars, { height, gap }]}>
         {data.map((d, i) => (
           <View key={d.key} style={styles.column}>
             <View
@@ -44,8 +55,10 @@ export function BarChart({
               style={{
                 // Keep a sliver visible for zero so the month still reads as a slot.
                 height: Math.max(2, fractions[i] * height),
-                borderRadius: radii.sm,
-                backgroundColor: d.highlight
+                borderRadius: compact ? radii.sm / 4 : radii.sm,
+                backgroundColor: d.muted
+                  ? colors.surfaceMuted
+                  : d.highlight
                   ? colors.accent
                   : colors.accentMuted,
               }}
@@ -53,18 +66,20 @@ export function BarChart({
           </View>
         ))}
       </View>
-      <View style={[styles.labels, { gap: spacing.sm, marginTop: spacing.xs }]}>
-        {data.map(d => (
-          <Text
-            key={d.key}
-            variant="caption"
-            tone="textMuted"
-            style={styles.label}
-          >
-            {d.label}
-          </Text>
-        ))}
-      </View>
+      {showLabels ? (
+        <View style={[styles.labels, { gap, marginTop: spacing.xs }]}>
+          {data.map(d => (
+            <Text
+              key={d.key}
+              variant="caption"
+              tone="textMuted"
+              style={styles.label}
+            >
+              {d.label}
+            </Text>
+          ))}
+        </View>
+      ) : null}
     </View>
   );
 }

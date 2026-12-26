@@ -3,8 +3,14 @@
  */
 
 import ReactTestRenderer from 'react-test-renderer';
-import { Text as RNText } from 'react-native';
-import { AmountText, ThemeProvider, useAppTheme } from '..';
+import { Text as RNText, StyleSheet } from 'react-native';
+import {
+  AmountText,
+  BarChart,
+  HorizontalBar,
+  ThemeProvider,
+  useAppTheme,
+} from '..';
 import { barFractions } from '../primitives/BarChart';
 import { clampFraction } from '../primitives/ProgressBar';
 import { darkColors, lightColors } from '../theme/tokens';
@@ -80,5 +86,51 @@ describe('barFractions', () => {
     expect(barFractions([0, 0])).toEqual([0, 0]);
     expect(barFractions([-10, 20])).toEqual([0, 1]);
     expect(barFractions([])).toEqual([]);
+  });
+});
+
+describe('HorizontalBar', () => {
+  const widthOf = async (fraction: number) => {
+    const r = await render(
+      <ThemeProvider scheme="dark">
+        <HorizontalBar fraction={fraction} color="#000000" testID="fill" />
+      </ThemeProvider>,
+    );
+    return StyleSheet.flatten(
+      r.root.find(n => n.props.testID === 'fill' && n.props.style).props.style,
+    ).width;
+  };
+
+  it('fills its share of the track, clamped, with a sliver for tiny values', async () => {
+    expect(await widthOf(0.5)).toBe('50%');
+    expect(await widthOf(1.4)).toBe('100%');
+    expect(await widthOf(0.001)).toBe('2%');
+    expect(await widthOf(0)).toBe('0%');
+    expect(await widthOf(-1)).toBe('0%');
+  });
+});
+
+describe('BarChart', () => {
+  it('draws muted slots and can hide its labels', async () => {
+    const r = await render(
+      <ThemeProvider scheme="light">
+        <BarChart
+          compact
+          showLabels={false}
+          accessibilityLabel="Test chart"
+          data={[
+            { key: 'a', label: 'A', value: 10, highlight: true },
+            { key: 'b', label: 'B', value: 0, muted: true },
+          ]}
+        />
+      </ThemeProvider>,
+    );
+    const bg = (key: string) =>
+      StyleSheet.flatten(
+        r.root.findByProps({ testID: `bar-${key}` }).props.style,
+      ).backgroundColor;
+    expect(bg('a')).toBe(lightColors.accent);
+    expect(bg('b')).toBe(lightColors.surfaceMuted);
+    expect(r.root.findAllByType(RNText)).toHaveLength(0);
   });
 });

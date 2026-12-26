@@ -1,13 +1,14 @@
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import {
-  monthAbbr,
-  monthKeyOf,
-  recentMonthKeys,
-  toIstDate,
-} from '../../../core/dates';
-import { generateInsights, monthSummary } from '../../../core/insights';
+  earliestMonth,
+  monthAnalytics,
+  shiftMonth,
+  type AnalyticsCategory,
+} from '../../../core/analytics';
+import { monthAbbr, monthKeyOf } from '../../../core/dates';
+import { generateInsights } from '../../../core/insights';
 import { formatInr } from '../../../core/money';
 import {
   CATEGORY_IDS,
@@ -18,8 +19,9 @@ import { getAppDatabase } from '../../../data/db/appDatabase';
 import { createLocalDashboardRepository } from '../../../data/repositories/localDashboardRepository';
 import type { RootStackScreenProps } from '../../../navigation/types';
 import {
+  BarChart,
   Card,
-  Chip,
+  HorizontalBar,
   Screen,
   SectionHeader,
   Text,
@@ -40,30 +42,36 @@ interface MonthlySummaryViewProps {
   hidden?: boolean;
 }
 
-/** Totals, categories and insights for one of the last six IST months. */
+const monthName = (month: MonthKey) =>
+  `${monthAbbr(month)} ${month.slice(0, 4)}`;
+
+/**
+ * "Where did my money go": totals, categories, a day-by-day strip and a
+ * six-month trend for one IST month, from the first record's month to now.
+ */
 export function MonthlySummaryView({
   transactions,
   now,
   hidden = false,
 }: MonthlySummaryViewProps) {
-  const { spacing } = useAppTheme();
+  const { colors, radii, spacing } = useAppTheme();
   const inr = (paise: number) => (hidden ? MASK : formatInr(paise));
-  const months = recentMonthKeys(now, 6);
+  // A net refund reads as "₹300 refunded", never "-₹300".
+  const net = (paise: number) =>
+    paise < 0 && !hidden ? `${formatInr(-paise)} refunded` : inr(paise);
   const current = monthKeyOf(now);
+  const first = earliestMonth(transactions) ?? current;
   const [month, setMonth] = useState<MonthKey>(current);
-  const isCurrent = month === current;
-  // The current month is compared with the same days of last month.
-  const summary = monthSummary(
-    transactions,
-    month,
-    isCurrent ? { throughDay: toIstDate(now).day } : {},
-  );
-  const insights = isCurrent
+  const canGoBack = month > first;
+  const canGoForward = month < current;
+
+  const a = monthAnalytics(transactions, month, now);
+  const insights = a.isCurrent
     ? generateInsights(transactions, now, {
         ignoreMerchants: CATEGORY_IDS.map(categoryLabel),
       })
     : [];
-  const versus = summary.partial ? 'the same days last month' : 'last month';
+  const versus = a.partial ? 'the same days last month' : 'last month';
 
   function changeText(amount: number, previous: number): string {
     if (previous <= 0) {
@@ -78,66 +86,132 @@ export function MonthlySummaryView({
     } than ${versus}`;
   }
 
-  const spentLine = (() => {
-    if (summary.previousSpent <= 0) {
-      return `Nothing was logged for ${versus}.`;
-    }
-    return `Spent ${changeText(summary.spent, summary.previousSpent)} (${inr(
-      summary.previousSpent,
-    )}).`;
-  })();
+  const spentLine =
+    a.previousSpent <= 0
+      ? `Nothing was logged for ${versus}.`
+      : `Spent ${changeText(a.spent, a.previousSpent)} (${inr(
+          a.previousSpent,
+        )}).`;
+
+  const categoryCaption = (c: AnalyticsCategory) =>
+    c.net > 0
+      ? [
+          `${Math.round(c.share * 100)}% of spending`,
+          changeText(c.net, c.previous),
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : `${inr(-c.net)} refunded`;
+
+  const spendDays = a.daily.filter(d => !d.future && d.net > 0).length;
+  // Display only: a whole-paise average, formatted to the rupee.
+  const dailyAverage = Math.round(a.spent / a.throughDay);
+  const dayName = (day: number) => `${day} ${monthAbbr(month)}`;
+  const highestText = a.highestDay
+    ? `Highest: ${dayName(a.highestDay.day)}, ${inr(a.highestDay.net)}`
+    : 'No spending logged on any day yet';
+  const dailySummary = [
+    `Daily spending, ${monthName(month)}${a.isCurrent ? ' so far' : ''}.`,
+    `${highestText}.`,
+    `Spent on ${spendDays} of ${a.throughDay} days.`,
+    a.spent > 0 ? `Average ${inr(dailyAverage)} a day.` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  const trendHasIncome = a.trend.some(t => t.income > 0);
+  const trendSummary = `Spending over six months: ${a.trend
+    .map(t => `${monthName(t.month)} ${net(t.spent)}`)
+    .join(', ')}.`;
+
+  const stepButton = (
+    label: string,
+    glyph: string,
+    enabled: boolean,
+    onPress: () => void,
+    testID: string,
+  ) => (
+    <Pressable
+      onPress={onPress}
+      disabled={!enabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !enabled }}
+      hitSlop={8}
+      testID={testID}
+      style={[
+        styles.step,
+        {
+          borderRadius: radii.pill,
+          borderColor: colors.border,
+          backgroundColor: colors.surface,
+        },
+        !enabled && styles.disabled,
+      ]}
+    >
+      <Text variant="heading" tone="accent">
+        {glyph}
+      </Text>
+    </Pressable>
+  );
 
   return (
     <Screen testID="monthly-summary">
-      <View
-        accessibilityRole="radiogroup"
-        accessibilityLabel="Month"
-        style={[styles.wrap, { gap: spacing.sm }]}
-      >
-        {months.map(m => (
-          <Chip
-            key={m}
-            label={monthAbbr(m)}
-            selected={m === month}
-            onPress={() => setMonth(m)}
-          />
-        ))}
+      <View style={[styles.row, { gap: spacing.md }]}>
+        {stepButton(
+          'Previous month',
+          '‹',
+          canGoBack,
+          () => setMonth(m => shiftMonth(m, -1)),
+          'month-previous',
+        )}
+        <Text
+          variant="title"
+          accessibilityRole="header"
+          style={[styles.flex, styles.centerText]}
+          testID="month-title"
+        >
+          {monthName(month)}
+        </Text>
+        {stepButton(
+          'Next month',
+          '›',
+          canGoForward,
+          () => setMonth(m => shiftMonth(m, 1)),
+          'month-next',
+        )}
       </View>
 
       <Card style={{ gap: spacing.sm }} testID="summary-totals">
         <Text variant="label" tone="textMuted">
-          {monthAbbr(month)} {month.slice(0, 4)}
-          {isCurrent ? ' so far' : ''}
+          {monthName(month)}
+          {a.isCurrent ? ' so far' : ''}
         </Text>
         {/* Income can't be entered yet in release builds; without it,
             "income − spent" would read as overspending every month. */}
-        {summary.income > 0 ? (
+        {a.income > 0 ? (
           <View style={styles.row}>
             <Text style={styles.flex}>Income</Text>
             <Text tabular tone="positive">
-              {inr(summary.income)}
+              {inr(a.income)}
             </Text>
           </View>
         ) : null}
         <View style={styles.row}>
           <Text style={styles.flex}>Spent</Text>
-          <Text tabular>
-            {summary.spent < 0 && !hidden
-              ? `${formatInr(-summary.spent)} refunded`
-              : inr(summary.spent)}
-          </Text>
+          <Text tabular>{net(a.spent)}</Text>
         </View>
-        {summary.income > 0 ? (
+        {a.income > 0 ? (
           <View style={styles.row}>
             <Text variant="label" style={styles.flex}>
-              {summary.leftOver >= 0 ? 'Left over' : 'Spent more than came in'}
+              {a.leftOver >= 0 ? 'Left over' : 'Spent more than came in'}
             </Text>
             <Text
               variant="label"
               tabular
-              tone={summary.leftOver >= 0 ? 'positive' : 'negative'}
+              tone={a.leftOver >= 0 ? 'positive' : 'negative'}
             >
-              {inr(Math.abs(summary.leftOver))}
+              {inr(Math.abs(a.leftOver))}
             </Text>
           </View>
         ) : null}
@@ -156,36 +230,128 @@ export function MonthlySummaryView({
         </Card>
       ) : null}
 
-      <SectionHeader title="By category" />
-      <Card>
-        {summary.categories.length === 0 ? (
+      <SectionHeader title="Where it went" />
+      <Card testID="category-breakdown">
+        {a.categories.length === 0 ? (
           <Text tone="textMuted">No spending logged for this month.</Text>
         ) : (
-          summary.categories.map(c => (
+          a.categories.map(c => (
             <View
               key={c.categoryId}
               accessible
-              accessibilityLabel={`${categoryLabel(c.categoryId)}, ${inr(
-                c.amount,
-              )}, ${changeText(c.amount, c.previous)}`}
-              style={[styles.row, { paddingVertical: spacing.sm }]}
+              accessibilityLabel={`${categoryLabel(c.categoryId)}, ${
+                c.net > 0 ? inr(c.net) : 'net refund'
+              }, ${categoryCaption(c)}`}
+              testID={`category-${c.categoryId}`}
+              style={{ paddingVertical: spacing.sm, gap: spacing.xs }}
             >
-              <View
-                style={[
-                  styles.dot,
-                  { backgroundColor: categoryColor(c.categoryId) },
-                ]}
-              />
-              <View style={styles.flex}>
-                <Text>{categoryLabel(c.categoryId)}</Text>
-                <Text variant="caption" tone="textMuted">
-                  {changeText(c.amount, c.previous)}
+              <View style={styles.row}>
+                <View
+                  style={[
+                    styles.dot,
+                    { backgroundColor: categoryColor(c.categoryId) },
+                  ]}
+                />
+                <Text style={styles.flex}>{categoryLabel(c.categoryId)}</Text>
+                <Text tabular tone={c.net > 0 ? 'text' : 'positive'}>
+                  {c.net > 0 ? inr(c.net) : 'Refunded'}
                 </Text>
               </View>
-              <Text tabular>{inr(c.amount)}</Text>
+              {/* A net refund gets an empty track, never a negative bar. */}
+              <HorizontalBar
+                fraction={c.fraction}
+                color={categoryColor(c.categoryId)}
+                testID={`category-bar-${c.categoryId}`}
+              />
+              <Text variant="caption" tone="textMuted">
+                {categoryCaption(c)}
+              </Text>
             </View>
           ))
         )}
+      </Card>
+
+      <SectionHeader title="Day by day" />
+      <Card style={{ gap: spacing.sm }} testID="daily-strip">
+        <BarChart
+          compact
+          showLabels={false}
+          height={80}
+          data={a.daily.map(d => ({
+            key: String(d.day),
+            label: String(d.day),
+            value: d.net,
+            highlight: a.highestDay?.day === d.day,
+            muted: d.future,
+          }))}
+          accessibilityLabel={dailySummary}
+          testID="daily-chart"
+        />
+        <View
+          style={styles.row}
+          importantForAccessibility="no-hide-descendants"
+          accessibilityElementsHidden
+        >
+          <Text variant="caption" tone="textMuted" style={styles.flex}>
+            {dayName(1)}
+          </Text>
+          <Text variant="caption" tone="textMuted">
+            {dayName(a.daily.length)}
+          </Text>
+        </View>
+        <Text variant="label">{highestText}</Text>
+        <Text variant="caption" tone="textMuted">
+          Spent on {spendDays} of {a.throughDay} days
+          {a.spent > 0 ? ` · average ${inr(dailyAverage)} a day` : ''}
+        </Text>
+      </Card>
+
+      <SectionHeader title="Last 6 months" />
+      <Card style={{ gap: spacing.md }} testID="trend">
+        <BarChart
+          data={a.trend.map(t => ({
+            key: t.month,
+            label: monthAbbr(t.month),
+            value: t.spent,
+            highlight: t.month === month,
+          }))}
+          accessibilityLabel={trendSummary}
+          testID="trend-chart"
+        />
+        {/* Text equivalent of the chart, and the only place income shows. */}
+        {a.trend.map(t => (
+          <View
+            key={t.month}
+            accessible
+            accessibilityLabel={`${monthName(t.month)}${
+              t.month === current ? ' so far' : ''
+            }: spent ${net(t.spent)}${
+              t.income > 0 ? `, income ${inr(t.income)}` : ''
+            }`}
+            style={styles.row}
+          >
+            <Text
+              variant="label"
+              tone={t.month === month ? 'accent' : 'text'}
+              style={styles.flex}
+            >
+              {monthName(t.month)}
+              {t.month === current ? ' (so far)' : ''}
+            </Text>
+            {trendHasIncome && t.income > 0 ? (
+              <Text variant="caption" tabular tone="positive">
+                +{inr(t.income)}
+              </Text>
+            ) : null}
+            <Text variant="label" tabular>
+              {net(t.spent)}
+            </Text>
+          </View>
+        ))}
+        <Text variant="caption" tone="textMuted">
+          Spent each month, net of refunds
+          {trendHasIncome ? '; income in green with a +' : ''}.
+        </Text>
       </Card>
     </Screen>
   );
@@ -207,7 +373,7 @@ export function MonthlySummaryScreen({
   );
   if (!transactions) {
     return (
-      <View style={[styles.center, { backgroundColor: colors.background }]}>
+      <View style={[styles.loading, { backgroundColor: colors.background }]}>
         {failed ? (
           <Text variant="heading">Couldn't load your summary</Text>
         ) : (
@@ -229,14 +395,22 @@ export function MonthlySummaryScreen({
 }
 
 const styles = StyleSheet.create({
-  center: {
+  loading: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
   },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   flex: { flex: 1 },
+  centerText: { textAlign: 'center' },
   dot: { width: 10, height: 10, borderRadius: 5 },
+  step: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+  },
+  disabled: { opacity: 0.4 },
 });
