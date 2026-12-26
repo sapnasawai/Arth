@@ -161,3 +161,28 @@ describe('DashboardView — no monthly budget yet', () => {
     expect(text).not.toContain('Over by');
   });
 });
+
+describe('DashboardView — "Hide amounts on Home" preference', () => {
+  it('starts masked when the preference is on, and follows changes to it', async () => {
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    const view = (hideAmountsByDefault: boolean) => (
+      <ThemeProvider scheme="light">
+        <DashboardView
+          repository={resolved}
+          getNow={getNow}
+          onSeeAllTransactions={jest.fn()}
+          hideAmountsByDefault={hideAmountsByDefault}
+        />
+      </ThemeProvider>
+    );
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(view(true));
+    });
+    expect(allText(renderer)).toContain('Show amounts');
+    expect(allText(renderer)).not.toMatch(/₹\d/);
+
+    await ReactTestRenderer.act(async () => renderer.update(view(false)));
+    expect(allText(renderer)).toMatch(/₹\d/);
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+});

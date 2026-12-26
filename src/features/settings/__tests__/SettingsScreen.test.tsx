@@ -3,6 +3,7 @@
  */
 
 import ReactTestRenderer from 'react-test-renderer';
+import type { ThemePreference } from '../../../data/repositories/preferencesRepository';
 import { ThemeProvider } from '../../../ui';
 import { SettingsView } from '../screens/SettingsScreen';
 
@@ -13,6 +14,7 @@ async function mount(
     pending: number;
   },
   lockEnabled = false,
+  prefs: { theme?: ThemePreference; hideAmounts?: boolean } = {},
 ) {
   const handlers = {
     onSetUpCapture: jest.fn(),
@@ -21,6 +23,10 @@ async function mount(
     onExport: jest.fn(),
     onDeleteAll: jest.fn(),
     onToggleLock: jest.fn(),
+    onChangeTheme: jest.fn(),
+    onChangeHideAmounts: jest.fn(),
+    onOpenAccounts: jest.fn(),
+    onOpenBills: jest.fn(),
   };
   let r!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
@@ -29,6 +35,8 @@ async function mount(
         <SettingsView
           capture={capture}
           lockEnabled={lockEnabled}
+          theme={prefs.theme ?? 'system'}
+          hideAmounts={prefs.hideAmounts ?? false}
           {...handlers}
         />
       </ThemeProvider>,
@@ -113,5 +121,104 @@ describe('SettingsView — app lock', () => {
       true,
     );
     expect(on.has('lock-on')).toBe(true);
+  });
+});
+
+const capture = { supported: true, granted: false, pending: 0 };
+
+describe('SettingsView — layout', () => {
+  it('shows the sections in order', async () => {
+    const { r } = await mount(capture);
+    const headers = r.root
+      .findAll(
+        n =>
+          n.props.accessibilityRole === 'header' &&
+          typeof n.props.children === 'string' &&
+          typeof n.type !== 'string',
+      )
+      .map(n => n.props.children);
+    expect([...new Set(headers)]).toEqual([
+      'App lock',
+      'Appearance',
+      'Automatic capture',
+      'Money',
+      'Your data',
+      'Privacy',
+      'About',
+    ]);
+  });
+
+  it('renders with capture unsupported and everything off', async () => {
+    const { has } = await mount({
+      supported: false,
+      granted: false,
+      pending: 0,
+    });
+    for (const id of [
+      'lock-off',
+      'theme-system',
+      'capture-unsupported',
+      'open-accounts',
+      'export-data',
+      'hide-amounts-default',
+      'about-version',
+    ]) {
+      expect(has(id)).toBe(true);
+    }
+  });
+
+  it('opens Accounts and Bills', async () => {
+    const { pressId, handlers } = await mount(capture);
+    await pressId('open-accounts');
+    expect(handlers.onOpenAccounts).toHaveBeenCalled();
+    await pressId('open-bills');
+    expect(handlers.onOpenBills).toHaveBeenCalled();
+  });
+
+  it('shows the app version', async () => {
+    const { r } = await mount(capture);
+    const about = r.root.find(
+      n => n.props.testID === 'about-version' && n.props.accessibilityLabel,
+    );
+    expect(about.props.accessibilityLabel).toMatch(
+      /^Arth, version \d+\.\d+, build \d+$/,
+    );
+  });
+});
+
+describe('SettingsView — appearance', () => {
+  const option = (r: ReactTestRenderer.ReactTestRenderer, value: string) =>
+    r.root.find(
+      n =>
+        n.props.testID === `theme-${value}` &&
+        n.props.accessibilityRole === 'radio' &&
+        typeof n.props.onPress === 'function',
+    );
+
+  it('marks the current theme as the selected radio option', async () => {
+    const { r } = await mount(capture, false, { theme: 'dark' });
+    expect(option(r, 'dark').props.accessibilityState.selected).toBe(true);
+    expect(option(r, 'system').props.accessibilityState.selected).toBe(false);
+    expect(option(r, 'light').props.accessibilityState.selected).toBe(false);
+  });
+
+  it('reports the chosen theme', async () => {
+    const { pressId, handlers } = await mount(capture);
+    await pressId('theme-light');
+    expect(handlers.onChangeTheme).toHaveBeenCalledWith('light');
+  });
+});
+
+describe('SettingsView — hide amounts on Home', () => {
+  it('reflects and changes the preference', async () => {
+    const { r, handlers } = await mount(capture, false, { hideAmounts: true });
+    const toggle = r.root.find(
+      n =>
+        n.props.testID === 'hide-amounts-default' &&
+        typeof n.props.onValueChange === 'function',
+    );
+    expect(toggle.props.value).toBe(true);
+    await ReactTestRenderer.act(async () => toggle.props.onValueChange(false));
+    expect(handlers.onChangeHideAmounts).toHaveBeenCalledWith(false);
   });
 });
