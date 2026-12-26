@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -9,18 +9,29 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { matchCategory, type CategoryRule } from '../../../core/categoryRules';
+import {
+  MAX_SOURCE_LENGTH,
+  incomeSourceHint,
+  incomeSourceProblem,
+  type SourceProblem,
+} from '../../../core/income';
 import {
   formatInr,
   formatPaiseForInput,
   parseRupeesInput,
 } from '../../../core/money';
-import { matchCategory, type CategoryRule } from '../../../core/categoryRules';
-import { CATEGORY_IDS, type CategoryId } from '../../../core/types';
+import {
+  CATEGORY_IDS,
+  type Account,
+  type CategoryId,
+} from '../../../core/types';
 import { getAppDatabase } from '../../../data/db/appDatabase';
 import type { CategoryRuleRepository } from '../../../data/repositories/categoryRuleRepository';
 import {
   createTransactionRepository,
   type Expense,
+  type Income,
   type QuickAddDefaults,
   type TransactionRepository,
 } from '../../../data/repositories/transactionRepository';
@@ -43,19 +54,34 @@ import { useRefocusKey } from '../../categories/hooks/useRefocusKey';
 const localRepository = createTransactionRepository(getAppDatabase);
 const systemNow = () => new Date().toISOString();
 
+export type EntryKind = 'expense' | 'income';
+
 interface AddExpenseViewProps {
   repository: TransactionRepository;
   onDone: () => void;
   getNow?: () => string;
-  /** Edit this spend instead of adding a new one (adds Delete). */
-  editing?: Expense;
-  /** Category rules: preselect from them and offer "Always use …". Omit to turn off. */
+  /** Edit this spend or income instead of adding a new one (adds Delete). */
+  editing?: Expense | Income;
+  /** Called when the user switches between Spend and Income (e.g. to retitle the screen). */
+  onKindChange?: (kind: EntryKind) => void;
+  /** Category rules (spends only): preselect from them and offer "Always use …". Omit to turn off. */
   rules?: Pick<CategoryRuleRepository, 'listRules' | 'upsertRule'>;
-  /** Shows a "Manage category rules" link (edit mode). */
+  /** Shows a "Manage category rules" link (editing a spend). */
   onManageRules?: () => void;
   /** Bump to re-read rules (e.g. back from "Manage category rules"). */
   rulesRefreshKey?: number;
 }
+
+/** One-tap fills for the most common kinds of income; any text is allowed. */
+const COMMON_SOURCES = ['Salary', 'Freelance', 'Business', 'Interest', 'Gift'];
+
+const SOURCE_PROBLEM_TEXT: Record<Exclude<SourceProblem, 'empty'>, string> = {
+  too_long: `Keep it to ${MAX_SOURCE_LENGTH} characters.`,
+  account_number: 'Use a name, not an account or card number.',
+};
+
+/** A card's balance is an amount owed, so income can only land elsewhere. */
+const canReceiveIncome = (account: Account) => account.kind !== 'credit_card';
 
 /** A spend saved without a note was named after its category; show an empty note. */
 function noteFor(expense: Expense): string {
@@ -66,13 +92,16 @@ function noteFor(expense: Expense): string {
 
 /**
  * Log a spend in a few taps: amount → category → (optional) note → Save.
- * With `editing`, the same form updates or deletes an existing spend.
+ * Switching to Income asks for a source instead of a category and note.
+ * With `editing`, the same form updates or deletes an existing entry; its
+ * kind can't change (delete it and add the other kind instead).
  */
 export function AddExpenseView({
   repository,
   onDone,
   getNow = systemNow,
   editing,
+  onKindChange,
   rules,
   onManageRules,
   rulesRefreshKey = 0,
@@ -80,19 +109,26 @@ export function AddExpenseView({
   const { colors, spacing, typography } = useAppTheme();
   const keyboardHeight = useKeyboardHeight();
   const [defaults, setDefaults] = useState<QuickAddDefaults | null>(null);
+  const [kind, setKind] = useState<EntryKind>(editing?.kind ?? 'expense');
   const [amountText, setAmountText] = useState(
     editing ? formatPaiseForInput(editing.amount) : '',
   );
   const [chosenCategory, setChosenCategory] = useState<CategoryId>(
-    editing?.categoryId ?? 'food',
+    editing?.kind === 'expense' ? editing.categoryId : 'food',
   );
   // Until the user taps a category, a matching rule may pick it (add only).
   const [categoryTouched, setCategoryTouched] = useState(false);
   const [ruleList, setRuleList] = useState<CategoryRule[] | null>(null);
   const [accountId, setAccountId] = useState(editing?.accountId ?? '');
-  const [note, setNote] = useState(editing ? noteFor(editing) : '');
+  const [note, setNote] = useState(
+    editing?.kind === 'expense' ? noteFor(editing) : '',
+  );
+  const [source, setSource] = useState(
+    editing?.kind === 'income' ? editing.source : '',
+  );
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
+  const isIncome = kind === 'income';
 
   useEffect(() => {
     repository
@@ -118,16 +154,50 @@ export function AddExpenseView({
       .catch(() => setRuleList(null));
   }, [rules, rulesRefreshKey]);
 
-  // Derived, not stored: clearing or changing the note undoes a rule's pick.
+  // Rules are for spends only: income has no category. Derived, not stored,
+  // so clearing or changing the note undoes a rule's pick.
   const ruleCategory =
-    !editing && !categoryTouched && ruleList
+    !editing && !isIncome && !categoryTouched && ruleList
       ? matchCategory(note, ruleList)
       : null;
   const categoryId = ruleCategory ?? chosenCategory;
-  const alwaysUse = useAlwaysUse(note, categoryId, ruleList);
+  const alwaysUse = useAlwaysUse(note, categoryId, isIncome ? null : ruleList);
 
+  const accounts = (defaults?.accounts ?? []).filter(
+    a => !isIncome || canReceiveIncome(a),
+  );
+  // The chosen account, or — when it isn't valid for this kind (e.g. the
+  // last-used card when logging income, or nothing chosen yet) — the first
+  // valid one, so Save is never disabled by a picker that may be hidden.
+  // If the account list failed to load, trust the chosen one; the repository
+  // still rejects unknown accounts and cards for income.
+  const selectedAccountId = !defaults
+    ? accountId
+    : accounts.some(a => a.id === accountId)
+    ? accountId
+    : accounts[0]?.id ?? '';
+  const accountValid = selectedAccountId !== '';
   const amount = parseRupeesInput(amountText);
-  const canSave = amount !== null && accountId !== '' && !saving;
+  const sourceProblem = isIncome ? incomeSourceProblem(source) : null;
+  const sourceHint = isIncome ? incomeSourceHint(source) : null;
+  const canSave =
+    amount !== null && accountValid && sourceProblem === null && !saving;
+
+  function switchKind(next: EntryKind) {
+    if (next === kind) {
+      return;
+    }
+    setKind(next);
+    onKindChange?.(next);
+    // Income can't go into a card: pin the valid account shown, so switching
+    // back to Spend keeps it rather than jumping back to the card.
+    if (next === 'income' && defaults) {
+      const income = defaults.accounts.filter(canReceiveIncome);
+      if (!income.some(a => a.id === accountId)) {
+        setAccountId(income[0]?.id ?? '');
+      }
+    }
+  }
 
   async function save() {
     if (amount === null) {
@@ -136,13 +206,23 @@ export function AddExpenseView({
     setSaving(true);
     setFailed(false);
     try {
-      const details = {
-        amount,
-        categoryId,
-        accountId,
-        // No note? Use the category name so the transaction list stays readable.
-        merchant: note.trim() || categoryLabel(categoryId),
-      };
+      if (isIncome) {
+        const details = {
+          amount,
+          accountId: selectedAccountId,
+          source: source.trim(),
+        };
+        if (editing) {
+          await repository.updateIncome(editing.id, {
+            ...details,
+            occurredAt: editing.occurredAt,
+          });
+        } else {
+          await repository.addIncome({ ...details, occurredAt: getNow() });
+        }
+        onDone();
+        return;
+      }
       // Two separate writes (rule, then spend), not one transaction. The rule
       // goes first so a failed rule saves nothing. If the spend then fails,
       // the rule the user explicitly asked for stays saved; retrying Save
@@ -150,6 +230,13 @@ export function AddExpenseView({
       if (alwaysUse.learn && rules) {
         await rules.upsertRule(note, categoryId);
       }
+      const details = {
+        amount,
+        categoryId,
+        accountId: selectedAccountId,
+        // No note? Use the category name so the transaction list stays readable.
+        merchant: note.trim() || categoryLabel(categoryId),
+      };
       if (editing) {
         // Editing keeps when it happened; only quick-add stamps "now".
         await repository.updateExpense(editing.id, {
@@ -172,8 +259,9 @@ export function AddExpenseView({
       return;
     }
     const account = defaults?.accounts.find(a => a.id === editing.accountId);
+    const noun = editing.kind === 'income' ? 'income' : 'spend';
     Alert.alert(
-      'Delete this spend?',
+      `Delete this ${noun}?`,
       `${formatInr(editing.amount, {
         showPaise: editing.amount % 100 !== 0,
       })} will be removed${
@@ -188,7 +276,11 @@ export function AddExpenseView({
             setSaving(true);
             setFailed(false);
             try {
-              await repository.deleteExpense(editing.id);
+              if (editing.kind === 'income') {
+                await repository.deleteIncome(editing.id);
+              } else {
+                await repository.deleteExpense(editing.id);
+              }
               onDone();
             } catch {
               setFailed(true);
@@ -215,6 +307,25 @@ export function AddExpenseView({
         keyboardDismissMode="on-drag"
         contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}
       >
+        {editing ? null : (
+          <View
+            style={[styles.wrap, { gap: spacing.sm }]}
+            accessibilityRole="radiogroup"
+            accessibilityLabel="Type"
+          >
+            <Chip
+              label="Spend"
+              selected={!isIncome}
+              onPress={() => switchKind('expense')}
+            />
+            <Chip
+              label="Income"
+              selected={isIncome}
+              onPress={() => switchKind('income')}
+            />
+          </View>
+        )}
+
         <View style={styles.amountRow}>
           <Text variant="display" tone="textMuted">
             ₹
@@ -239,73 +350,139 @@ export function AddExpenseView({
           </Text>
         ) : null}
 
-        <View style={{ gap: spacing.sm }} accessibilityRole="radiogroup">
-          <Text variant="label" tone="textMuted">
-            Category
-          </Text>
-          <View style={[styles.wrap, { gap: spacing.sm }]}>
-            {CATEGORY_IDS.map(id => (
-              <Chip
-                key={id}
-                label={categoryLabel(id)}
-                dotColor={categoryColor(id)}
-                selected={id === categoryId}
-                onPress={() => {
-                  setChosenCategory(id);
-                  setCategoryTouched(true);
-                  // Amount is usually typed by now; reveal the rest of the form.
-                  Keyboard.dismiss();
-                }}
-              />
-            ))}
-          </View>
-          {ruleCategory ? (
-            <Text
-              variant="caption"
-              tone="textMuted"
-              accessibilityLiveRegion="polite"
-              testID="rule-applied"
-            >
-              Picked by your rule for “{note.trim()}”. Tap another to change it.
+        {isIncome ? (
+          <View style={{ gap: spacing.sm }}>
+            <TextField
+              value={source}
+              onChangeText={setSource}
+              placeholder="Where did it come from?"
+              maxLength={MAX_SOURCE_LENGTH}
+              returnKeyType="done"
+              accessibilityLabel="Income source"
+              testID="source-input"
+            />
+            {sourceProblem && sourceProblem !== 'empty' ? (
+              <Text variant="caption" tone="negative">
+                {SOURCE_PROBLEM_TEXT[sourceProblem]}
+              </Text>
+            ) : sourceHint === 'own_transfer' ? (
+              // A nudge, not a block: the words can have innocent meanings.
+              <Text
+                variant="caption"
+                tone="warning"
+                accessibilityLiveRegion="polite"
+                testID="source-transfer-warning"
+              >
+                This looks like money moved between your own accounts. That
+                isn't income, and would count twice. Correct the balances in
+                Accounts instead.
+              </Text>
+            ) : null}
+            {/* No transfer kind yet (F1), and refunds have no editor (F5):
+                both are easy to mis-log as income, which double counts. */}
+            <Text variant="caption" tone="textMuted" testID="income-hints">
+              Moved your own money between accounts? That isn't income. Correct
+              the balances in Accounts instead.
+              {'\n'}
+              Got money back for a purchase? Edit or delete that spend instead.
             </Text>
-          ) : null}
-        </View>
-
-        {defaults && defaults.accounts.length > 1 ? (
+            <View
+              style={[styles.wrap, { gap: spacing.sm }]}
+              accessibilityRole="radiogroup"
+              accessibilityLabel="Common sources"
+            >
+              {COMMON_SOURCES.map(label => (
+                <Chip
+                  key={label}
+                  label={label}
+                  selected={source.trim() === label}
+                  onPress={() => {
+                    setSource(label);
+                    Keyboard.dismiss();
+                  }}
+                />
+              ))}
+            </View>
+          </View>
+        ) : (
           <View style={{ gap: spacing.sm }} accessibilityRole="radiogroup">
             <Text variant="label" tone="textMuted">
-              Paid from
+              Category
             </Text>
             <View style={[styles.wrap, { gap: spacing.sm }]}>
-              {defaults.accounts.map(account => (
+              {CATEGORY_IDS.map(id => (
+                <Chip
+                  key={id}
+                  label={categoryLabel(id)}
+                  dotColor={categoryColor(id)}
+                  selected={id === categoryId}
+                  onPress={() => {
+                    setChosenCategory(id);
+                    setCategoryTouched(true);
+                    // Amount is usually typed by now; reveal the rest of the form.
+                    Keyboard.dismiss();
+                  }}
+                />
+              ))}
+            </View>
+            {ruleCategory ? (
+              <Text
+                variant="caption"
+                tone="textMuted"
+                accessibilityLiveRegion="polite"
+                testID="rule-applied"
+              >
+                Picked by your rule for “{note.trim()}”. Tap another to change
+                it.
+              </Text>
+            ) : null}
+          </View>
+        )}
+
+        {accounts.length > 1 ? (
+          <View style={{ gap: spacing.sm }} accessibilityRole="radiogroup">
+            <Text variant="label" tone="textMuted">
+              {isIncome ? 'Received in' : 'Paid from'}
+            </Text>
+            <View style={[styles.wrap, { gap: spacing.sm }]}>
+              {accounts.map(account => (
                 <Chip
                   key={account.id}
                   label={account.name}
-                  selected={account.id === accountId}
+                  selected={account.id === selectedAccountId}
                   onPress={() => setAccountId(account.id)}
                 />
               ))}
             </View>
           </View>
         ) : null}
+        {isIncome && defaults && accounts.length === 0 ? (
+          <Text variant="caption" tone="negative">
+            Add a bank, cash or wallet account to log income.
+          </Text>
+        ) : null}
 
-        <TextField
-          value={note}
-          onChangeText={setNote}
-          placeholder="What was it for? (optional)"
-          maxLength={60}
-          returnKeyType="done"
-          accessibilityLabel="What was it for"
-          testID="note-input"
-        />
+        {isIncome ? null : (
+          <TextField
+            value={note}
+            onChangeText={setNote}
+            placeholder="What was it for? (optional)"
+            maxLength={60}
+            returnKeyType="done"
+            accessibilityLabel="What was it for"
+            testID="note-input"
+          />
+        )}
 
-        <AlwaysUseToggle
-          offer={alwaysUse.offer}
-          categoryId={categoryId}
-          value={alwaysUse.learn}
-          onValueChange={alwaysUse.setLearn}
-          disabled={saving}
-        />
+        {isIncome ? null : (
+          <AlwaysUseToggle
+            offer={alwaysUse.offer}
+            categoryId={categoryId}
+            value={alwaysUse.learn}
+            onValueChange={alwaysUse.setLearn}
+            disabled={saving}
+          />
+        )}
 
         {failed ? (
           <Text tone="negative" accessibilityLiveRegion="polite">
@@ -313,7 +490,7 @@ export function AddExpenseView({
           </Text>
         ) : null}
 
-        {editing && onManageRules ? (
+        {editing && !isIncome && onManageRules ? (
           <Pressable
             onPress={onManageRules}
             accessibilityRole="link"
@@ -352,7 +529,7 @@ export function AddExpenseView({
         {editing ? (
           <View style={{ marginTop: spacing.sm }}>
             <Button
-              label="Delete spend"
+              label={isIncome ? 'Delete income' : 'Delete spend'}
               variant="danger"
               onPress={confirmDelete}
               disabled={saving}
@@ -373,6 +550,12 @@ export function AddExpenseScreen({
       repository={localRepository}
       rules={categoryRuleRepository}
       onDone={() => navigation.goBack()}
+      // The navigator's static title says "Add spend"; follow the toggle.
+      onKindChange={kind =>
+        navigation.setOptions({
+          title: kind === 'income' ? 'Add income' : 'Add spend',
+        })
+      }
     />
   );
 }
@@ -382,17 +565,25 @@ export function EditExpenseScreen({
   route,
 }: RootStackScreenProps<'EditExpense'>) {
   const { colors, spacing } = useAppTheme();
-  const [expense, setExpense] = useState<Expense | null>(null);
+  const [entry, setEntry] = useState<Expense | Income | null>(null);
   const [missing, setMissing] = useState(false);
   const rulesRefreshKey = useRefocusKey();
   const { transactionId } = route.params;
 
   useEffect(() => {
     localRepository
-      .getExpense(transactionId)
-      .then(setExpense)
+      .getEditable(transactionId)
+      .then(setEntry)
       .catch(() => setMissing(true));
   }, [transactionId]);
+
+  // One route edits both kinds; the navigator's static title says "Edit spend".
+  const isIncome = entry?.kind === 'income';
+  useLayoutEffect(() => {
+    if (isIncome) {
+      navigation.setOptions({ title: 'Edit income' });
+    }
+  }, [isIncome, navigation]);
 
   if (missing) {
     return (
@@ -402,11 +593,11 @@ export function EditExpenseScreen({
           { backgroundColor: colors.background, padding: spacing.lg },
         ]}
       >
-        <Text variant="heading">This spend is no longer available</Text>
+        <Text variant="heading">This transaction is no longer available</Text>
       </View>
     );
   }
-  if (!expense) {
+  if (!entry) {
     return (
       <View style={[styles.center, { backgroundColor: colors.background }]}>
         <ActivityIndicator color={colors.accent} />
@@ -416,11 +607,11 @@ export function EditExpenseScreen({
   return (
     <AddExpenseView
       repository={localRepository}
-      rules={categoryRuleRepository}
-      editing={expense}
+      editing={entry}
       onDone={() => navigation.goBack()}
-      onManageRules={() => navigation.navigate('CategoryRules')}
+      rules={categoryRuleRepository}
       rulesRefreshKey={rulesRefreshKey}
+      onManageRules={() => navigation.navigate('CategoryRules')}
     />
   );
 }

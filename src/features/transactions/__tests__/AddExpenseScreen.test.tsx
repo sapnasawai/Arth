@@ -27,10 +27,13 @@ function fakeRepo(overrides: Partial<TransactionRepository> = {}) {
   return {
     listTransactions: jest.fn(async () => []),
     getQuickAddDefaults: jest.fn(async () => DEFAULTS),
-    getExpense: jest.fn(),
+    getEditable: jest.fn(),
     updateExpense: jest.fn(async () => ({} as never)),
     deleteExpense: jest.fn(async () => {}),
     addExpense: jest.fn(async () => ({} as never)),
+    addIncome: jest.fn(async () => ({} as never)),
+    updateIncome: jest.fn(async () => ({} as never)),
+    deleteIncome: jest.fn(async () => {}),
     ...overrides,
   } satisfies TransactionRepository;
 }
@@ -40,7 +43,8 @@ type ViewProps = Parameters<typeof AddExpenseView>[0];
 async function render(
   repo: TransactionRepository,
   editing?: ViewProps['editing'],
-  extra: Partial<ViewProps> = {},
+  // Income's tests pass onKindChange directly; rule tests pass extra props.
+  extra: Partial<ViewProps> | ViewProps['onKindChange'] = {},
 ) {
   const onDone = jest.fn();
   let r!: ReactTestRenderer.ReactTestRenderer;
@@ -52,7 +56,7 @@ async function render(
           onDone={onDone}
           getNow={() => NOW}
           editing={editing}
-          {...extra}
+          {...(typeof extra === 'function' ? { onKindChange: extra } : extra)}
         />
       </ThemeProvider>,
     );
@@ -82,10 +86,23 @@ async function render(
       .findAllByType(Text)
       .map(t => [t.props.children].flat().join(''))
       .join('\n');
+  const has = (id: string) =>
+    r.root.findAll(n => n.props.testID === id).length > 0;
   const alwaysUse = () => r.root.findAllByType(Switch)[0];
   const flip = (on: boolean) =>
     ReactTestRenderer.act(async () => alwaysUse().props.onValueChange(on));
-  return { r, onDone, type, press, chip, saveButton, text, alwaysUse, flip };
+  return {
+    r,
+    onDone,
+    type,
+    press,
+    chip,
+    saveButton,
+    text,
+    has,
+    alwaysUse,
+    flip,
+  };
 }
 
 describe('AddExpenseView', () => {
@@ -506,5 +523,318 @@ describe('AddExpenseView with category rules', () => {
     expect(link.props.accessibilityRole).toBe('link');
     await press(link);
     expect(onManageRules).toHaveBeenCalled();
+  });
+});
+
+describe('AddExpenseView: income', () => {
+  const WITH_CARD: QuickAddDefaults = {
+    ...DEFAULTS,
+    accounts: [
+      ...DEFAULTS.accounts,
+      {
+        id: 'card',
+        name: 'Test Card',
+        kind: 'credit_card',
+        currency: 'INR',
+        balance: 0,
+      },
+    ],
+    accountId: 'card', // last spend was on the card
+  };
+
+  it('switches to income: source instead of category and note', async () => {
+    const onKindChange = jest.fn();
+    const { press, chip, has, text } = await render(
+      fakeRepo(),
+      undefined,
+      onKindChange,
+    );
+    expect(chip('Spend').props.accessibilityState.selected).toBe(true);
+    expect(has('note-input')).toBe(true);
+
+    await press(chip('Income'));
+    expect(onKindChange).toHaveBeenCalledWith('income');
+    expect(has('source-input')).toBe(true);
+    expect(has('note-input')).toBe(false);
+    expect(text()).not.toContain('Category');
+    expect(text()).toContain('Received in');
+  });
+
+  it('saves income in paise with a trimmed source and the chosen account', async () => {
+    const repo = fakeRepo();
+    const { type, press, chip, saveButton, onDone } = await render(repo);
+    await press(chip('Income'));
+    await type('amount-input', '50,000');
+    expect(saveButton().props.disabled).toBe(true); // no source yet
+
+    await type('source-input', '  Test Employer ');
+    await press(chip('Savings'));
+    await press(saveButton());
+
+    expect(repo.addIncome).toHaveBeenCalledWith({
+      amount: 50_000_00,
+      accountId: 'bank',
+      source: 'Test Employer',
+      occurredAt: NOW,
+    });
+    expect(repo.addExpense).not.toHaveBeenCalled();
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('fills the source from a suggestion', async () => {
+    const repo = fakeRepo();
+    const { type, press, chip, saveButton } = await render(repo);
+    await press(chip('Income'));
+    await type('amount-input', '1500.50');
+    await press(chip('Freelance'));
+    expect(chip('Freelance').props.accessibilityState.selected).toBe(true);
+    await press(saveButton());
+    expect(repo.addIncome).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 1_500_50, source: 'Freelance' }),
+    );
+  });
+
+  it('rejects a source that looks like an account number', async () => {
+    const { type, press, chip, saveButton, text } = await render(fakeRepo());
+    await press(chip('Income'));
+    await type('amount-input', '100');
+    await type('source-input', 'Ref 1234.5678.9012');
+    expect(text()).toContain('not an account or card number');
+    expect(saveButton().props.disabled).toBe(true);
+  });
+
+  it('rejects ₹0 and blank sources', async () => {
+    const { type, press, chip, saveButton } = await render(fakeRepo());
+    await press(chip('Income'));
+    await type('source-input', 'Salary');
+    await type('amount-input', '0');
+    expect(saveButton().props.disabled).toBe(true);
+    await type('amount-input', '10');
+    await type('source-input', '   ');
+    expect(saveButton().props.disabled).toBe(true);
+  });
+
+  it('never offers a credit card for income, and moves off one', async () => {
+    const repo = fakeRepo({
+      getQuickAddDefaults: jest.fn(async () => WITH_CARD),
+    });
+    const { r, type, press, chip, saveButton } = await render(repo);
+    expect(chip('Test Card').props.accessibilityState.selected).toBe(true);
+
+    await press(chip('Income'));
+    expect(
+      r.root.findAll(n => n.props.accessibilityLabel === 'Test Card'),
+    ).toHaveLength(0);
+    expect(chip('Cash').props.accessibilityState.selected).toBe(true);
+
+    await type('amount-input', '10');
+    await type('source-input', 'Gift');
+    await press(saveButton());
+    expect(repo.addIncome).toHaveBeenCalledWith(
+      expect.objectContaining({ accountId: 'cash' }),
+    );
+  });
+
+  it('picks the only valid account when the picker is hidden', async () => {
+    // Last spend on the card; Cash is the only place income can go, so no
+    // "Received in" picker is shown — Save must still work.
+    const repo = fakeRepo({
+      getQuickAddDefaults: jest.fn(async () => ({
+        accounts: [DEFAULTS.accounts[0], WITH_CARD.accounts[2]],
+        categoryId: null,
+        accountId: 'card',
+      })),
+    });
+    const { type, press, chip, saveButton, text } = await render(repo);
+    await press(chip('Income'));
+    expect(text()).not.toContain('Received in');
+    await type('amount-input', '85000');
+    await type('source-input', 'Salary');
+    expect(saveButton().props.disabled).toBe(false);
+    await press(saveButton());
+    expect(repo.addIncome).toHaveBeenCalledWith(
+      expect.objectContaining({ accountId: 'cash', amount: 85_000_00 }),
+    );
+  });
+
+  it('falls back to a valid account when the default is unknown', async () => {
+    const repo = fakeRepo({
+      getQuickAddDefaults: jest.fn(async () => ({
+        ...DEFAULTS,
+        accountId: '',
+      })),
+    });
+    const { type, press, saveButton } = await render(repo);
+    await type('amount-input', '20');
+    await press(saveButton());
+    expect(repo.addExpense).toHaveBeenCalledWith(
+      expect.objectContaining({ accountId: 'cash' }),
+    );
+  });
+
+  it('always shows the transfer and refund hints for income', async () => {
+    const { press, chip, text } = await render(fakeRepo());
+    expect(text()).not.toContain("That isn't income");
+    await press(chip('Income'));
+    expect(text()).toContain(
+      "Moved your own money between accounts? That isn't income. Correct the balances in Accounts instead.",
+    );
+    expect(text()).toContain(
+      'Got money back for a purchase? Edit or delete that spend instead.',
+    );
+  });
+
+  it('warns, without blocking, when the source sounds like a transfer', async () => {
+    const repo = fakeRepo();
+    const { press, chip, type, saveButton, has } = await render(repo);
+    await press(chip('Income'));
+    await type('amount-input', '2000');
+    await type('source-input', 'Salary');
+    expect(has('source-transfer-warning')).toBe(false);
+
+    await type('source-input', 'ATM withdrawal');
+    expect(has('source-transfer-warning')).toBe(true);
+    expect(saveButton().props.disabled).toBe(false);
+    await press(saveButton());
+    expect(repo.addIncome).toHaveBeenCalledWith(
+      expect.objectContaining({ source: 'ATM withdrawal' }),
+    );
+  });
+
+  it('explains when only credit cards exist', async () => {
+    const repo = fakeRepo({
+      getQuickAddDefaults: jest.fn(async () => ({
+        accounts: [WITH_CARD.accounts[2]],
+        categoryId: null,
+        accountId: 'card',
+      })),
+    });
+    const { type, press, chip, saveButton, text } = await render(repo);
+    await press(chip('Income'));
+    await type('amount-input', '10');
+    await type('source-input', 'Gift');
+    expect(text()).toContain('Add a bank, cash or wallet account');
+    expect(saveButton().props.disabled).toBe(true);
+  });
+
+  describe('editing income', () => {
+    const SALARY = {
+      id: 'inc-1',
+      accountId: 'bank',
+      currency: 'INR' as const,
+      kind: 'income' as const,
+      amount: 50_000_00,
+      source: 'Test Employer',
+      occurredAt: '2026-12-01T04:00:00Z',
+    };
+
+    it('opens as income without the Spend/Income switch', async () => {
+      const { r, has, chip } = await render(fakeRepo(), SALARY);
+      expect(has('source-input')).toBe(true);
+      expect(
+        r.root.find(
+          n =>
+            n.props.testID === 'source-input' &&
+            typeof n.props.onChangeText === 'function',
+        ).props.value,
+      ).toBe('Test Employer');
+      expect(chip('Savings').props.accessibilityState.selected).toBe(true);
+      expect(
+        r.root.findAll(n => n.props.accessibilityLabel === 'Spend'),
+      ).toHaveLength(0);
+    });
+
+    it('saves changes keeping the original date', async () => {
+      const repo = fakeRepo();
+      const { type, press, saveButton } = await render(repo, SALARY);
+      await type('amount-input', '52000');
+      await type('source-input', 'Test Employer bonus');
+      await press(saveButton());
+      expect(repo.updateIncome).toHaveBeenCalledWith('inc-1', {
+        amount: 52_000_00,
+        accountId: 'bank',
+        source: 'Test Employer bonus',
+        occurredAt: SALARY.occurredAt,
+      });
+      expect(repo.updateExpense).not.toHaveBeenCalled();
+    });
+
+    it('asks before deleting income, then deletes it', async () => {
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+      const repo = fakeRepo();
+      const { r, press, onDone, text } = await render(repo, SALARY);
+      expect(text()).toContain('Delete income');
+      await press(
+        r.root.find(
+          n =>
+            n.props.testID === 'delete-expense' &&
+            typeof n.props.onPress === 'function',
+        ),
+      );
+      expect(alert.mock.calls[0][0]).toBe('Delete this income?');
+      const buttons = alert.mock.calls[0][2]!;
+      await ReactTestRenderer.act(async () => {
+        await buttons.find(b => b.style === 'destructive')!.onPress!();
+      });
+      expect(repo.deleteIncome).toHaveBeenCalledWith('inc-1');
+      expect(repo.deleteExpense).not.toHaveBeenCalled();
+      expect(onDone).toHaveBeenCalled();
+      alert.mockRestore();
+    });
+  });
+});
+
+describe('AddExpenseView: category rules and income', () => {
+  // Synthetic only.
+  const RULES: CategoryRule[] = [
+    { merchantKey: 'test cafe', merchantName: 'Test Cafe', categoryId: 'food' },
+  ];
+  const fakeRules = () => ({
+    listRules: jest.fn(async () => RULES),
+    upsertRule: jest.fn(async () => RULES[0]),
+  });
+
+  it('shows no rule caption or toggle in income mode, even when the source matches a rule', async () => {
+    const repo = fakeRepo();
+    const rules = fakeRules();
+    const { type, press, chip, saveButton, has, alwaysUse, text } =
+      await render(repo, undefined, { rules });
+
+    // In spend mode the rule applies…
+    await type('note-input', 'Test Cafe');
+    expect(has('rule-applied')).toBe(true);
+
+    // …but income has no category, so nothing rule-related is shown.
+    await press(chip('Income'));
+    await type('source-input', 'Test Cafe');
+    await type('amount-input', '500');
+    expect(has('rule-applied')).toBe(false);
+    expect(alwaysUse()).toBeUndefined();
+    expect(text()).not.toContain('Always use');
+    expect(has('manage-rules')).toBe(false);
+
+    await press(saveButton());
+    expect(repo.addIncome).toHaveBeenCalledWith(
+      expect.objectContaining({ source: 'Test Cafe' }),
+    );
+    expect(rules.upsertRule).not.toHaveBeenCalled();
+  });
+
+  it('has no Manage category rules link when editing income', async () => {
+    const income = {
+      id: 'income-1',
+      accountId: 'bank',
+      currency: 'INR' as const,
+      kind: 'income' as const,
+      amount: 5_000_00,
+      source: 'Test Cafe',
+      occurredAt: '2026-12-01T06:00:00Z',
+    };
+    const { has, alwaysUse } = await render(fakeRepo(), income, {
+      rules: fakeRules(),
+      onManageRules: jest.fn(),
+    });
+    expect(has('manage-rules')).toBe(false);
+    expect(alwaysUse()).toBeUndefined();
   });
 });

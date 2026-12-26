@@ -109,8 +109,9 @@ export function MonthlySummaryView({
           {monthAbbr(month)} {month.slice(0, 4)}
           {isCurrent ? ' so far' : ''}
         </Text>
-        {/* Income can't be entered yet in release builds; without it,
-            "income − spent" would read as overspending every month. */}
+        {/* Only once some income is logged for the month: many people log
+            just their spends, and "income − spent" with no income would read
+            as overspending every month. */}
         {summary.income > 0 ? (
           <View style={styles.row}>
             <Text style={styles.flex}>Income</Text>
@@ -144,6 +145,9 @@ export function MonthlySummaryView({
         <Text variant="caption" tone="textMuted">
           {spentLine} Income and spending as you've logged them, not bank
           figures.
+          {summary.income > 0
+            ? ''
+            : ' Log income (+ Add → Income) to see what was left over.'}
         </Text>
       </Card>
 

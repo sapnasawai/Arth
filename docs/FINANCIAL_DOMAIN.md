@@ -2,7 +2,7 @@
 
 > How money works in Arth **as implemented**, with the file that implements each rule. If the code and this file disagree, the code is the truth and this file is a bug. Update both in the same PR.
 >
-> Last checked against the code: 2026-12-19 (`main` at #15); categorisation (§3a) added 2026-12-27
+> Last checked against the code: 2026-12-27 (income entry and transaction filters; categorisation §3a)
 
 ## 1. Money
 
@@ -27,7 +27,15 @@
 | `refund` | Money returned for a purchase | category, merchant | Subtracts (net spend) |
 | `income` | Money received | source | None. Counted as income |
 
-**Accounts** (`bank`, `cash`, `wallet`, `credit_card`) hold a `balance`. For a card, the balance is the amount owed, stored as a positive number. Today only expenses move balances, and they move inside the same database transaction as the write (`src/data/repositories/transactionRepository.ts`). Users can add, edit and delete expenses, and add accounts (2026-12-26). An account's type is fixed once created, because a card's balance means the amount owed. Its balance can be **corrected** directly; a correction isn't a spend and moves no totals. An account can be deleted only if no transaction uses it. Names that look like account or card numbers (9+ digits, ignoring spaces and dashes) are rejected (`validateAccountName`). Refunds and income currently come only from development seed data.
+**Accounts** (`bank`, `cash`, `wallet`, `credit_card`) hold a `balance`. For a card, the balance is the amount owed, stored as a positive number. Expenses and income move balances, inside the same database transaction as the write (`src/data/repositories/transactionRepository.ts`). Users can add, edit and delete expenses and income, and add accounts (2026-12-26). An account's type is fixed once created, because a card's balance means the amount owed. Its balance can be **corrected** directly; a correction isn't a spend and moves no totals. An account can be deleted only if no transaction uses it. Names that look like account or card numbers are rejected: 9+ digits in a row once every separator (spaces, dashes, dots, slashes, underscores, commas…) is removed, counting digits from any script such as Devanagari (`looksLikeAccountNumber` in `src/core/sensitiveText.ts`, used by `validateAccountName`). Refunds currently come only from development seed data.
+
+**Income** (2026-12-27) is logged from the same Add screen with a Spend / Income switch:
+- **Source** is free text (e.g. "Salary", "Freelance", "Gift"; one-tap suggestions are offered), trimmed, 1–60 characters. The same account-number rule as account names applies, so no account number is stored (`validateIncomeSource`, `src/core/income.ts`).
+- **Mis-logging hints:** the form always says that moving your own money between accounts isn't income (F1) and that money back for a purchase should be handled on the spend (F5). A source containing words like transfer, self, ATM, top-up or own account gets a soft warning, not a block (`incomeSourceHint`).
+- **Amount** follows the same rules as a spend: more than ₹0, at most ₹1 crore, at most 2 decimals (`parseRupeesInput`).
+- **It raises the balance** of the bank, cash or wallet account it was received in. **It can't go into a credit card**: a card's balance is an amount owed, and paying a card bill is a transfer (F1), not income. The repository rejects a card; the form only offers other accounts and, when the last-used account isn't valid, picks the first valid one.
+- Editing keeps the original date, as for spends. An income can't be turned into a spend (delete it and add the other kind).
+- It never counts toward spent, budgets, the daily allowance or insights.
 
 **Recurring bills** have an amount and a due day (1–31).
 
@@ -42,6 +50,8 @@
 ## 3a. Categorisation
 
 How a spend gets its category, in order:
+
+Category rules apply to **spends only** (expenses and captured payments). Income has no category, so the income form shows no rule caption, "Always use" toggle or rules link.
 
 1. **The user's pick always wins.** Tapping a category is final for that spend.
 2. **A category rule** for the merchant, if one exists:
@@ -69,13 +79,14 @@ How a spend gets its category, in order:
 | Budget progress (overall) | Spent this month **plus** upcoming bills, against the monthly budget. "Left after bills" = budget − spent − upcoming bills, so it equals the allowance's remaining amount. "Near" from 80%. | `budgetProgress`, `buildBudgetsModel` |
 | Category limit and progress | An optional standing limit per category (more than ₹0, at most ₹1 crore). Progress = that category's net spend this month (a net refund counts as ₹0 used and is shown as "refunded") **plus** that category's bills not yet marked paid, so a Rent row with the rent unpaid shows nothing left. Limits that add up to more than the monthly budget give a warning, not a block. | `categoryBudgetRows` |
 | Insights (Home, summary) | Rule-based, at most 3, about the current IST month (`generateInsights`): (1) the biggest category change against **the same days** of last month, when both sides are at least ₹500 and the change is at least 25%; the percent is display-only and a drop never shows as "100% less"; (2) small spends under ₹100, when there are 5 or more (expenses only); (3) the place spent at most often, 3 or more visits, ignoring category-name placeholders. Labelled "Based on what you've logged". | `src/core/insights.ts` |
-| Monthly summary | Income, spent (net of refunds) and "left over" = income − spent, as logged. The current month is compared with the same days of last month; past months with the whole previous month. **Income and left-over rows are hidden when no income is logged**, because release builds can't enter income yet. "Hide amounts" carries over from Home. | `monthSummary`, `MonthlySummaryScreen` |
+| Monthly summary | Income, spent (net of refunds) and "left over" = income − spent, as logged. The current month is compared with the same days of last month; past months with the whole previous month. **Income and left-over rows appear only once income is logged for that month**: many people log only their spends, and "income − spent" with no income would read as overspending. Until then the card suggests logging income. "Hide amounts" carries over from Home. | `monthSummary`, `MonthlySummaryScreen` |
+| Transactions list | Grouped by IST day; each day header shows net spend (expenses − refunds) and, when that day had income, "+₹" received (under Spends only the spend; under Income only what was received; a payday with no spend shows only "+₹"). A chosen category that no longer has any spends falls back to all categories. Filters: kind (All / Spends / Income), category (spends and refunds only) and IST month (current month plus earlier months with data). They combine with search, which matches the merchant or the income source. | `filterTransactions`, `filterableMonths`, `groupByDay`, `searchTransactions` |
 
 ## 5. Known gaps
 
 These are tracked in `STATUS.md` §5. Each fix needs tests for the edge case named.
 
-- **F1. No transfers.** Moving money between the user's own accounts (paying a card bill, an ATM withdrawal, topping up a wallet) is neither spending nor income. Recording it as an expense counts the spend twice: once at the shop on the card, then again when the bill is paid. A `transfer` kind (from account → to account, excluded from spend) is needed before any import or auto-capture, because those sources are full of transfers. *Mitigation since 2026-12-25 (notification capture, ADR 0006):* the parser **drops** likely transfers and card-bill payments instead of capturing them as spends. They're missed (the user can add them by hand), not double-counted, until a `transfer` kind exists. Hand-logged transfers still inflate "spent", lower "left over", and can show up in insights (for example, three wallet top-ups as the most frequent place).
+- **F1. No transfers.** Moving money between the user's own accounts (paying a card bill, an ATM withdrawal, topping up a wallet) is neither spending nor income. Recording it as an expense counts the spend twice: once at the shop on the card, then again when the bill is paid. A `transfer` kind (from account → to account, excluded from spend) is needed before any import or auto-capture, because those sources are full of transfers. *Mitigation since 2026-12-25 (notification capture, ADR 0006):* the parser **drops** likely transfers and card-bill payments instead of capturing them as spends. They're missed (the user can add them by hand), not double-counted, until a `transfer` kind exists. Hand-logged transfers still inflate "spent", lower "left over", and can show up in insights (for example, three wallet top-ups as the most frequent place). Since income can be logged (2026-12-27), the receiving side of a transfer logged as income also inflates income and "left over" (for example an ATM withdrawal logged as an expense from the bank plus income into cash). The income form warns against this and points to correcting balances in Accounts instead.
 - **F2. Bills dropped out on their due day whether or not they were paid. Fixed 2026-12-26 (`src/core/bills.ts`, migration 4).**
   - **Paid now means the user marked it paid.** "Mark paid" either records a new spend or links one already logged (O9). The link is a `bill_payments` row: one per bill per month, one spend per bill.
   - **An unpaid bill stays committed** (set aside from safe-to-spend and the budget) **for the whole month**, and shows as overdue after its due day.
@@ -93,7 +104,7 @@ These are tracked in `STATUS.md` §5. Each fix needs tests for the edge case nam
     - **O9:** "Mark paid" offers this month's unlinked spends in the bill's category.
 - **F3. Due days 29–31. Fixed 2026-12-26:** the due day is clamped to the month's last day (`effectiveDueDay`), e.g. 31 → 30 in November and → 28 or 29 in February.
 - **F4. Balances are estimates.** A balance is a typed-in starting value plus logged spends. It drifts from the bank whenever a spend isn't logged. The UI calls it "Total available balance" without saying it's an estimate (see §6).
-- **F5. Refund timing.** A refund counts in the month it arrives, not the month of the purchase. This is common in budgeting apps, but it should be an explicit choice. It's now visible on Budgets: a big refund can make "left after bills" more than the budget itself. Home and Budgets agree, because they use the same basis.
+- **F5. Refund timing.** A refund counts in the month it arrives, not the month of the purchase. This is common in budgeting apps, but it should be an explicit choice. It's now visible on Budgets: a big refund can make "left after bills" more than the budget itself. Home and Budgets agree, because they use the same basis. *Since income can be logged (2026-12-27)*, a refund may be logged as income instead; the original spend then still counts in spent and budgets while income is inflated. Refunds have no editor yet, so the income form tells users to edit or delete that spend instead.
 - **Duplicate detection (captured spends):**
   - Only an exact repeat (same app, amount and posted time) is dropped.
   - The same amount within 2 minutes is **flagged** as a possible duplicate, and so is a hand-logged spend with the same amount within 15 minutes.

@@ -38,6 +38,11 @@ describe('validateAccountName', () => {
     ['account number', 'Savings 123456789012'],
     ['spaced card number', 'Card 4111 1111 1111 1111'],
     ['dashed number', 'Acc 1234-5678-90'],
+    ['dotted number', 'Acc 1234.5678.9012'],
+    ['slashed number', 'Acc 1234/5678/9012'],
+    ['underscored number', 'Acc 1234_5678_9012'],
+    ['comma-grouped number', 'Acc 1,234,567,890'],
+    ['Devanagari digits', 'खाता १२३४५६७८९०'],
   ])('rejects %s', (_label, name) => {
     expect(() => validateAccountName(name)).toThrow(RangeError);
   });

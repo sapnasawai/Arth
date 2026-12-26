@@ -159,6 +159,23 @@ describe('MonthlySummaryView', () => {
     expect(text()).not.toMatch(/^Income$/m); // no Income row
     expect(text()).not.toContain('Spent more than came in');
     expect(text()).toContain('₹4,000');
+    expect(text()).toContain('Log income'); // says how to get the full picture
+  });
+
+  it('shows income and left over once income is logged, without the hint', async () => {
+    const { text } = await mount(
+      <MonthlySummaryView
+        transactions={[
+          tx('i1', 50_000_00, '2026-12-01', 'income'),
+          tx('e1', 4_000_00, '2026-12-05'),
+        ]}
+        now={NOW}
+      />,
+    );
+    expect(text()).toMatch(/^Income$/m);
+    expect(text()).toContain('Left over');
+    expect(text()).toContain('₹46,000');
+    expect(text()).not.toContain('Log income');
   });
 
   it('masks every amount when Hide amounts is on', async () => {
