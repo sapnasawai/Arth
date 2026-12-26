@@ -7,7 +7,8 @@
 ## 1. Where the product is
 
 - **Built and merged (PRs #1–#23):** project foundation and CI; navigation shell (ADR 0001); design system (`src/ui`); domain core (`src/core`: paise, IST dates, daily allowance, summaries); dashboard; encrypted on-device storage (ADR 0004); quick-add expense; Transactions screen grouped by day with search; edit and delete spends; UPI QR core (#16, Scan & Pay paused); notification-capture parser, storage and review logic (#23, ADR 0006).
-- **In progress:** notification capture B1, the Android listener and encrypted queue (`feat/capture-android`). B2 (consent screen, review list, Settings entry) follows.
+- **Merged:** notification capture B1, the Android listener and encrypted queue (#24).
+- **In progress:** B2 (`feat/capture-review`): consent screen, review list, Settings screen and a Home "to review" card. After that: budgets, bills, accounts, categorisation rules, monthly summary, export and delete, and app lock (owner asked on 2026-12-26 for continuous delivery).
 - **Platforms:** every UI PR so far was verified on the Android emulator and the iOS simulator.
 - **No** backend, cloud resources, real users or real data.
 
@@ -79,7 +80,7 @@ Found in the 2026-12-19 audit. Nothing has been fixed yet. Details and reasoning
 
 ## 6. Next steps (proposed)
 
-1. Notification capture: merge B1 (native listener), then B2 (consent and review screens). O14 (owner's format templates) is needed before the parser can be trusted on real notifications.
+1. Notification capture: merge B2. O14 (owner's format templates) is needed before the parser can be trusted on real notifications. The Play listing and privacy-policy text for notification access are still to write, before any store release.
 2. F2: the direction is decided (§3). Next is step 1 of the investigation (failing tests that show the bug), then an ADR, then the fix. Not started, and it needs owner approval.
 3. Use `/research` to verify the regulatory register's high-priority claims before any work on payments or notification capture.
 

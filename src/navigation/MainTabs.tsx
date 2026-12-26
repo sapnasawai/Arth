@@ -2,6 +2,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { useNavigation } from '@react-navigation/native';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { DashboardScreen } from '../features/dashboard/screens/DashboardScreen';
+import { SettingsScreen } from '../features/settings/screens/SettingsScreen';
 import { TransactionsScreen } from '../features/transactions/screens/TransactionsScreen';
 import { PlaceholderScreen } from './PlaceholderScreen';
 import type { MainTabParamList } from './types';
@@ -70,7 +71,7 @@ export function MainTabs() {
       <Tab.Screen name="Home" component={DashboardScreen} />
       <Tab.Screen name="Transactions" component={TransactionsScreen} />
       <Tab.Screen name="Budgets" component={PlaceholderScreen} />
-      <Tab.Screen name="Settings" component={PlaceholderScreen} />
+      <Tab.Screen name="Settings" component={SettingsScreen} />
     </Tab.Navigator>
   );
 }

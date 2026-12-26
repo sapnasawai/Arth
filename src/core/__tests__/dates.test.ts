@@ -1,6 +1,7 @@
 import {
   daysInMonth,
   daysRemainingInMonth,
+  formatIstTime,
   formatShortDate,
   istHour,
   monthAbbr,
@@ -95,5 +96,21 @@ describe('istHour / monthAbbr / formatShortDate', () => {
   it('formats the IST calendar date', () => {
     expect(formatShortDate('2026-12-11T18:30:00Z')).toBe('12 Dec');
     expect(formatShortDate('2026-01-05T06:00:00Z')).toBe('5 Jan');
+  });
+});
+
+describe('formatIstTime', () => {
+  it.each([
+    ['2026-12-25T00:00:00Z', '5:30 am'],
+    ['2026-12-25T06:30:00Z', '12:00 pm'], // IST noon
+    ['2026-12-24T18:30:00Z', '12:00 am'], // IST midnight
+    ['2026-12-25T07:55:00Z', '1:25 pm'],
+    ['2026-12-25T18:29:00Z', '11:59 pm'],
+  ])('%s → %s', (iso, expected) => {
+    expect(formatIstTime(iso)).toBe(expected);
+  });
+
+  it('rejects an invalid instant', () => {
+    expect(() => formatIstTime('later')).toThrow(RangeError);
   });
 });
