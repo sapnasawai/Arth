@@ -21,6 +21,7 @@ import { MarkBillPaidScreen } from '../features/bills/screens/MarkBillPaidScreen
 import { EditBudgetScreen } from '../features/budgets/screens/EditBudgetScreen';
 import { AccountsScreen } from '../features/accounts/screens/AccountsScreen';
 import { EditAccountScreen } from '../features/accounts/screens/EditAccountScreen';
+import { MonthlySummaryScreen } from '../features/insights/screens/MonthlySummaryScreen';
 import { MainTabs } from './MainTabs';
 import type { RootStackParamList } from './types';
 
@@ -119,6 +120,11 @@ export function RootNavigator() {
           name="EditAccount"
           component={EditAccountScreen}
           options={{ presentation: 'modal', title: 'Account' }}
+        />
+        <Stack.Screen
+          name="MonthlySummary"
+          component={MonthlySummaryScreen}
+          options={{ title: 'Monthly summary' }}
         />
       </Stack.Navigator>
     </NavigationContainer>
