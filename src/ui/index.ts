@@ -4,6 +4,8 @@ export { chartPalette } from './theme/tokens';
 export { categoryColor, categoryLabel, incomeColor } from './categoryMeta';
 export { Button } from './primitives/Button';
 export { Chip } from './primitives/Chip';
+export { DateField } from './primitives/DateField';
+export { MonthCalendar } from './primitives/MonthCalendar';
 export { TextField } from './primitives/TextField';
 export { useKeyboardHeight } from './useKeyboardHeight';
 export type { ColorTokens, TextVariant, Theme } from './theme/tokens';

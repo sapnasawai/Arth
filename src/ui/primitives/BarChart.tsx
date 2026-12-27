@@ -61,6 +61,13 @@ export function BarChart({
                   : d.highlight
                   ? colors.accent
                   : colors.accentMuted,
+                // accentMuted alone is barely visible on a card (about 1.5:1
+                // in dark mode, 1.2:1 in light). An accent outline keeps the
+                // bar visible, and filled-vs-outlined marks the highlighted
+                // bar without relying on colour alone.
+                ...(d.muted || d.highlight
+                  ? null
+                  : { borderWidth: 1, borderColor: colors.accent }),
               }}
             />
           </View>
@@ -74,6 +81,11 @@ export function BarChart({
               variant="caption"
               tone="textMuted"
               style={styles.label}
+              // One line, shrunk at large font sizes, so month names don't
+              // break mid-word in narrow columns. The chart's label says it all.
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.6}
             >
               {d.label}
             </Text>

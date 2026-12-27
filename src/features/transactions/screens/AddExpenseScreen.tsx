@@ -11,6 +11,13 @@ import {
 } from 'react-native';
 import { matchCategory, type CategoryRule } from '../../../core/categoryRules';
 import {
+  earliestEntryDate,
+  isSameCalendarDate,
+  occurredAtForEntryDate,
+  toIstDate,
+  type CalendarDate,
+} from '../../../core/dates';
+import {
   MAX_SOURCE_LENGTH,
   incomeSourceHint,
   incomeSourceProblem,
@@ -39,6 +46,7 @@ import type { RootStackScreenProps } from '../../../navigation/types';
 import {
   Button,
   Chip,
+  DateField,
   Text,
   TextField,
   categoryColor,
@@ -130,9 +138,17 @@ export function AddExpenseView({
   const [source, setSource] = useState(
     editing?.kind === 'income' ? editing.source : '',
   );
+  // The IST day it happened (T8). Defaults to today; editing shows the saved day.
+  const [entryDate, setEntryDate] = useState<CalendarDate>(() =>
+    toIstDate(editing?.occurredAt ?? getNow()),
+  );
+  // The chosen day left the allowed range while the form was open (e.g. past
+  // midnight at a month end).
+  const [dateUnavailable, setDateUnavailable] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const isIncome = kind === 'income';
+  const nowIso = getNow();
 
   useEffect(() => {
     repository
@@ -203,8 +219,30 @@ export function AddExpenseView({
     }
   }
 
+  /**
+   * The instant to store. Editing without changing the day keeps the saved
+   * instant, time and all; otherwise today is "now" and a past day is noon
+   * IST (`occurredAtForEntryDate`). Throws if the day is no longer choosable.
+   */
+  function chosenOccurredAt(): string {
+    if (
+      editing &&
+      isSameCalendarDate(entryDate, toIstDate(editing.occurredAt))
+    ) {
+      return editing.occurredAt;
+    }
+    return occurredAtForEntryDate(entryDate, getNow());
+  }
+
   async function save() {
     if (amount === null) {
+      return;
+    }
+    let occurredAt: string;
+    try {
+      occurredAt = chosenOccurredAt();
+    } catch {
+      setDateUnavailable(true);
       return;
     }
     setSaving(true);
@@ -219,10 +257,13 @@ export function AddExpenseView({
         if (editing) {
           await repository.updateIncome(editing.id, {
             ...details,
-            occurredAt: editing.occurredAt,
+            occurredAt,
           });
         } else {
-          await repository.addIncome({ ...details, occurredAt: getNow() });
+          await repository.addIncome({
+            ...details,
+            occurredAt,
+          });
         }
         onDone();
         return;
@@ -242,13 +283,15 @@ export function AddExpenseView({
         merchant: note.trim() || categoryLabel(categoryId),
       };
       if (editing) {
-        // Editing keeps when it happened; only quick-add stamps "now".
         await repository.updateExpense(editing.id, {
           ...details,
-          occurredAt: editing.occurredAt,
+          occurredAt,
         });
       } else {
-        await repository.addExpense({ ...details, occurredAt: getNow() });
+        await repository.addExpense({
+          ...details,
+          occurredAt,
+        });
       }
       onDone();
     } catch {
@@ -479,6 +522,28 @@ export function AddExpenseView({
         {isIncome && defaults && accounts.length === 0 ? (
           <Text variant="caption" tone="negative">
             Add a bank, cash or wallet account to log income.
+          </Text>
+        ) : null}
+
+        <DateField
+          label={isIncome ? 'Received on' : 'Spent on'}
+          value={entryDate}
+          onChange={date => {
+            setEntryDate(date);
+            setDateUnavailable(false);
+          }}
+          today={toIstDate(nowIso)}
+          minDate={earliestEntryDate(nowIso)}
+          testID="entry-date"
+        />
+        {dateUnavailable ? (
+          <Text
+            variant="caption"
+            tone="negative"
+            accessibilityLiveRegion="polite"
+            testID="date-unavailable"
+          >
+            That date is no longer available. Pick another.
           </Text>
         ) : null}
 
