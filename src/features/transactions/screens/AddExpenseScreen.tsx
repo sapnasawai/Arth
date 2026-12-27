@@ -70,6 +70,8 @@ interface AddExpenseViewProps {
   onManageRules?: () => void;
   /** Bump to re-read rules (e.g. back from "Manage category rules"). */
   rulesRefreshKey?: number;
+  /** Shown when there are no accounts yet: every entry needs one. */
+  onAddAccount?: () => void;
 }
 
 /** One-tap fills for the most common kinds of income; any text is allowed. */
@@ -105,6 +107,7 @@ export function AddExpenseView({
   rules,
   onManageRules,
   rulesRefreshKey = 0,
+  onAddAccount,
 }: AddExpenseViewProps) {
   const { colors, spacing, typography } = useAppTheme();
   const keyboardHeight = useKeyboardHeight();
@@ -296,6 +299,41 @@ export function AddExpenseView({
     return (
       <View style={[styles.center, { backgroundColor: colors.background }]}>
         <ActivityIndicator color={colors.accent} />
+      </View>
+    );
+  }
+
+  // No account yet (onboarding skipped, or the last one deleted): explain why
+  // rather than show a form whose Save can never be enabled.
+  if (!editing && defaults && defaults.accounts.length === 0) {
+    return (
+      <View
+        testID="add-needs-account"
+        style={[
+          styles.center,
+          {
+            backgroundColor: colors.background,
+            padding: spacing.lg,
+            gap: spacing.md,
+          },
+        ]}
+      >
+        <Text variant="heading" accessibilityRole="header">
+          Add an account first
+        </Text>
+        <Text tone="textMuted" style={styles.centerText}>
+          Every spend and income is paid from or into an account (bank, cash,
+          wallet or card), so Arth can keep its balance right.
+        </Text>
+        {onAddAccount ? (
+          <View style={styles.stretch}>
+            <Button
+              label="Add an account"
+              onPress={onAddAccount}
+              testID="add-account-first"
+            />
+          </View>
+        ) : null}
       </View>
     );
   }
@@ -550,6 +588,9 @@ export function AddExpenseScreen({
       repository={localRepository}
       rules={categoryRuleRepository}
       onDone={() => navigation.goBack()}
+      // Replace, not push: after saving the account, the user lands back
+      // where they started and can tap "+ Add" again with a working form.
+      onAddAccount={() => navigation.replace('EditAccount', {})}
       // The navigator's static title says "Add spend"; follow the toggle.
       onKindChange={kind =>
         navigation.setOptions({
@@ -622,4 +663,6 @@ const styles = StyleSheet.create({
   amountRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   amount: { flex: 1, padding: 0 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap' },
+  centerText: { textAlign: 'center' },
+  stretch: { alignSelf: 'stretch' },
 });

@@ -35,12 +35,20 @@ export function BalanceCard({
           onPress={onOpenAccounts}
           disabled={!onOpenAccounts}
           accessibilityRole="button"
-          accessibilityLabel={`Across ${accountCount} accounts. Manage accounts`}
+          accessibilityLabel={
+            accountCount === 0
+              ? 'No accounts yet. Add an account'
+              : `Across ${accountCount} accounts. Manage accounts`
+          }
           hitSlop={8}
           testID="open-accounts"
         >
           <Text variant="caption" tone="onAccent">
-            Across {accountCount} account{accountCount === 1 ? '' : 's'}
+            {accountCount === 0
+              ? 'No accounts yet · Add one'
+              : `Across ${accountCount} account${
+                  accountCount === 1 ? '' : 's'
+                }`}
             {onOpenAccounts ? ' ›' : ''}
           </Text>
         </Pressable>

@@ -8,6 +8,7 @@ import {
 } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useMemo } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { useAppTheme, type Theme } from '../ui';
 import {
   AddExpenseScreen,
@@ -23,6 +24,15 @@ import { AccountsScreen } from '../features/accounts/screens/AccountsScreen';
 import { EditAccountScreen } from '../features/accounts/screens/EditAccountScreen';
 import { MonthlySummaryScreen } from '../features/insights/screens/MonthlySummaryScreen';
 import { CategoryRulesScreen } from '../features/categories/screens/CategoryRulesScreen';
+import {
+  OnboardingProvider,
+  useOnboarding,
+} from '../features/onboarding/OnboardingProvider';
+import { onboardingRepository } from '../features/onboarding/onboardingService';
+import { WelcomeScreen } from '../features/onboarding/screens/WelcomeScreen';
+import { OnboardingAccountScreen } from '../features/onboarding/screens/OnboardingAccountScreen';
+import { OnboardingBudgetScreen } from '../features/onboarding/screens/OnboardingBudgetScreen';
+import { OnboardingCaptureScreen } from '../features/onboarding/screens/OnboardingCaptureScreen';
 import { MainTabs } from './MainTabs';
 import type { RootStackParamList } from './types';
 
@@ -60,17 +70,65 @@ function toNavigationTheme({ dark, colors }: Theme): NavigationTheme {
 }
 
 export function RootNavigator() {
+  return (
+    <OnboardingProvider repository={onboardingRepository}>
+      <RootStack />
+    </OnboardingProvider>
+  );
+}
+
+function RootStack() {
   const theme = useAppTheme();
   const navigationTheme = useMemo(() => toNavigationTheme(theme), [theme]);
+  const { status } = useOnboarding();
+
+  if (status === 'checking') {
+    // Brief (one database read); avoids flashing Home before onboarding.
+    return (
+      <View
+        testID="first-run-checking"
+        style={[styles.fill, { backgroundColor: theme.colors.background }]}
+      />
+    );
+  }
 
   return (
     <NavigationContainer ref={navigationRef} theme={navigationTheme}>
       <Stack.Navigator>
-        <Stack.Screen
-          name="MainTabs"
-          component={MainTabs}
-          options={{ headerShown: false }}
-        />
+        {/* First run swaps the tabs for onboarding. Conditionally defined
+            screens are React Navigation's pattern for this: when the set
+            changes (finish, or "Delete all data"), it moves to the new set's
+            first screen by itself, with no stale back history. */}
+        {status === 'onboarding' ? (
+          <Stack.Group>
+            <Stack.Screen
+              name="OnboardingWelcome"
+              component={WelcomeScreen}
+              options={{ headerShown: false }}
+            />
+            <Stack.Screen
+              name="OnboardingAccount"
+              component={OnboardingAccountScreen}
+              options={{ title: 'Your first account' }}
+            />
+            <Stack.Screen
+              name="OnboardingBudget"
+              component={OnboardingBudgetScreen}
+              options={{ title: 'Monthly budget' }}
+            />
+            <Stack.Screen
+              name="OnboardingCapture"
+              component={OnboardingCaptureScreen}
+              options={{ title: 'Automatic capture' }}
+            />
+          </Stack.Group>
+        ) : (
+          <Stack.Screen
+            name="MainTabs"
+            component={MainTabs}
+            options={{ headerShown: false }}
+          />
+        )}
         <Stack.Screen
           name="AddExpense"
           component={AddExpenseScreen}
@@ -136,3 +194,7 @@ export function RootNavigator() {
     </NavigationContainer>
   );
 }
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+});

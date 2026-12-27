@@ -35,6 +35,12 @@ export type RootStackParamList = {
   /** `hidden` carries Home's "Hide amounts" choice. */
   MonthlySummary: { hidden?: boolean } | undefined;
   CategoryRules: undefined;
+  // First-run onboarding (shown instead of MainTabs; see features/onboarding).
+  OnboardingWelcome: undefined;
+  OnboardingAccount: undefined;
+  OnboardingBudget: undefined;
+  /** Android only: introduces automatic capture. */
+  OnboardingCapture: undefined;
 };
 
 export type RootStackScreenProps<T extends keyof RootStackParamList> =

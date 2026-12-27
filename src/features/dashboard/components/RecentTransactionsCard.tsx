@@ -22,7 +22,9 @@ export function RecentTransactionsCard({
         onAction={onSeeAll}
       />
       {transactions.length === 0 ? (
-        <Text tone="textMuted">No transactions yet.</Text>
+        <Text tone="textMuted" testID="recent-empty">
+          No transactions yet. Log your first spend with “+ Add” at the top.
+        </Text>
       ) : (
         // Five rows inside a ScrollView: a plain map, not a virtualised list
         // (nesting one inside a ScrollView breaks virtualisation anyway).
