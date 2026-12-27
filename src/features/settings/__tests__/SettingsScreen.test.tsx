@@ -120,6 +120,20 @@ describe('SettingsView — your data', () => {
     await pressId('delete-all-data');
     expect(handlers.onDeleteAll).toHaveBeenCalled();
   });
+
+  it('describes where data lives without claiming backup exclusion', async () => {
+    // Backup exclusion is Android-only so far (SECURITY_BASELINE), so the
+    // footer mustn't promise it on iOS.
+    const { r } = await mount(capture);
+    const footers = r.root.findAll(
+      n =>
+        typeof n.props.children === 'string' &&
+        n.props.children.startsWith('Everything you enter'),
+    );
+    expect(footers[0].props.children).toBe(
+      'Everything you enter stays on this phone, in an encrypted database that only this phone can read. Arth has no account, server or analytics.',
+    );
+  });
 });
 
 describe('SettingsView — app lock', () => {

@@ -232,7 +232,7 @@ export function SettingsView({
 
       <ListSection
         title="Privacy"
-        footer="Everything you enter stays on this phone, in an encrypted database. Arth has no account, server or analytics, and your data is excluded from backups and phone-to-phone transfer."
+        footer="Everything you enter stays on this phone, in an encrypted database that only this phone can read. Arth has no account, server or analytics."
       >
         <ListRow
           icon="eye-off"
