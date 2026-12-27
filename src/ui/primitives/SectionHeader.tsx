@@ -28,13 +28,16 @@ export function SectionHeader({
         {title}
       </Text>
       {actionLabel && onAction ? (
+        // The action may shrink and wrap too, so at large font sizes neither
+        // label is pushed out of the row or clipped.
         <Pressable
           onPress={onAction}
           accessibilityRole="button"
           accessibilityLabel={actionAccessibilityLabel ?? actionLabel}
           hitSlop={8}
+          style={styles.action}
         >
-          <Text variant="label" tone="accent">
+          <Text variant="label" tone="accent" style={styles.actionLabel}>
             {actionLabel}
           </Text>
         </Pressable>
@@ -50,4 +53,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   title: { flex: 1 },
+  action: { flexShrink: 1, maxWidth: '50%' },
+  actionLabel: { textAlign: 'right' },
 });

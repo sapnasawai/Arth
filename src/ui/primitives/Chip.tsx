@@ -34,7 +34,14 @@ export function Chip({ label, selected, onPress, dotColor }: ChipProps) {
       {dotColor ? (
         <View style={[styles.dot, { backgroundColor: dotColor }]} />
       ) : null}
-      <Text variant="label" tone={selected ? 'accent' : 'text'}>
+      {/* Allowed to shrink (and wrap) rather than holding its measured width:
+          on Android a label sized exactly to its text can be drawn wider than
+          measured and lose its last word (see SectionHeader). */}
+      <Text
+        variant="label"
+        tone={selected ? 'accent' : 'text'}
+        style={styles.label}
+      >
         {label}
       </Text>
     </Pressable>
@@ -46,7 +53,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     minHeight: 36,
+    maxWidth: '100%',
     borderWidth: 1,
   },
   dot: { width: 10, height: 10, borderRadius: 5 },
+  label: { flexShrink: 1, textAlign: 'center' },
 });

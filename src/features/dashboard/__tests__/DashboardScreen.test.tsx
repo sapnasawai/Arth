@@ -3,12 +3,14 @@
  */
 
 import ReactTestRenderer from 'react-test-renderer';
-import { AppState, Text } from 'react-native';
+import { AppState, StyleSheet, Text } from 'react-native';
 import { ThemeProvider } from '../../../ui';
 import type {
   DashboardData,
   DashboardRepository,
 } from '../api/DashboardRepository';
+import type { Transaction } from '../../../core/types';
+import { RecentTransactionsCard } from '../components/RecentTransactionsCard';
 import { buildMockDashboardData } from '../mocks/mockDashboardData';
 import { DashboardView } from '../screens/DashboardScreen';
 
@@ -276,6 +278,139 @@ describe('DashboardView — re-masking when the app goes to the background', () 
   it('leaves Home alone when the preference is off', async () => {
     const renderer = await showThenBackground(false);
     expect(allText(renderer)).toMatch(/₹\d/);
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+});
+
+describe('DashboardView — layout and wording', () => {
+  it('lets the greeting fill the header and the amounts toggle shrink', async () => {
+    const { renderer } = await renderDashboard(resolved);
+    const greeting = renderer.root.find(
+      n => n.type === Text && n.props.testID === 'greeting',
+    );
+    expect(StyleSheet.flatten(greeting.props.style).flex).toBe(1);
+    const toggle = byTestId(renderer, 'toggle-amounts');
+    expect(StyleSheet.flatten(toggle.props.style).flexShrink).toBe(1);
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+
+  it('says the balance is an estimate from what was logged (F4)', async () => {
+    const { renderer } = await renderDashboard(resolved);
+    const basis = renderer.root.find(
+      n => n.type === Text && n.props.testID === 'balance-basis',
+    );
+    expect(allTextOf(basis)).toBe(
+      "Estimated from your starting balances and what you've logged",
+    );
+    // The number itself is unchanged.
+    expect(allText(renderer)).toContain('₹1,17,530');
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+
+  it('keeps headline amounts on one line, shrinking at large font sizes', async () => {
+    const { renderer } = await renderDashboard(resolved);
+    for (const id of [
+      'balance-amount',
+      'allowance-amount',
+      'income-amount',
+      'spent-amount',
+    ]) {
+      const amount = renderer.root.find(
+        n => n.type === Text && n.props.testID === id,
+      );
+      expect(amount.props.numberOfLines).toBe(1);
+      expect(amount.props.adjustsFontSizeToFit).toBe(true);
+      // Screen readers still get the full amount.
+      expect(amount.props.accessibilityLabel).toMatch(/rupees$/);
+    }
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+});
+
+describe('RecentTransactionsCard — opening the editor', () => {
+  const base = {
+    accountId: 'acc-test',
+    currency: 'INR',
+    occurredAt: '2026-12-10T06:30:00Z',
+  } as const;
+  const transactions: Transaction[] = [
+    {
+      ...base,
+      id: 'tx-income',
+      kind: 'income',
+      amount: 500_00,
+      source: 'Test Employer',
+    },
+    {
+      ...base,
+      id: 'tx-spend',
+      kind: 'expense',
+      amount: 120_00,
+      categoryId: 'food',
+      merchant: 'Test Merchant',
+    },
+    {
+      ...base,
+      id: 'tx-refund',
+      kind: 'refund',
+      amount: 80_00,
+      categoryId: 'shopping',
+      merchant: 'Test Online Store',
+    },
+  ];
+
+  async function renderCard(onEditTransaction?: (id: string) => void) {
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <ThemeProvider scheme="light">
+          <RecentTransactionsCard
+            transactions={transactions}
+            hidden={false}
+            onSeeAll={jest.fn()}
+            onEditTransaction={onEditTransaction}
+          />
+        </ThemeProvider>,
+      );
+    });
+    return renderer;
+  }
+
+  const rowButton = (
+    renderer: ReactTestRenderer.ReactTestRenderer,
+    name: string,
+  ) =>
+    renderer.root.findAll(
+      n =>
+        n.props.accessibilityRole === 'button' &&
+        typeof n.props.onPress === 'function' &&
+        typeof n.props.accessibilityLabel === 'string' &&
+        n.props.accessibilityLabel.startsWith(name),
+    );
+
+  it('opens income and spends in the editor, like the Transactions list', async () => {
+    const onEdit = jest.fn();
+    const renderer = await renderCard(onEdit);
+    await ReactTestRenderer.act(async () =>
+      rowButton(renderer, 'Test Employer')[0].props.onPress(),
+    );
+    expect(onEdit).toHaveBeenLastCalledWith('tx-income');
+    await ReactTestRenderer.act(async () =>
+      rowButton(renderer, 'Test Merchant')[0].props.onPress(),
+    );
+    expect(onEdit).toHaveBeenLastCalledWith('tx-spend');
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+
+  it('leaves refunds as plain rows (no editor yet, F5)', async () => {
+    const renderer = await renderCard(jest.fn());
+    expect(rowButton(renderer, 'Test Online Store')).toHaveLength(0);
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+
+  it('keeps every row plain when no editor is wired up', async () => {
+    const renderer = await renderCard(undefined);
+    expect(rowButton(renderer, 'Test Employer')).toHaveLength(0);
     await ReactTestRenderer.act(async () => renderer.unmount());
   });
 });

@@ -36,10 +36,12 @@ export function SwitchRow({
         accessibilityLabel={label}
         accessibilityHint={description}
         accessibilityState={{ checked: value }}
-        trackColor={{ false: colors.border, true: colors.accent }}
+        // The off track uses textMuted, not border: border is about 1.3:1
+        // against a card, so an off switch was nearly invisible.
+        trackColor={{ false: colors.textMuted, true: colors.accent }}
         // A light thumb in both themes, so it stands out on either track.
         thumbColor={dark ? colors.text : colors.surface}
-        ios_backgroundColor={colors.border}
+        ios_backgroundColor={colors.textMuted}
         testID={testID}
       />
     </View>
