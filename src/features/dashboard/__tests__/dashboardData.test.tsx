@@ -9,7 +9,10 @@ import type {
 } from '../api/DashboardRepository';
 import { useDashboard, type DashboardState } from '../hooks/useDashboard';
 import { buildMockDashboardData } from '../mocks/mockDashboardData';
-import { buildDashboardModel } from '../model/buildDashboardModel';
+import {
+  buildDashboardModel,
+  homeDateTitle,
+} from '../model/buildDashboardModel';
 
 // 12 Dec 2026, 14:00 IST.
 const NOW = '2026-12-12T08:30:00Z';
@@ -120,25 +123,74 @@ describe('buildDashboardModel', () => {
     });
     expect(model.thisMonth).toEqual({ income: 80_000_00, expenses: 10_000_00 });
     expect(model.upcomingBills.map(b => b.id)).toEqual(['b2']);
-    // (40,000 − 10,000 − 2,000) ÷ 20 days left (12th–31st) = ₹1,400/day.
-    expect(model.allowance).toEqual({
-      status: 'on_track',
-      perDay: 1_400_00,
-      remainingThisMonth: 28_000_00,
+    // Today's pocket: (40,000 − 10,000 − 2,000) ÷ 20 days left (12th–31st)
+    // = ₹1,400, with nothing spent yet today.
+    expect(model.pocket).toEqual({
+      status: 'open',
+      allowance: 1_400_00,
+      spentToday: 0,
+      left: 1_400_00,
+      overToday: 0,
+      fraction: 1,
       daysRemaining: 20,
     });
-    expect(model.budgetUsedFraction).toBeCloseTo(0.3);
-    expect(model.topCategories).toEqual([
-      { categoryId: 'food', amount: 10_000_00 },
-    ]);
-    expect(model.monthly).toHaveLength(6);
     expect(model.recent.map(t => t.id)).toEqual(['2', '1']);
   });
 
-  it('treats a ₹0 budget as fully used', () => {
+  it('keeps a bill paid today out of today’s spending', () => {
+    // The upcoming bill is marked paid with a spend logged today.
+    const model = buildDashboardModel(
+      {
+        ...data,
+        transactions: [
+          ...data.transactions,
+          {
+            id: 'paid-b2',
+            accountId: 'a',
+            currency: 'INR',
+            kind: 'expense',
+            amount: 2_000_00,
+            categoryId: 'bills',
+            merchant: 'Upcoming bill',
+            occurredAt: '2026-12-12T05:00:00Z',
+          },
+        ],
+        billPayments: [
+          ...data.billPayments,
+          {
+            billId: 'b2',
+            month: '2026-12',
+            transactionId: 'paid-b2',
+            expected: 2_000_00,
+            actual: 2_000_00,
+          },
+        ],
+      },
+      NOW,
+    );
+    expect(model.upcomingBillsTotal).toBe(0);
+    expect(model.pocket).toMatchObject({
+      allowance: 1_400_00,
+      spentToday: 0,
+    });
+  });
+
+  it('asks for a budget rather than showing a pocket with a ₹0 budget', () => {
     const model = buildDashboardModel({ ...data, monthlyBudget: 0 }, NOW);
-    expect(model.budgetUsedFraction).toBe(1);
-    expect(model.allowance.status).toBe('limit_reached');
+    expect(model.pocket).toEqual({ status: 'no_budget', spentToday: 0 });
+  });
+});
+
+describe('homeDateTitle', () => {
+  it('names the IST day in full', () => {
+    expect(homeDateTitle(NOW)).toBe('Saturday, 12 Dec');
+    expect(homeDateTitle('2026-12-01T06:00:00Z')).toBe('Tuesday, 1 Dec');
+  });
+
+  it('turns over at IST midnight, not UTC midnight', () => {
+    // 23:59 IST on 30 Nov, then 00:00 IST on 1 Dec.
+    expect(homeDateTitle('2026-11-30T18:29:00Z')).toBe('Monday, 30 Nov');
+    expect(homeDateTitle('2026-11-30T18:30:00Z')).toBe('Tuesday, 1 Dec');
   });
 });
 
