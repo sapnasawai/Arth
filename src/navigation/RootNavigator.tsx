@@ -11,6 +11,7 @@ import {
   AddExpenseScreen,
   EditExpenseScreen,
 } from '../features/transactions/screens/AddExpenseScreen';
+import { MonthlySummaryScreen } from '../features/insights/screens/MonthlySummaryScreen';
 import { AccountsScreen } from '../features/accounts/screens/AccountsScreen';
 import { EditAccountScreen } from '../features/accounts/screens/EditAccountScreen';
 import { BillsScreen } from '../features/bills/screens/BillsScreen';
@@ -64,6 +65,11 @@ export function RootNavigator() {
           name="EditExpense"
           component={EditExpenseScreen}
           options={{ presentation: 'modal', title: 'Edit spend' }}
+        />
+        <Stack.Screen
+          name="MonthlySummary"
+          component={MonthlySummaryScreen}
+          options={{ title: 'Monthly summary' }}
         />
         <Stack.Screen
           name="Accounts"
