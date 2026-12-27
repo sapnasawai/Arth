@@ -1,6 +1,7 @@
 package com.arth
 
 import android.os.Bundle
+import android.view.WindowManager
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
 import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnabled
@@ -22,12 +23,17 @@ class MainActivity : ReactActivity() {
   override fun createReactActivityDelegate(): ReactActivityDelegate =
       DefaultReactActivityDelegate(this, mainComponentName, fabricEnabled)
 
-  /**
-   * Required by react-native-screens: Android may try to restore screen fragments after the
-   * Activity is recreated (e.g. process death), which crashes without this factory.
-   */
   override fun onCreate(savedInstanceState: Bundle?) {
+    // Required by react-native-screens: Android may try to restore screen fragments after the
+    // Activity is recreated (e.g. process death), which crashes without this factory.
     supportFragmentManager.fragmentFactory = RNScreensFragmentFactory()
     super.onCreate(savedInstanceState)
+    // FLAG_SECURE blocks screenshots and screen recording, and blanks the recent-apps thumbnail,
+    // so balances can't leak from there before the JS privacy cover draws. Release builds only:
+    // debug builds must allow screenshots for device testing (see docs/SECURITY_BASELINE.md).
+    if (!BuildConfig.DEBUG) {
+      window.setFlags(
+          WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+    }
   }
 }

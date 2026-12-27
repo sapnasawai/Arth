@@ -64,13 +64,19 @@ Each new feature PR includes a short "Security impact" section; larger features 
     - (1) It's a UI gate. The database key isn't biometry-bound, so background capture keeps working.
     - (2) Android keys allow 5 s after any device authentication, so opening Arth within 5 s of unlocking the phone doesn't ask again.
     - (3) **iOS enforcement is unverified.** The iOS Simulator doesn't run Face ID or passcode checks for keychain access controls (logs show no LocalAuthentication evaluation on read). It must be tested on a real iPhone before release.
-    - (4) The Android recents thumbnail, and on iOS the app-switcher snapshot of an open sheet, may show content before the JS cover renders. Follow-up: `FLAG_SECURE` and a native iOS overlay window.
-- Blur/hide sensitive content in the app switcher; block screenshots on sensitive screens (Android).
+    - (4) On iOS the app-switcher snapshot of an open sheet may show content before the JS cover renders. Follow-up: a native iOS overlay window. (Android: closed in release builds by `FLAG_SECURE`, below.)
+- Blur/hide sensitive content in the app switcher; block screenshots (Android). **Built 2026-12-27:**
+  - **Android — `FLAG_SECURE` on the whole app window, release builds only** (`MainActivity.onCreate`, `if (!BuildConfig.DEBUG)`). The system then blanks the recent-apps thumbnail and blocks screenshots, screen recording and casting to non-secure displays. It covers every screen, because balances appear almost everywhere, and it's native, so it works before any JavaScript draws.
+  - **Not covered:** native Alert dialogs and the system share sheet are separate windows without the flag, and accessibility services or a rooted device can still read the screen. Keep financial details out of alert text.
+  - **Debug builds are deliberately excluded:** device testing needs screenshots. So a debug build on a phone *does* show content in recents and allows screenshots; never put real data in one (synthetic data only, as always).
+  - **iOS has no equivalent flag.** It relies on the JS privacy cover (`AppLockGate`, shown whenever the app isn't active) for the app-switcher snapshot; see known limit (4). iOS can't block screenshots of the app's own screens.
+  - Users can't take screenshots of Arth in a release build (e.g. to share a budget). Accepted for now; revisit if users ask, e.g. a per-screen exception for non-sensitive screens.
 - No sensitive data in logs, crash reports or analytics events.
 - Release builds: Hermes bytecode, ProGuard/R8 enabled, debug menus off, `android:allowBackup` reviewed.
 - Root/jailbreak detection: warn, don't block (blocking is easily bypassed and hurts real users) — revisit before launch.
 - **Data export (2026-12-26):** export is user-started only (Settings → Your data). It warns that the copy isn't encrypted and goes through the system share sheet (no file is written by Arth). Every CSV cell is escaped against formula injection (`csvCell`), because descriptions can come from other apps' notifications.
 - **Delete all data:** two confirmations. It empties every table, then runs `VACUUM` so deleted rows don't linger in free pages, and clears the native capture queue. The Keystore/Keychain database key is kept; the database is empty.
+- **Preferences (2026-12-27):** theme and "Hide amounts on Home" are rows in the encrypted database's `settings` table, validated on read (unknown values fall back to the defaults). If they can't be read (or before they have been), amounts stay hidden (fail closed). The app and the lock don't wait for them, so a stuck database can't leave a blank screen. With "Hide amounts on Home" on, Home re-masks whenever the app goes to the background, so amounts aren't showing after a relock. "Delete all data" removes them too, so the app returns to System theme and amounts shown. App lock is *not* a preference row: it stays a keychain item (above).
 - Certificate pinning: **deferred decision** — strong protection against MITM but can lock users out if certificates rotate badly. Revisit in Phase 10.
 
 ### API (target OWASP ASVS L2, OWASP API Top 10)

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Alert, Share, View } from 'react-native';
 import { getAppDatabase } from '../../../data/db/appDatabase';
 import { createDataRepository } from '../../../data/repositories/dataRepository';
+import type { ThemePreference } from '../../../data/repositories/preferencesRepository';
 import { appLock } from '../../../data/security/appLock';
 import type { MainTabScreenProps } from '../../../navigation/types';
 import {
@@ -11,7 +12,10 @@ import {
   ListRow,
   Screen,
   SectionHeader,
+  SegmentedControl,
+  SwitchRow,
   Text,
+  type SegmentOption,
   categoryLabel,
   useAppTheme,
 } from '../../../ui';
@@ -25,8 +29,18 @@ import {
   onCapturesChanged,
 } from '../../capture/captureService';
 import { useCaptureAccess } from '../../capture/hooks/useCaptureAccess';
+import { APP_BUILD, APP_NAME, APP_VERSION } from '../appInfo';
+import { usePreferences } from '../hooks/usePreferences';
 
 const dataRepository = createDataRepository(getAppDatabase);
+
+const THEME_OPTIONS: readonly SegmentOption<ThemePreference>[] = [
+  { value: 'system', label: 'System' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+];
+
+const chevron = <Text tone="accent">›</Text>;
 
 interface SettingsViewProps {
   capture: { supported: boolean; granted: boolean; pending: number };
@@ -37,6 +51,13 @@ interface SettingsViewProps {
   onDeleteAll: () => void;
   lockEnabled: boolean;
   onToggleLock: () => void;
+  theme: ThemePreference;
+  onChangeTheme: (theme: ThemePreference) => void;
+  hideAmounts: boolean;
+  onChangeHideAmounts: (hide: boolean) => void;
+  onOpenAccounts: () => void;
+  onOpenBills: () => void;
+  onOpenCategoryRules: () => void;
 }
 
 export function SettingsView({
@@ -48,6 +69,13 @@ export function SettingsView({
   onDeleteAll,
   lockEnabled,
   onToggleLock,
+  theme,
+  onChangeTheme,
+  hideAmounts,
+  onChangeHideAmounts,
+  onOpenAccounts,
+  onOpenBills,
+  onOpenCategoryRules,
 }: SettingsViewProps) {
   const { spacing } = useAppTheme();
   return (
@@ -64,6 +92,20 @@ export function SettingsView({
           variant={lockEnabled ? 'secondary' : 'primary'}
           onPress={onToggleLock}
           testID="toggle-lock"
+        />
+      </Card>
+
+      <SectionHeader title="Appearance" />
+      <Card style={{ gap: spacing.md }}>
+        <Text tone="textMuted">
+          System follows your phone's light or dark setting.
+        </Text>
+        <SegmentedControl
+          options={THEME_OPTIONS}
+          value={theme}
+          onChange={onChangeTheme}
+          accessibilityLabel="Theme"
+          testID="theme"
         />
       </Card>
 
@@ -89,7 +131,7 @@ export function SettingsView({
               }
               onPress={onReviewCaptures}
               accessibilityLabel={`Review captured payments, ${capture.pending} waiting`}
-              trailing={<Text tone="accent">›</Text>}
+              trailing={chevron}
             />
             <Button
               label="Turn off in Android settings"
@@ -113,6 +155,34 @@ export function SettingsView({
         )}
       </Card>
 
+      <SectionHeader title="Money" />
+      <Card>
+        <ListRow
+          title="Accounts"
+          subtitle="Bank, cash, wallet and card balances"
+          onPress={onOpenAccounts}
+          accessibilityLabel="Accounts"
+          trailing={chevron}
+          testID="open-accounts"
+        />
+        <ListRow
+          title="Bills"
+          subtitle="Rent, subscriptions and other monthly bills"
+          onPress={onOpenBills}
+          accessibilityLabel="Bills"
+          trailing={chevron}
+          testID="open-bills"
+        />
+        <ListRow
+          title="Category rules"
+          subtitle="Merchants Arth files under a category for you"
+          onPress={onOpenCategoryRules}
+          accessibilityLabel="Category rules"
+          trailing={chevron}
+          testID="open-category-rules"
+        />
+      </Card>
+
       <SectionHeader title="Your data" />
       <Card style={{ gap: spacing.md }}>
         <Text tone="textMuted">
@@ -134,11 +204,32 @@ export function SettingsView({
       </Card>
 
       <SectionHeader title="Privacy" />
-      <Card>
+      <Card style={{ gap: spacing.md }}>
+        <SwitchRow
+          label="Hide amounts on Home"
+          description="Home hides amounts each time you open or return to Arth. Tap Show amounts to see them."
+          value={hideAmounts}
+          onValueChange={onChangeHideAmounts}
+          testID="hide-amounts-default"
+        />
         <Text tone="textMuted">
           Everything you enter stays on this phone, in an encrypted database.
           Arth has no account, server or analytics, and your data is excluded
           from backups and phone-to-phone transfer.
+        </Text>
+      </Card>
+
+      <SectionHeader title="About" />
+      <Card style={{ gap: spacing.sm }}>
+        <ListRow
+          title={APP_NAME}
+          subtitle={`Version ${APP_VERSION} (${APP_BUILD})`}
+          accessibilityLabel={`${APP_NAME}, version ${APP_VERSION}, build ${APP_BUILD}`}
+          testID="about-version"
+        />
+        <Text variant="caption" tone="textMuted">
+          Arth is built with open-source software. Each library's licence is
+          included with its source code.
         </Text>
       </Card>
     </Screen>
@@ -203,10 +294,15 @@ function confirmDeleteAll(onDeleted: () => void) {
   );
 }
 
+function alertNotSaved() {
+  Alert.alert("Couldn't save that setting", 'Please try again.');
+}
+
 export function SettingsScreen({ navigation }: MainTabScreenProps<'Settings'>) {
   const { supported, granted } = useCaptureAccess();
   const [pending, setPending] = useState(0);
   const [lockEnabled, setLockEnabled] = useState(false);
+  const { preferences, setTheme, setHideAmounts, reload } = usePreferences();
   useFocusEffect(
     useCallback(() => {
       appLock
@@ -254,9 +350,22 @@ export function SettingsScreen({ navigation }: MainTabScreenProps<'Settings'>) {
       onReviewCaptures={() => navigation.navigate('ReviewCaptures')}
       onOpenAccessSettings={() => openAccessSettings()}
       onExport={confirmExport}
-      onDeleteAll={() => confirmDeleteAll(() => navigation.navigate('Home'))}
+      onDeleteAll={() =>
+        confirmDeleteAll(() => {
+          // Preferences were deleted too: go back to the defaults on screen.
+          reload();
+          navigation.navigate('Home');
+        })
+      }
       lockEnabled={lockEnabled}
       onToggleLock={toggleLock}
+      theme={preferences.theme}
+      onChangeTheme={theme => setTheme(theme).catch(alertNotSaved)}
+      hideAmounts={preferences.hideAmounts}
+      onChangeHideAmounts={hide => setHideAmounts(hide).catch(alertNotSaved)}
+      onOpenAccounts={() => navigation.navigate('Accounts')}
+      onOpenBills={() => navigation.navigate('Bills')}
+      onOpenCategoryRules={() => navigation.navigate('CategoryRules')}
     />
   );
 }

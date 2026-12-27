@@ -1,6 +1,12 @@
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import {
+  ActivityIndicator,
+  AppState,
+  Pressable,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { istHour } from '../../../core/dates';
 import type { MainTabScreenProps } from '../../../navigation/types';
 import { Screen, Text, useAppTheme } from '../../../ui';
@@ -20,6 +26,7 @@ import { MonthlyOverviewCard } from '../components/MonthlyOverviewCard';
 import { RecentTransactionsCard } from '../components/RecentTransactionsCard';
 import { InsightsCard } from '../../insights/components/InsightsCard';
 import { useDashboard } from '../hooks/useDashboard';
+import { usePreferences } from '../../settings/hooks/usePreferences';
 
 // Created once at module level so the hook's dependencies stay stable.
 const localRepository = createLocalDashboardRepository(getAppDatabase);
@@ -44,6 +51,8 @@ interface DashboardViewProps {
   /** Captured payments waiting for review (ADR 0006); 0 hides the prompt. */
   pendingCaptures?: number;
   onReviewCaptures?: () => void;
+  /** Settings → "Hide amounts on Home": start with amounts masked. */
+  hideAmountsByDefault?: boolean;
 }
 
 /** The dashboard without navigation wiring, so tests can render it directly. */
@@ -57,6 +66,7 @@ export function DashboardView({
   refreshKey = 0,
   pendingCaptures = 0,
   onReviewCaptures,
+  hideAmountsByDefault = false,
 }: DashboardViewProps) {
   const { state, reload, refresh } = useDashboard(repository, getNow);
   useEffect(() => {
@@ -64,7 +74,27 @@ export function DashboardView({
       refresh();
     }
   }, [refreshKey, refresh]);
-  const [hidden, setHidden] = useState(false);
+  const [hidden, setHidden] = useState(hideAmountsByDefault);
+  // Changing the preference in Settings applies to Home straight away.
+  const [defaultSeen, setDefaultSeen] = useState(hideAmountsByDefault);
+  if (defaultSeen !== hideAmountsByDefault) {
+    setDefaultSeen(hideAmountsByDefault);
+    setHidden(hideAmountsByDefault);
+  }
+  // With the preference on, leaving the app masks Home again, so amounts
+  // aren't showing when it's next opened or unlocked (Home stays mounted
+  // behind the lock). Only ever hides; never reveals.
+  useEffect(() => {
+    if (!hideAmountsByDefault) {
+      return;
+    }
+    const subscription = AppState.addEventListener('change', next => {
+      if (next === 'background') {
+        setHidden(true);
+      }
+    });
+    return () => subscription.remove();
+  }, [hideAmountsByDefault]);
   const { colors, spacing } = useAppTheme();
 
   if (state.status === 'loading') {
@@ -176,6 +206,7 @@ export function DashboardScreen({ navigation }: MainTabScreenProps<'Home'>) {
   const [refreshKey, setRefreshKey] = useState(0);
   const [pendingCaptures, setPendingCaptures] = useState(0);
   const focusedBefore = useRef(false);
+  const { preferences } = usePreferences();
   const countCaptures = useCallback(() => {
     captureRepository
       .countPending()
@@ -213,6 +244,7 @@ export function DashboardScreen({ navigation }: MainTabScreenProps<'Home'>) {
       refreshKey={refreshKey}
       pendingCaptures={pendingCaptures}
       onReviewCaptures={() => navigation.navigate('ReviewCaptures')}
+      hideAmountsByDefault={preferences.hideAmounts}
     />
   );
 }

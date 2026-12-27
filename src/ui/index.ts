@@ -17,4 +17,9 @@ export { ProgressBar } from './primitives/ProgressBar';
 export { Screen } from './primitives/Screen';
 export { SectionHeader } from './primitives/SectionHeader';
 export { Text, type TextTone } from './primitives/Text';
+export {
+  SegmentedControl,
+  type SegmentOption,
+} from './primitives/SegmentedControl';
+export { SwitchRow } from './primitives/SwitchRow';
 export { Toggle } from './primitives/Toggle';

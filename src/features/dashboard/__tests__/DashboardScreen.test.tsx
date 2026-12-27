@@ -3,7 +3,7 @@
  */
 
 import ReactTestRenderer from 'react-test-renderer';
-import { Text } from 'react-native';
+import { AppState, Text } from 'react-native';
 import { ThemeProvider } from '../../../ui';
 import type {
   DashboardData,
@@ -193,5 +193,89 @@ describe('DashboardView — no monthly budget yet', () => {
     expect(text).toContain('Set a monthly budget');
     expect(text).not.toContain('Monthly budget used up');
     expect(text).not.toContain('Over by');
+  });
+});
+
+describe('DashboardView — "Hide amounts on Home" preference', () => {
+  it('starts masked when the preference is on, and follows changes to it', async () => {
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    const view = (hideAmountsByDefault: boolean) => (
+      <ThemeProvider scheme="light">
+        <DashboardView
+          repository={resolved}
+          getNow={getNow}
+          onSeeAllTransactions={jest.fn()}
+          hideAmountsByDefault={hideAmountsByDefault}
+        />
+      </ThemeProvider>
+    );
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(view(true));
+    });
+    expect(allText(renderer)).toContain('Show amounts');
+    expect(allText(renderer)).not.toMatch(/₹\d/);
+
+    await ReactTestRenderer.act(async () => renderer.update(view(false)));
+    expect(allText(renderer)).toMatch(/₹\d/);
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+});
+
+describe('DashboardView — re-masking when the app goes to the background', () => {
+  type Listener = (state: string) => void;
+  let listeners: Listener[] = [];
+  beforeEach(() => {
+    listeners = [];
+    jest.spyOn(AppState, 'addEventListener').mockImplementation(((
+      _: string,
+      fn: Listener,
+    ) => {
+      listeners.push(fn);
+      return {
+        remove: () => {
+          listeners = listeners.filter(l => l !== fn);
+        },
+      };
+    }) as never);
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  async function showThenBackground(hideAmountsByDefault: boolean) {
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <ThemeProvider scheme="light">
+          <DashboardView
+            repository={resolved}
+            getNow={getNow}
+            onSeeAllTransactions={jest.fn()}
+            hideAmountsByDefault={hideAmountsByDefault}
+          />
+        </ThemeProvider>,
+      );
+    });
+    if (hideAmountsByDefault) {
+      // The user reveals amounts for now.
+      await ReactTestRenderer.act(async () => {
+        byTestId(renderer, 'toggle-amounts').props.onPress();
+      });
+    }
+    expect(allText(renderer)).toMatch(/₹\d/);
+    await ReactTestRenderer.act(async () => {
+      listeners.forEach(fn => fn('background'));
+    });
+    return renderer;
+  }
+
+  it('hides amounts again when the preference is on', async () => {
+    const renderer = await showThenBackground(true);
+    expect(allText(renderer)).not.toMatch(/₹\d/);
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+
+  it('leaves Home alone when the preference is off', async () => {
+    const renderer = await showThenBackground(false);
+    expect(allText(renderer)).toMatch(/₹\d/);
+    await ReactTestRenderer.act(async () => renderer.unmount());
   });
 });
