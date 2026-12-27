@@ -227,3 +227,15 @@ export function cardToPay(accounts: readonly Account[]): Account | null {
     .sort((a, b) => b.balance - a.balance || a.name.localeCompare(b.name));
   return owing[0] ?? null;
 }
+
+const CARD_BILL_WORDS = /card bill|credit card|card payment/i;
+
+/**
+ * True when a spend's description or a bill's name sounds like paying a
+ * credit-card bill. The card's spends were already counted when they were
+ * made, so recording the payment as a spend counts them twice: it should be
+ * a transfer ("Pay card bill"). A soft hint only, never a block.
+ */
+export function looksLikeCardBillPayment(text: string): boolean {
+  return CARD_BILL_WORDS.test(text);
+}

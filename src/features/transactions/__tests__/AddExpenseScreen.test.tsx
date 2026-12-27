@@ -684,6 +684,16 @@ describe('AddExpenseView: income', () => {
     );
   });
 
+  it('warns, without blocking, when a spend sounds like a card-bill payment', async () => {
+    const { type, has, saveButton } = await render(fakeRepo());
+    await type('amount-input', '5000');
+    await type('note-input', 'Test Bank card bill');
+    expect(has('card-bill-warning')).toBe(true);
+    expect(saveButton().props.disabled).toBe(false);
+    await type('note-input', 'Test Cafe');
+    expect(has('card-bill-warning')).toBe(false);
+  });
+
   it('warns, without blocking, when the source sounds like a transfer', async () => {
     const repo = fakeRepo();
     const { press, chip, type, saveButton, has } = await render(repo);

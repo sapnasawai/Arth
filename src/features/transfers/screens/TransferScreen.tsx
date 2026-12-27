@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -94,6 +94,9 @@ export function TransferView({
   const [toId, setToId] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
+  // State updates are async, so two quick taps could both see saving=false
+  // and record the transfer twice. A ref changes immediately.
+  const savingRef = useRef(false);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -115,8 +118,12 @@ export function TransferView({
           return;
         }
         const card = payCard ? cardToPay(accounts) : null;
-        const assets = accounts.filter(a => a.kind !== 'credit_card');
-        const from = assets[0] ?? accounts.find(a => a.id !== card?.id);
+        // Bank first (where card bills and ATM withdrawals usually come
+        // from), then any other non-card account.
+        const from =
+          accounts.find(a => a.kind === 'bank') ??
+          accounts.find(a => a.kind !== 'credit_card') ??
+          accounts.find(a => a.id !== card?.id);
         setFromId(from?.id ?? null);
         if (card) {
           setToId(card.id);
@@ -178,15 +185,24 @@ export function TransferView({
     !saving;
 
   function pickFrom(id: string) {
-    setFromId(id);
-    // Never the same account on both sides.
+    // Never the same account on both sides: picking the current To as From
+    // swaps them (or takes the first other account), so Move stays usable.
     if (id === toId) {
-      setToId(null);
+      setToId(
+        fromId && fromId !== id
+          ? fromId
+          : accounts.find(a => a.id !== id)?.id ?? null,
+      );
     }
+    setFromId(id);
     Keyboard.dismiss();
   }
 
   async function run(action: () => Promise<unknown>) {
+    if (savingRef.current) {
+      return;
+    }
+    savingRef.current = true;
     setSaving(true);
     setFailed(false);
     try {
@@ -194,6 +210,7 @@ export function TransferView({
       onDone();
     } catch {
       // Not logged: the error could carry account names or amounts.
+      savingRef.current = false;
       setFailed(true);
       setSaving(false);
     }
@@ -334,9 +351,10 @@ export function TransferView({
               ))}
           </View>
           {to?.kind === 'credit_card' ? (
-            <Text variant="caption" tone="textMuted">
-              Paying a card bill lowers what you owe on {to.name}. It isn't
-              counted as spending again.
+            <Text variant="caption" tone="textMuted" testID="card-due-estimate">
+              Arth's estimate of what you owe on {to.name}:{' '}
+              {inr(Math.max(0, to.balance))}, based on what you've logged.
+              Paying lowers it, and isn't counted as spending again.
             </Text>
           ) : null}
         </View>

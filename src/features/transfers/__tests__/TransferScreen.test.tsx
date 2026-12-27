@@ -152,7 +152,7 @@ describe('TransferView', () => {
     expect(onDone).toHaveBeenCalled();
   });
 
-  it('never offers the From account as To, and clears To when it would match', async () => {
+  it('never offers the From account as To, and swaps when From takes To', async () => {
     const ui = await mount(
       <TransferView repository={fakeRepo()} onDone={jest.fn()} />,
     );
@@ -160,12 +160,59 @@ describe('TransferView', () => {
     await ui.act(() => ui.chip('To', 'Cash').press());
     await ui.act(() => ui.chip('From', 'Cash').press());
     expect(ui.chips('To').map(c => c.label)).not.toContain('Cash');
-    expect(ui.chips('To').some(c => c.selected)).toBe(false);
+    // The old From becomes To, so Move stays usable without re-picking.
+    expect(ui.chip('To', 'Test Savings').selected).toBe(true);
     await ui.act(() => ui.byTestId('transfer-amount').props.onChangeText('10'));
     expect(
       ui.r.root.find(n => n.props.testID === 'save-transfer' && n.props.onPress)
         .props.disabled,
-    ).toBe(true);
+    ).toBe(false);
+  });
+
+  it('"Pay card bill" takes From from a bank first, then any non-card account', async () => {
+    const [bank, cash, card] = ACCOUNTS;
+    const withBank = await mount(
+      <TransferView
+        repository={fakeRepo([cash, card, bank])}
+        onDone={jest.fn()}
+        payCard
+      />,
+    );
+    expect(withBank.chip('From', 'Test Savings').selected).toBe(true);
+    await ReactTestRenderer.act(async () => mounted?.unmount());
+    const noBank = await mount(
+      <TransferView
+        repository={fakeRepo([card, cash])}
+        onDone={jest.fn()}
+        payCard
+      />,
+    );
+    expect(noBank.chip('From', 'Cash').selected).toBe(true);
+    expect(noBank.chip('To', 'Test Card').selected).toBe(true);
+  });
+
+  it('saves once, however fast Save is tapped twice', async () => {
+    const repo = fakeRepo();
+    let finish!: () => void;
+    repo.addTransfer.mockImplementationOnce(
+      () =>
+        new Promise<Transfer>(resolve => {
+          finish = () => resolve(EXISTING);
+        }),
+    );
+    const ui = await mount(
+      <TransferView repository={repo} onDone={jest.fn()} />,
+    );
+    await ui.act(() => ui.byTestId('transfer-amount').props.onChangeText('10'));
+    await ui.act(() => ui.chip('To', 'Cash').press());
+    const save = ui.byTestId('save-transfer').props.onPress;
+    // Same render, so the second tap still sees the button enabled.
+    await ui.act(() => {
+      save();
+      save();
+    });
+    await ui.act(() => finish());
+    expect(repo.addTransfer).toHaveBeenCalledTimes(1);
   });
 
   it('"Pay card bill" preselects the card owing the most and its full due', async () => {
@@ -180,7 +227,10 @@ describe('TransferView', () => {
     );
     expect(ui.chip('To', 'Test Card').selected).toBe(true);
     expect(ui.byTestId('transfer-amount').props.value).toBe('12345.50');
-    expect(ui.text()).toContain('lowers what you owe on Test Card');
+    // Labelled as Arth's estimate, not a statement balance (§6).
+    expect(ui.text()).toContain(
+      "Arth's estimate of what you owe on Test Card: ₹12,345.50",
+    );
     await ui.act(() => ui.byTestId('save-transfer').props.onPress());
     expect(repo.addTransfer).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -250,10 +300,15 @@ describe('TransferView', () => {
       occurredAt: EXISTING.occurredAt,
     });
 
+    // After a save the screen closes; open it again to delete.
+    await ReactTestRenderer.act(async () => mounted?.unmount());
+    const again = await mount(
+      <TransferView repository={repo} onDone={onDone} transferId="x1" />,
+    );
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-    await ui.act(() => ui.byTestId('delete-transfer').props.onPress());
+    await again.act(() => again.byTestId('delete-transfer').props.onPress());
     const buttons = alert.mock.calls[0][2] ?? [];
-    await ui.act(() => buttons.find(b => b.text === 'Delete')?.onPress?.());
+    await again.act(() => buttons.find(b => b.text === 'Delete')?.onPress?.());
     expect(repo.deleteTransfer).toHaveBeenCalledWith('x1');
     alert.mockRestore();
   });

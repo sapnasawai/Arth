@@ -5,6 +5,7 @@ import {
   assertValidTransfer,
   balanceDelta,
   cardToPay,
+  looksLikeCardBillPayment,
   normaliseTransferNote,
   transferEffects,
   transferNoteProblem,
@@ -97,6 +98,7 @@ describe('applyTransfer: what Home shows', () => {
     expect(summariseBalances(after)).toEqual({
       available: before.available - 12_000_00,
       creditCardDue: before.creditCardDue - 12_000_00,
+      creditCardCredit: 0,
     });
   });
 
@@ -117,6 +119,7 @@ describe('applyTransfer: what Home shows', () => {
     expect(summariseBalances(after)).toEqual({
       available: before.available + 1_000_00,
       creditCardDue: before.creditCardDue + 1_000_00,
+      creditCardCredit: 0,
     });
   });
 
@@ -137,6 +140,11 @@ describe('applyTransfer: what Home shows', () => {
   it('overpaying a card leaves a credit (negative amount owed)', () => {
     const after = applyTransfer(ACCOUNTS, move('bank', 'card2', 3_500_00));
     expect(balances(after).card2).toBe(-500_00);
+    // The credit is shown apart and doesn't hide the other card's due.
+    expect(summariseBalances(after)).toMatchObject({
+      creditCardDue: 12_000_00,
+      creditCardCredit: 500_00,
+    });
   });
 
   it('moving more than a balance holds is allowed (balances are estimates)', () => {
@@ -258,5 +266,28 @@ describe('cardToPay', () => {
         account('a', 'credit_card', 100),
       ])?.id,
     ).toBe('a');
+  });
+});
+
+describe('looksLikeCardBillPayment', () => {
+  it.each([
+    'Test Bank card bill',
+    'CREDIT CARD',
+    'Card payment',
+    'credit card bill Dec',
+  ])('flags %p', text => expect(looksLikeCardBillPayment(text)).toBe(true));
+  it.each(['Test Cafe', 'Card shop', 'Rent', 'Gift card'])('ignores %p', text =>
+    expect(looksLikeCardBillPayment(text)).toBe(false),
+  );
+});
+
+describe('cardToPay and Home agree', () => {
+  it('a card in credit is never picked and never hides another card’s due', () => {
+    const accounts = [
+      account('a', 'credit_card', 2_000_00),
+      account('b', 'credit_card', -3_000_00),
+    ];
+    expect(cardToPay(accounts)?.id).toBe('a');
+    expect(summariseBalances(accounts).creditCardDue).toBe(2_000_00);
   });
 });

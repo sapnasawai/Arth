@@ -26,6 +26,7 @@ import {
   type Account,
   type CategoryId,
 } from '../../../core/types';
+import { looksLikeCardBillPayment } from '../../../core/transfers';
 import { getAppDatabase } from '../../../data/db/appDatabase';
 import type { CategoryRuleRepository } from '../../../data/repositories/categoryRuleRepository';
 import {
@@ -473,6 +474,19 @@ export function AddExpenseView({
             testID="note-input"
           />
         )}
+        {!isIncome && looksLikeCardBillPayment(note) ? (
+          // F1: the card's spends were counted when made; a nudge, not a block.
+          <Text
+            variant="caption"
+            tone="warning"
+            accessibilityLiveRegion="polite"
+            testID="card-bill-warning"
+          >
+            Paying a credit card bill? That isn't a new spend: what you bought
+            on the card already counts. Use Pay card bill (Move money in
+            Accounts) instead.
+          </Text>
+        ) : null}
 
         {isIncome ? null : (
           <AlwaysUseToggle
