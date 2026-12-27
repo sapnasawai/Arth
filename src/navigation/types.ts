@@ -23,6 +23,8 @@ export type RootStackParamList = {
   EditExpense: { transactionId: string };
   /** No category: the overall monthly budget. */
   EditBudget: { categoryId?: CategoryId };
+  CaptureSetup: undefined;
+  ReviewCaptures: undefined;
 };
 
 export type RootStackScreenProps<T extends keyof RootStackParamList> =

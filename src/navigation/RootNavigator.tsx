@@ -12,6 +12,8 @@ import {
   EditExpenseScreen,
 } from '../features/transactions/screens/AddExpenseScreen';
 import { EditBudgetScreen } from '../features/budgets/screens/EditBudgetScreen';
+import { CaptureSetupScreen } from '../features/capture/screens/CaptureSetupScreen';
+import { ReviewCapturesScreen } from '../features/capture/screens/ReviewCapturesScreen';
 import { MainTabs } from './MainTabs';
 import type { RootStackParamList } from './types';
 
@@ -62,6 +64,16 @@ export function RootNavigator() {
           name="EditBudget"
           component={EditBudgetScreen}
           options={{ presentation: 'modal', title: 'Budget' }}
+        />
+        <Stack.Screen
+          name="CaptureSetup"
+          component={CaptureSetupScreen}
+          options={{ presentation: 'modal', title: 'Automatic capture' }}
+        />
+        <Stack.Screen
+          name="ReviewCaptures"
+          component={ReviewCapturesScreen}
+          options={{ title: 'Review payments' }}
         />
       </Stack.Navigator>
     </NavigationContainer>
