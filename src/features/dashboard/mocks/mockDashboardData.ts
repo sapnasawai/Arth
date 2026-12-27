@@ -1,6 +1,10 @@
 import { recentMonthKeys, toIstDate } from '../../../core/dates';
 import type { CategoryId, Paise, Transaction } from '../../../core/types';
-import type { DashboardData, RecurringBill } from '../api/DashboardRepository';
+import type {
+  BillPayment,
+  DashboardData,
+  RecurringBill,
+} from '../api/DashboardRepository';
 
 // SYNTHETIC DATA ONLY. Names are deliberately generic and account numbers are
 // masked placeholders; never replace these with real merchants or statements.
@@ -78,6 +82,7 @@ export function buildMockDashboardData(now: string): DashboardData {
   const today = toIstDate(now);
   const months = recentMonthKeys(now, 6);
   const transactions: Transaction[] = [];
+  const billPayments: BillPayment[] = [];
   let id = 0;
   const nextId = () => `mock-${++id}`;
 
@@ -103,12 +108,23 @@ export function buildMockDashboardData(now: string): DashboardData {
       source: 'Test Employer Pvt Ltd',
     });
     for (const bill of MOCK_BILLS) {
+      const before = transactions.length;
       add(bill.dueDay, {
         kind: 'expense',
         amount: bill.amount,
         categoryId: bill.categoryId,
         merchant: bill.name,
       });
+      // Bills paid this month are marked paid, as a user would (F2).
+      if (isCurrent && transactions.length > before) {
+        billPayments.push({
+          billId: bill.id,
+          month,
+          transactionId: transactions[transactions.length - 1].id,
+          expected: bill.amount,
+          actual: bill.amount,
+        });
+      }
     }
     for (let day = 2; day <= 28; day += 2) {
       const categories = Object.keys(MERCHANTS) as (keyof typeof MERCHANTS)[];
@@ -165,5 +181,6 @@ export function buildMockDashboardData(now: string): DashboardData {
     transactions,
     monthlyBudget: rupees(45_000),
     recurringBills: MOCK_BILLS,
+    billPayments,
   };
 }
