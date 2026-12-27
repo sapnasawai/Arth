@@ -5,7 +5,7 @@ import type {
   TransactionFilter,
 } from '../../../core/transactionFilters';
 import type { CategoryId, MonthKey } from '../../../core/types';
-import { Chip, categoryColor, categoryLabel, useAppTheme } from '../../../ui';
+import { Chip, categoryIcon, categoryLabel, useAppTheme } from '../../../ui';
 
 interface TransactionFiltersProps {
   filter: TransactionFilter;
@@ -109,7 +109,7 @@ export function TransactionFilters({
             <Chip
               key={id}
               label={categoryLabel(id)}
-              dotColor={categoryColor(id)}
+              icon={categoryIcon(id)}
               selected={kind.categoryId === id}
               onPress={() => setKind({ kind: 'spends', categoryId: id })}
             />

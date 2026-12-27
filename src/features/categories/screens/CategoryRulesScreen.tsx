@@ -10,10 +10,11 @@ import type { CategoryRule } from '../../../core/categoryRules';
 import type { CategoryRuleRepository } from '../../../data/repositories/categoryRuleRepository';
 import type { RootStackScreenProps } from '../../../navigation/types';
 import {
-  Card,
+  ListRow,
+  ListSection,
   Screen,
   Text,
-  categoryColor,
+  categoryIcon,
   categoryLabel,
   useAppTheme,
 } from '../../../ui';
@@ -111,41 +112,31 @@ export function CategoryRulesView({ repository }: CategoryRulesViewProps) {
           </Text>
         </View>
       ) : (
-        <Card style={{ gap: spacing.xs }}>
+        <ListSection title="Your rules" separatorInset="leading">
           {state.rules.map(rule => (
-            <View
-              key={rule.merchantKey}
-              style={[
-                styles.row,
-                { gap: spacing.md, paddingVertical: spacing.sm },
-              ]}
-            >
-              <View
-                accessible
-                accessibilityLabel={`${rule.merchantName}: ${categoryLabel(
-                  rule.categoryId,
-                )}`}
-                style={styles.flex}
-              >
-                <Text numberOfLines={1}>{rule.merchantName}</Text>
-                <View style={[styles.row, { gap: spacing.xs }]}>
-                  <View
-                    style={[
-                      styles.dot,
-                      { backgroundColor: categoryColor(rule.categoryId) },
-                    ]}
-                  />
-                  <Text variant="caption" tone="textMuted">
-                    {categoryLabel(rule.categoryId)}
-                  </Text>
-                </View>
+            <View key={rule.merchantKey} style={styles.row}>
+              {/* The rule is read as one item; Delete stays its own button
+                  (a button inside a grouped element can't be reached). */}
+              <View style={styles.flex}>
+                <ListRow
+                  icon={categoryIcon(rule.categoryId)}
+                  title={rule.merchantName}
+                  subtitle={categoryLabel(rule.categoryId)}
+                  accessibilityLabel={`${rule.merchantName}: ${categoryLabel(
+                    rule.categoryId,
+                  )}`}
+                />
               </View>
               <Pressable
                 onPress={() => confirmDelete(rule)}
                 accessibilityRole="button"
                 accessibilityLabel={`Delete rule for ${rule.merchantName}`}
-                hitSlop={8}
                 testID={`delete-rule-${rule.merchantKey}`}
+                style={({ pressed }) => [
+                  styles.delete,
+                  { paddingRight: spacing.lg, paddingLeft: spacing.sm },
+                  pressed && styles.pressed,
+                ]}
               >
                 <Text variant="label" tone="negative">
                   Delete
@@ -153,7 +144,7 @@ export function CategoryRulesView({ repository }: CategoryRulesViewProps) {
               </Pressable>
             </View>
           ))}
-        </Card>
+        </ListSection>
       )}
     </Screen>
   );
@@ -174,5 +165,6 @@ const styles = StyleSheet.create({
   },
   row: { flexDirection: 'row', alignItems: 'center' },
   flex: { flex: 1 },
-  dot: { width: 8, height: 8, borderRadius: 4 },
+  delete: { minHeight: 48, justifyContent: 'center' },
+  pressed: { opacity: 0.6 },
 });

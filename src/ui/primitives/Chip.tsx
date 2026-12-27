@@ -1,4 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
+import { Icon } from '../icons/Icon';
+import type { IconName } from '../icons/iconPaths';
 import { useAppTheme } from '../theme/ThemeProvider';
 import { Text } from './Text';
 
@@ -8,6 +10,8 @@ interface ChipProps {
   onPress: () => void;
   /** Optional colour dot, e.g. a category colour. */
   dotColor?: string;
+  /** Optional leading icon, e.g. a category's symbol. Decorative. */
+  icon?: IconName;
   /** Spoken instead of `label` when the visible text is abbreviated. */
   accessibilityLabel?: string;
   testID?: string;
@@ -19,6 +23,7 @@ export function Chip({
   selected,
   onPress,
   dotColor,
+  icon,
   accessibilityLabel,
   testID,
 }: ChipProps) {
@@ -37,11 +42,16 @@ export function Chip({
           borderRadius: radii.pill,
           paddingHorizontal: spacing.md,
           gap: spacing.xs,
-          backgroundColor: selected ? colors.accentMuted : colors.surface,
+          // Selected is a solid jade pill, so the choice reads at a glance
+          // (and not by colour alone: radio state is announced too).
+          backgroundColor: selected ? colors.accent : colors.surface,
           borderColor: selected ? colors.accent : colors.border,
         },
       ]}
     >
+      {icon ? (
+        <Icon name={icon} size={16} tone={selected ? 'onAccent' : 'accent'} />
+      ) : null}
       {dotColor ? (
         <View style={[styles.dot, { backgroundColor: dotColor }]} />
       ) : null}
@@ -50,7 +60,7 @@ export function Chip({
           measured and lose its last word (see SectionHeader). */}
       <Text
         variant="label"
-        tone={selected ? 'accent' : 'text'}
+        tone={selected ? 'onAccent' : 'text'}
         style={styles.label}
       >
         {label}

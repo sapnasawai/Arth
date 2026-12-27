@@ -5,6 +5,8 @@
 import ReactTestRenderer from 'react-test-renderer';
 import { StyleSheet, Switch, Text as RNText, View } from 'react-native';
 import {
+  Button,
+  Chip,
   IconTile,
   ListGroupItem,
   ListRow,
@@ -220,5 +222,35 @@ describe('categoryIcon', () => {
     ] as const) {
       expect(iconPaths[categoryIcon(id)]).toBeDefined();
     }
+  });
+});
+
+describe('Chip (Pocket)', () => {
+  it('shows an icon and a solid selected state', async () => {
+    const r = await render(
+      <Chip label="Food & dining" icon="coffee" selected onPress={jest.fn()} />,
+    );
+    expect(r.root.findByType(Icon).props).toMatchObject({
+      name: 'coffee',
+      tone: 'onAccent',
+    });
+    const pill = r.root.find(
+      n => n.props.accessibilityRole === 'radio' && n.type === View,
+    );
+    expect(StyleSheet.flatten(pill.props.style).backgroundColor).toBe(
+      lightColors.accent,
+    );
+  });
+});
+
+describe('Button compact', () => {
+  it('sizes to its label but keeps a 48pt target', async () => {
+    const r = await render(
+      <Button compact label="Mark paid" onPress={jest.fn()} testID="b" />,
+    );
+    const host = r.root.find(n => n.props.testID === 'b' && n.type === View);
+    const style = StyleSheet.flatten(host.props.style);
+    expect(style.alignSelf).toBe('flex-start');
+    expect(style.minHeight).toBe(48);
   });
 });

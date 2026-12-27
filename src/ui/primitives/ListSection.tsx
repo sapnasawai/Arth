@@ -107,6 +107,11 @@ interface ListSectionProps {
   /** Explanatory text under the group. */
   footer?: string;
   footerTestID?: string;
+  /**
+   * Where separators start. By default each follows the row above: past its
+   * icon if it has one, else at the text edge. Set it for custom children.
+   */
+  separatorInset?: SeparatorInset;
   children: ReactNode;
   testID?: string;
 }
@@ -120,6 +125,7 @@ export function ListSection({
   title,
   footer,
   footerTestID,
+  separatorInset,
   children,
   testID,
 }: ListSectionProps) {
@@ -152,7 +158,9 @@ export function ListSection({
             {items.map((item, index) => (
               <View key={item.key ?? index}>
                 {index > 0 ? (
-                  <ListSeparator inset={insetAfter(items[index - 1])} />
+                  <ListSeparator
+                    inset={separatorInset ?? insetAfter(items[index - 1])}
+                  />
                 ) : null}
                 {item}
               </View>
