@@ -3,6 +3,7 @@
 export { ThemeProvider, useAppTheme } from './theme/ThemeProvider';
 export { chartPalette } from './theme/tokens';
 export { categoryColor, categoryLabel, incomeColor } from './categoryMeta';
+export { categoryIcon, INCOME_ICON } from './categoryIcon';
 export { Button } from './primitives/Button';
 export { Icon, type IconProps, type IconSize } from './icons/Icon';
 export type { IconName } from './icons/iconPaths';
@@ -17,7 +18,22 @@ export { AmountText } from './primitives/AmountText';
 export { BarChart, type BarDatum } from './primitives/BarChart';
 export { Card } from './primitives/Card';
 export { HorizontalBar } from './primitives/HorizontalBar';
-export { ListRow } from './primitives/ListRow';
+export {
+  ListRow,
+  type ListRowProps,
+  type ListRowToggle,
+} from './primitives/ListRow';
+export {
+  ListGroupItem,
+  ListSection,
+  ListSectionItem,
+  ListSeparator,
+} from './primitives/ListSection';
+export {
+  ICON_TILE_SIZE,
+  IconTile,
+  type IconTileTone,
+} from './primitives/IconTile';
 export { Monogram } from './primitives/Monogram';
 export { ProgressBar } from './primitives/ProgressBar';
 export { Screen } from './primitives/Screen';
