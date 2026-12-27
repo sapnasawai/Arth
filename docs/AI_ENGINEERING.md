@@ -74,9 +74,23 @@ The vendored UI, animation and accessibility skills are listed in `.claude/skill
 
 Agents are read-only: their `tools` list has no Edit, Write or Bash, so they can only read and report. They don't merge or deploy.
 
-### GitHub automation (later, optional)
-- Claude review on PRs via GitHub Action — costs API usage; evaluate after Phase 4.
+### GitHub automation
+- ✅ Risk gate and controlled auto-merge for low-risk PRs (`ENGINEERING_WORKFLOW.md` §4).
+- Later: a Claude review on PRs via GitHub Action. It costs API usage and needs an API key added by the owner. Until then, review runs locally through the reviewer agents.
 - Dependabot PRs summarised by Claude.
+
+### Orchestration: a coordinator with parallel agents (since 2026-12-27)
+
+How several agents build at once without colliding:
+
+1. **Coordinator** (the main Claude session) keeps the task board (`docs/TASKS.md`), splits the work, writes each agent's brief, and owns the **shared files**: navigation, migration numbering, `STATUS.md`. It also merges branches together for integration, runs device QA (there is one emulator, so device runs happen one at a time), and runs the reviewers.
+2. **Implementation agents**, one per task, each in its **own git worktree and branch**, with an explicit list of the files they own and the files they must not touch. They write code and tests, run every check, push, and open a **draft** PR. They never start Metro or use a device.
+3. **Reviewers**: `financial-reviewer` for money logic, `security-reviewer` for security, and a fresh-context code reviewer that never saw the implementation.
+4. **GitHub** is the final gate: required checks plus the risk gate. Nothing merges without passing them. High-risk changes need the owner.
+
+A good agent brief states: the goal; the base branch and worktree; the files owned and forbidden; the rules (paise, IST, no dependencies, design system, accessibility); the checks to run; how to commit and open the PR; and what to report back, including what it couldn't verify.
+
+**Integration branch:** when many PRs wait for the owner, the coordinator can merge them into `integration/<name>` so new work builds on all of it. PRs built on it target that branch as drafts, then are rebased and retargeted to `main` once their parents merge. Nobody ever merges into the integration branch.
 
 ## 3. Standard working loop
 

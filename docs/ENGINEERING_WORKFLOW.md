@@ -37,13 +37,27 @@ Every PR:
 4. Gets a review — from you, plus an automated Claude review as a second pair of eyes (never a replacement for your own understanding).
 5. Is **squash-merged** so `main` has one clean commit per change.
 
-## 4. Branch protection on `main` (to set up in Phase 0)
+## 4. Branch protection on `main` (applied 2026-12-27)
 
-- Require a PR before merging (no direct pushes — including by admins).
-- Require status checks to pass.
-- Require branches to be up to date before merging.
-- Require linear history; block force-pushes and deletion.
-- Require conversation resolution.
+- Require a PR before merging (no direct pushes), **enforced for admins too**.
+- Required status check: **Type-check, lint, test**. After this automation PR merges, also require **Android build**, **Secret scan** and **Risk gate**. A check can only be required once its workflow exists on `main`, otherwise every PR would wait for it forever.
+- Force-pushes and deletion of `main` are blocked.
+- Conversation resolution is required.
+- Merged branches are deleted automatically. A stacked PR whose base branch is deleted is retargeted to `main` by GitHub. This is what prevents a repeat of the #5–#7 incident.
+- Not required: branches up to date with `main` (it would force a rebase of every open PR after each merge), and linear history (stacked PRs merge with merge commits).
+
+### Risk gate and controlled auto-merge
+
+Risk is decided by **which files a PR changes**, never by an AI's judgement (`scripts/riskPaths.js`, `.github/workflows/risk-gate.yml`):
+
+| Risk | Files | How it merges |
+|---|---|---|
+| **High** | `src/core`, `src/data` (storage, migrations, keychain), app lock, native capture bridge, `android/`, `ios/`, `package*.json`, configs, `.github/`, `.claude/`, `scripts/`, `CLAUDE.md`, ADRs, security/financial/architecture docs, anything named "migration" | Risk gate fails until **the owner** reviews it and adds the `owner-approved` label. The owner merges. |
+| **Low** | UI screens and components, wording, tests, other docs | If labelled `auto-merge` and not a draft, the workflow turns on GitHub auto-merge. GitHub merges only once every required check passes. |
+
+- The gate runs from `pull_request_target`, so it is always the version on `main`. A PR can't weaken its own gate, and the gate never runs the PR's code.
+- Claude may add the `auto-merge` label. Claude never adds `owner-approved` and never runs a merge. The guard hook blocks both.
+- An empty file list counts as high risk (fails closed).
 
 > As a solo developer GitHub won't let you approve your own PR, so "required approvals" is set to 0 — the required CI checks and your manual review are the gate.
 
@@ -55,10 +69,11 @@ Every PR:
 | Type check (`tsc --noEmit`) all workspaces | Linux | Every PR |
 | Unit tests (Jest) + coverage report | Linux | Every PR |
 | API integration tests (Postgres container) | Linux | PRs touching `services/` or `packages/` |
-| Secret scanning (gitleaks) | Linux | Every PR |
+| Secret scanning (gitleaks) ✅ | Linux | Every PR |
 | Dependency audit (`npm audit`, Dependabot alerts) | Linux | Every PR + weekly |
 | Static analysis (CodeQL — free on public repos) | Linux | Every PR + weekly |
-| Android debug build | Linux | PRs touching `apps/mobile` |
+| Android debug build ✅ (arm64 only, for speed) | Linux | Every PR |
+| Risk gate ✅ | Linux | Every PR (see §4) |
 | iOS build | macOS | Nightly / before release (macOS minutes cost 10× on private repos) |
 | CDK synth + diff | Linux | PRs touching `infra/` |
 

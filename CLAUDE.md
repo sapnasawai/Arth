@@ -45,7 +45,7 @@ bundle install && (cd ios && bundle exec pod install)  # iOS native deps, after 
 
 On-device checks: `adb` (Android) and `xcrun simctl` (iOS: install, launch, screenshot — needs `--display=1` on the foldable iPhone Duo simulator). For tapping and reading the UI on either platform use `npx -y agent-device@0.22.2` (Callstack, approved as a dev tool; not a project dependency): `open in.arthapp.app --platform ios|android`, then `press`/`find`/`snapshot` by accessibility label. On Android always pass `--metro-host localhost --metro-port 8081` (after `adb reverse tcp:8081 tcp:8081`): with only `--metro-port`, agent-device saves `10.0.2.2:8081` as the app's dev-server host — which doesn't reach Metro here — and re-applies it on later opens. iOS needs only `--metro-port 8081`. With two matching elements (e.g. a header button and its wrapper), select by role: `press 'role=button label="Add spend"'`. Each worktree needs its own `npm ci` and `pod install`.
 
-CI (`.github/workflows/ci.yml`) runs typecheck, lint, format check and test on every PR to `main`. Run the same locally before saying work is done.
+CI (`.github/workflows/ci.yml`) runs typecheck, lint, format check, test, an Android debug build and a secret scan on every PR to `main`. Run the first four locally before saying work is done. The risk gate (`.github/workflows/risk-gate.yml`) decides from the changed files whether a PR needs the owner (see `docs/ENGINEERING_WORKFLOW.md` §4).
 
 ## Non-negotiable rules
 
@@ -67,6 +67,8 @@ CI (`.github/workflows/ci.yml`) runs typecheck, lint, format check and test on e
 - Stage specific files, not `git add -A`; review `git diff --staged` before committing.
 - PRs: fill in `.github/pull_request_template.md` fully, including the Security and privacy section. Open as draft if anything is unverified, and say what.
 - Claude never merges PRs, approves its own work, or bypasses failing checks. If CI fails, fix the cause — don't skip, disable or loosen a check without approval.
+- Controlled auto-merge (owner decision 2026-12-27): Claude may add the `auto-merge` label to a **low-risk** PR (per the risk gate). GitHub then merges it only after every required check passes. Claude never adds `owner-approved`, never runs `gh pr merge`, and never labels a PR it knows to be high risk.
+- Parallel agents follow the coordinator model in `docs/AI_ENGINEERING.md` (task board `docs/TASKS.md`, file ownership, draft PRs).
 - If the working tree has changes Claude didn't make, leave them alone and mention them.
 
 ## Parallel work and worktrees

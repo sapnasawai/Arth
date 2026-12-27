@@ -91,6 +91,15 @@ function checkCommand(command, currentBranch) {
     if (/\bgh\s+api\b.*\/pulls\/\d+\/merge\b/.test(segment)) {
       return 'Claude never merges PRs; the owner does (CLAUDE.md, Git and pull requests).';
     }
+    // `owner-approved` is the owner's sign-off that lets a high-risk PR pass
+    // the Risk gate. Claude may read it (list/view) but never apply it.
+    if (
+      /\bgh\b/.test(segment) &&
+      /owner-approved/.test(segment) &&
+      !/\bgh\s+pr\s+(list|view|checks)\b/.test(segment)
+    ) {
+      return 'Only the owner applies the owner-approved label (CLAUDE.md, Git and pull requests).';
+    }
   }
   return null;
 }
