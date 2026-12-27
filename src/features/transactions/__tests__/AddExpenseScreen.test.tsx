@@ -900,6 +900,33 @@ describe('AddExpenseView: choosing the date (T8)', () => {
     });
   });
 
+  it('says so when the chosen day is no longer available, and saves nothing', async () => {
+    const repo = fakeRepo();
+    let now = NOW;
+    const { r, type, press, saveButton, has } = await render(repo, undefined, {
+      getNow: () => now,
+    });
+    await type('amount-input', '40');
+    // Pick the earliest allowed day: 1 Dec 2025.
+    await press(pressable(r, 'entry-date-pick'));
+    for (let i = 0; i < 12; i++) {
+      await press(pressable(r, 'entry-date-calendar-previous'));
+    }
+    await press(day(r, 'Monday, 1 December 2025'));
+    // The form stays open into January; December 2025 is now too far back.
+    now = '2027-01-01T06:00:00.000Z';
+    await press(saveButton());
+    expect(has('date-unavailable')).toBe(true);
+    expect(repo.addExpense).not.toHaveBeenCalled();
+
+    await press(pressable(r, 'entry-date-today'));
+    expect(has('date-unavailable')).toBe(false);
+    await press(saveButton());
+    expect(repo.addExpense).toHaveBeenCalledWith(
+      expect.objectContaining({ occurredAt: now }),
+    );
+  });
+
   it('never offers a future day', async () => {
     const { r, press } = await render(fakeRepo());
     await press(pressable(r, 'entry-date-pick'));

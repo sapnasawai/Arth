@@ -138,6 +138,9 @@ export function AddExpenseView({
   const [entryDate, setEntryDate] = useState<CalendarDate>(() =>
     toIstDate(editing?.occurredAt ?? getNow()),
   );
+  // The chosen day left the allowed range while the form was open (e.g. past
+  // midnight at a month end).
+  const [dateUnavailable, setDateUnavailable] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const isIncome = kind === 'income';
@@ -231,6 +234,13 @@ export function AddExpenseView({
     if (amount === null) {
       return;
     }
+    let occurredAt: string;
+    try {
+      occurredAt = chosenOccurredAt();
+    } catch {
+      setDateUnavailable(true);
+      return;
+    }
     setSaving(true);
     setFailed(false);
     try {
@@ -243,12 +253,12 @@ export function AddExpenseView({
         if (editing) {
           await repository.updateIncome(editing.id, {
             ...details,
-            occurredAt: chosenOccurredAt(),
+            occurredAt,
           });
         } else {
           await repository.addIncome({
             ...details,
-            occurredAt: chosenOccurredAt(),
+            occurredAt,
           });
         }
         onDone();
@@ -271,12 +281,12 @@ export function AddExpenseView({
       if (editing) {
         await repository.updateExpense(editing.id, {
           ...details,
-          occurredAt: chosenOccurredAt(),
+          occurredAt,
         });
       } else {
         await repository.addExpense({
           ...details,
-          occurredAt: chosenOccurredAt(),
+          occurredAt,
         });
       }
       onDone();
@@ -498,11 +508,24 @@ export function AddExpenseView({
         <DateField
           label={isIncome ? 'Received on' : 'Spent on'}
           value={entryDate}
-          onChange={setEntryDate}
+          onChange={date => {
+            setEntryDate(date);
+            setDateUnavailable(false);
+          }}
           today={toIstDate(nowIso)}
           minDate={earliestEntryDate(nowIso)}
           testID="entry-date"
         />
+        {dateUnavailable ? (
+          <Text
+            variant="caption"
+            tone="negative"
+            accessibilityLiveRegion="polite"
+            testID="date-unavailable"
+          >
+            That date is no longer available. Pick another.
+          </Text>
+        ) : null}
 
         {isIncome ? null : (
           <TextField
