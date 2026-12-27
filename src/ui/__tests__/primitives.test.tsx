@@ -3,12 +3,13 @@
  */
 
 import ReactTestRenderer from 'react-test-renderer';
-import { Text as RNText, StyleSheet } from 'react-native';
+import { Text as RNText, StyleSheet, Switch } from 'react-native';
 import {
   AmountText,
   BarChart,
   HorizontalBar,
   ThemeProvider,
+  Toggle,
   useAppTheme,
 } from '..';
 import { barFractions } from '../primitives/BarChart';
@@ -86,6 +87,55 @@ describe('barFractions', () => {
     expect(barFractions([0, 0])).toEqual([0, 0]);
     expect(barFractions([-10, 20])).toEqual([0, 1]);
     expect(barFractions([])).toEqual([]);
+  });
+});
+
+describe('Toggle', () => {
+  async function mountToggle(hint?: string) {
+    const onValueChange = jest.fn();
+    const r = await render(
+      <ThemeProvider scheme="light">
+        <Toggle
+          label="Test setting"
+          hint={hint}
+          value={false}
+          onValueChange={onValueChange}
+          testID="toggle"
+        />
+      </ThemeProvider>,
+    );
+    const row = r.root.find(
+      n => n.props.testID === 'toggle' && typeof n.props.onPress === 'function',
+    );
+    return { r, row, onValueChange };
+  }
+
+  it('is one labelled switch row; tapping the label toggles it', async () => {
+    const { row, onValueChange } = await mountToggle();
+    expect(row.props.accessibilityRole).toBe('switch');
+    expect(row.props.accessibilityLabel).toBe('Test setting');
+    expect(row.props.accessibilityState).toEqual({
+      checked: false,
+      disabled: false,
+    });
+    await ReactTestRenderer.act(async () => row.props.onPress());
+    expect(onValueChange).toHaveBeenCalledWith(true);
+  });
+
+  it('reads the hint as part of the label, not as a hint', async () => {
+    const { row } = await mountToggle('Replaces your rule (Food)');
+    expect(row.props.accessibilityLabel).toBe(
+      'Test setting. Replaces your rule (Food)',
+    );
+    expect(row.props.accessibilityHint).toBeUndefined();
+  });
+
+  it('also toggles from the switch itself, hidden from screen readers', async () => {
+    const { r, onValueChange } = await mountToggle();
+    const control = r.root.findByType(Switch);
+    expect(control.props.importantForAccessibility).toBe('no-hide-descendants');
+    await ReactTestRenderer.act(async () => control.props.onValueChange(true));
+    expect(onValueChange).toHaveBeenCalledWith(true);
   });
 });
 

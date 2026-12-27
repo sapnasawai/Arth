@@ -3,10 +3,12 @@
  */
 
 import ReactTestRenderer from 'react-test-renderer';
-import { Text } from 'react-native';
+import { Switch, Text } from 'react-native';
+import type { CategoryRule } from '../../../core/categoryRules';
 import type { PendingCapture } from '../../../data/repositories/captureRepository';
 import type { QuickAddDefaults } from '../../../data/repositories/transactionRepository';
 import { ThemeProvider } from '../../../ui';
+import { CaptureCard } from '../components/CaptureCard';
 import { CaptureSetupView } from '../screens/CaptureSetupScreen';
 import { ReviewCapturesView } from '../screens/ReviewCapturesScreen';
 
@@ -187,5 +189,113 @@ describe('ReviewCapturesView', () => {
     await press(byTestId('confirm-c1'));
     expect(text()).toContain("Couldn't save");
     expect(text()).toContain('Test Grocer');
+  });
+});
+
+describe('ReviewCapturesView with category rules', () => {
+  const RULES: CategoryRule[] = [
+    {
+      merchantKey: 'test grocer',
+      merchantName: 'Test Grocer',
+      categoryId: 'health',
+    },
+  ];
+  function fakeRules(rules: CategoryRule[] = RULES) {
+    return {
+      listRules: jest.fn(async () => rules),
+      upsertRule: jest.fn(async (merchant: string, categoryId) => ({
+        merchantKey: merchant.toLowerCase(),
+        merchantName: merchant,
+        categoryId,
+      })),
+    };
+  }
+
+  it('suggests the rule’s category over the default, visibly', async () => {
+    const { chip, text } = await mount(
+      <ReviewCapturesView
+        captures={fakeCaptures([CAPTURE])}
+        transactions={transactions}
+        rules={fakeRules()}
+      />,
+    );
+    expect(chip('Health').props.accessibilityState.selected).toBe(true);
+    expect(text()).toContain('Matches your rule for this payee.');
+  });
+
+  it('saves a rule only when the user switches "Always use" on', async () => {
+    const captures = fakeCaptures([CAPTURE, { ...CAPTURE, id: 'c2' }]);
+    const rules = fakeRules([]);
+    const { r, press, byTestId, text } = await mount(
+      <ReviewCapturesView
+        captures={captures}
+        transactions={transactions}
+        rules={rules}
+      />,
+    );
+    expect(text()).toContain('Always use Groceries for “Test Grocer”');
+    // c1 confirmed with the toggle left off: no rule.
+    await press(byTestId('confirm-c1'));
+    expect(rules.upsertRule).not.toHaveBeenCalled();
+
+    const toggle = r.root.findAllByType(Switch)[0];
+    expect(toggle.props.value).toBe(false);
+    await ReactTestRenderer.act(async () => toggle.props.onValueChange(true));
+    await press(byTestId('confirm-c2'));
+    expect(rules.upsertRule).toHaveBeenCalledWith('Test Grocer', 'groceries');
+    expect(captures.confirm).toHaveBeenLastCalledWith(
+      'c2',
+      expect.objectContaining({ categoryId: 'groceries' }),
+    );
+  });
+
+  it('offers no rule for a payee-less capture', async () => {
+    const { r } = await mount(
+      <ReviewCapturesView
+        captures={fakeCaptures([{ ...CAPTURE, payee: null }])}
+        transactions={transactions}
+        rules={fakeRules([])}
+      />,
+    );
+    expect(r.root.findAllByType(Switch)).toHaveLength(0);
+  });
+});
+
+describe('CaptureCard rule caption', () => {
+  it('follows the current rules, not the ones it started with', async () => {
+    const card = (rules: CategoryRule[]) => (
+      <ThemeProvider scheme="light">
+        <CaptureCard
+          capture={CAPTURE}
+          accounts={DEFAULTS.accounts}
+          defaultCategory="groceries"
+          defaultAccountId="bank"
+          rules={rules}
+          busy={false}
+          onConfirm={jest.fn()}
+          onDismiss={jest.fn()}
+        />
+      </ThemeProvider>
+    );
+    const health: CategoryRule = {
+      merchantKey: 'test grocer',
+      merchantName: 'Test Grocer',
+      categoryId: 'health',
+    };
+    let r!: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      r = ReactTestRenderer.create(card([health]));
+    });
+    const caption = () =>
+      r.root.findAll(
+        n => n.props.testID === 'rule-applied-c1' && typeof n.type === 'string',
+      );
+    expect(caption()).toHaveLength(1);
+
+    // The rule changed elsewhere: the pick stays, but no longer claims a rule.
+    await ReactTestRenderer.act(async () => {
+      r.update(card([{ ...health, categoryId: 'food' }]));
+    });
+    expect(caption()).toHaveLength(0);
   });
 });

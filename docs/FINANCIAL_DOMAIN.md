@@ -2,7 +2,7 @@
 
 > How money works in Arth **as implemented**, with the file that implements each rule. If the code and this file disagree, the code is the truth and this file is a bug. Update both in the same PR.
 >
-> Last checked against the code: 2026-12-27 (income entry and transaction filters)
+> Last checked against the code: 2026-12-27 (income entry and transaction filters; categorisation §3a)
 
 ## 1. Money
 
@@ -46,6 +46,28 @@
 - **Pending ones count in no total and move no balance** (owner decision O11).
 - **Confirming one** creates an ordinary `expense`, with the **payment time** as `occurredAt` (capped at the moment of confirming, since ingest allows posted times up to 5 minutes ahead for clock skew) and the user-chosen category and account, atomically with its balance change (shared `insertExpenseWithBalance`).
 - **The parser is strict.** It needs exactly one validly grouped ₹ amount (no `k`/`lakh` multipliers, at most 2 decimals) and a spend word. It drops anything that hints at incoming money, requests, failures, reversals, cancellations, scheduled or AutoPay debits, or **transfers between the user's own accounts or card-bill payments** (see F1).
+
+**Category rules** ("Always use Food & dining for Test Cafe") let Arth learn from the user's choices (`src/core/categoryRules.ts`, `categoryRuleRepository`, migration 5). See §3a.
+
+## 3a. Categorisation
+
+How a spend gets its category, in order:
+
+Category rules apply to **spends only** (expenses and captured payments). Income has no category, so the income form shows no rule caption, "Always use" toggle or rules link.
+
+1. **The user's pick always wins.** Tapping a category is final for that spend.
+2. **A category rule** for the merchant, if one exists:
+   - **Add spend:** when the note ("What was it for?") matches a rule and the user hasn't tapped a category, the rule's category is preselected with "Picked by your rule for …". Changing the note so it no longer matches goes back to the default. Editing a spend never changes its category from a rule.
+   - **Review payments (captures):** a rule for the payee is preselected instead of the default. The starting pick is fixed when the card appears, so it never changes under the user's finger; the caption "Matches your rule for this payee" follows the current rules.
+3. **The default:** the category of the last spend logged (`getQuickAddDefaults`). The capture parser makes **no** category guess today; there's no merchant-code (MCC) lookup yet.
+
+**Matching is exact and predictable.** Both sides go through `normaliseMerchant`: Unicode NFKC, lower-case, apostrophes removed, other punctuation and symbols turned into spaces, whitespace collapsed, trailing company forms dropped, repeatedly (Pvt Ltd, Pvt Limited, Private Ltd, Private Limited, Ltd, Limited, LLP, Inc; never down to nothing), cut to 100 characters, then stripped again in case the cut ended on one. The result is idempotent: normalising a key again never changes it, which stored rules rely on (a stored key that isn't is skipped on read, and `upsertRule` refuses to write one). Devanagari and other scripts keep their letters and vowel signs. There is no partial or fuzzy matching: "Test Cafe Pune" doesn't match a rule for "Test Cafe".
+
+**Rules are only made by an explicit tap.** When saving a spend (add, edit, or confirming a capture) with a real merchant, Arth offers "Always use <category> for <merchant>" if no rule says that already: to create one (no rule yet) or to change one (the user picked something else). The toggle **always starts off**, even after a correction. Overriding a rule for one spend is common (medicine bought at the supermarket), and a toggle that starts on would change future spends unless the user notices it: a silent change in practice. Changing the merchant or category after turning it on turns it off again (and changing back doesn't turn it back on), so a rule is only saved for the exact statement the user saw. The rule and the spend are two separate writes, rule first: a failed rule saves nothing, but if the spend then fails, the rule the user asked for stays. No rule is offered for spends without a note or captures without a payee, so placeholder names like "Groceries" never become rules.
+
+**Rules never rewrite saved spends.** A rule, a changed rule or a deleted rule affects only spends saved afterwards. Past spends keep the category they were saved with, so past months and budgets never shift without the user editing a spend.
+
+**Storage:** `category_rules` (merchant key, display name, category, created/updated time). It's inside the encrypted database, cleared by "Delete all data", and excluded from backups like everything else. Rules are listed and deleted on "Category rules" (from Edit spend; a Settings link is planned). Merchant names are user data and are never logged.
 
 ## 4. Derived numbers
 
