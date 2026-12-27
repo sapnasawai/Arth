@@ -69,10 +69,16 @@ export function DailyAllowanceCard({
           <Text variant="label" tone="textMuted">
             Safe to spend today
           </Text>
+          {/* One line, shrunk to fit at large font sizes; the full amount
+              stays in the accessibility label. */}
           <AmountText
             paise={allowance.perDay}
             hidden={hidden}
             variant="display"
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.5}
+            testID="allowance-amount"
           />
         </>
       ) : (

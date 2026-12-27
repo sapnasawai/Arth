@@ -3,14 +3,17 @@
  */
 
 import ReactTestRenderer from 'react-test-renderer';
-import { StyleSheet, Switch, Text as RNText } from 'react-native';
+import { StyleSheet, Switch, Text as RNText, View } from 'react-native';
 import {
   AmountText,
   BarChart,
   Button,
+  Chip,
   HorizontalBar,
+  ListRow,
   SectionHeader,
   SegmentedControl,
+  SwitchRow,
   ThemeProvider,
   Toggle,
   useAppTheme,
@@ -142,6 +145,58 @@ describe('label layout (Android text clipping)', () => {
     expect(style.alignSelf).toBe('stretch');
     expect(style.textAlign).toBe('center');
   });
+
+  it('lets a chip label shrink instead of holding its measured width', async () => {
+    const r = await render(
+      <ThemeProvider scheme="light">
+        <Chip label="Health and fitness" selected={false} onPress={jest.fn()} />
+      </ThemeProvider>,
+    );
+    expect(labelStyle(r, 'Health and fitness').flexShrink).toBe(1);
+    const chip = r.root.find(
+      n => n.props.accessibilityRole === 'radio' && n.props.onPress,
+    );
+    expect(StyleSheet.flatten(chip.props.style).maxWidth).toBe('100%');
+  });
+
+  it('lets a section action shrink and right-align beside the title', async () => {
+    const r = await render(
+      <ThemeProvider scheme="light">
+        <SectionHeader
+          title="Monthly spending"
+          actionLabel="Details ›"
+          onAction={jest.fn()}
+        />
+      </ThemeProvider>,
+    );
+    expect(labelStyle(r, 'Details ›').textAlign).toBe('right');
+    const action = r.root.find(
+      n => n.props.accessibilityLabel === 'Details ›' && n.props.onPress,
+    );
+    expect(StyleSheet.flatten(action.props.style).flexShrink).toBe(1);
+  });
+
+  it('gives list row text the space between leading and trailing', async () => {
+    const r = await render(
+      <ThemeProvider scheme="light">
+        <ListRow
+          title="Test Merchant"
+          subtitle="Food · 12 Dec"
+          trailing={<RNText>₹100</RNText>}
+        />
+      </ThemeProvider>,
+    );
+    const title = r.root.find(
+      n => n.type === RNText && n.props.children === 'Test Merchant',
+    );
+    // The title and subtitle stretch across a column that fills the row.
+    let column = title.parent;
+    while (column && column.type !== View) {
+      column = column.parent;
+    }
+    expect(StyleSheet.flatten(column?.props.style).flex).toBe(1);
+    expect(title.props.numberOfLines).toBe(1);
+  });
 });
 
 describe('SegmentedControl', () => {
@@ -227,6 +282,34 @@ describe('Toggle', () => {
   });
 });
 
+// Off switches used the border colour, about 1.3:1 against a card, so they
+// were nearly invisible; and Toggle's dark-theme thumb matched the card.
+describe('switch colours (contrast)', () => {
+  it.each([
+    ['light', lightColors],
+    ['dark', darkColors],
+  ] as const)(
+    'gives SwitchRow and Toggle a visible off track and thumb (%s)',
+    async (scheme, colors) => {
+      const r = await render(
+        <ThemeProvider scheme={scheme}>
+          <SwitchRow label="Row" value={false} onValueChange={jest.fn()} />
+          <Toggle label="Toggle" value={false} onValueChange={jest.fn()} />
+        </ThemeProvider>,
+      );
+      const switches = r.root.findAllByType(Switch);
+      expect(switches).toHaveLength(2);
+      for (const s of switches) {
+        expect(s.props.trackColor.false).toBe(colors.textMuted);
+        expect(s.props.ios_backgroundColor).toBe(colors.textMuted);
+        expect(s.props.thumbColor).toBe(
+          scheme === 'dark' ? colors.text : colors.surface,
+        );
+      }
+    },
+  );
+});
+
 describe('HorizontalBar', () => {
   const widthOf = async (fraction: number) => {
     const r = await render(
@@ -270,5 +353,35 @@ describe('BarChart', () => {
     expect(bg('a')).toBe(lightColors.accent);
     expect(bg('b')).toBe(lightColors.surfaceMuted);
     expect(r.root.findAllByType(RNText)).toHaveLength(0);
+  });
+  it('outlines ordinary bars so they stay visible on a dark card', async () => {
+    const r = await render(
+      <ThemeProvider scheme="dark">
+        <BarChart
+          accessibilityLabel="Test chart"
+          data={[
+            { key: 'a', label: 'Oct', value: 10 },
+            { key: 'b', label: 'Nov', value: 20, highlight: true },
+            { key: 'c', label: 'Dec', value: 0, muted: true },
+          ]}
+        />
+      </ThemeProvider>,
+    );
+    const style = (key: string) =>
+      StyleSheet.flatten(
+        r.root.findByProps({ testID: `bar-${key}` }).props.style,
+      );
+    expect(style('a').backgroundColor).toBe(darkColors.accentMuted);
+    expect(style('a').borderColor).toBe(darkColors.accent);
+    expect(style('a').borderWidth).toBe(1);
+    // The highlight is filled, not outlined; an empty slot stays plain.
+    expect(style('b').borderWidth).toBeUndefined();
+    expect(style('c').borderWidth).toBeUndefined();
+    // Month labels stay on one line at large font sizes.
+    const label = r.root.find(
+      n => n.type === RNText && n.props.children === 'Oct',
+    );
+    expect(label.props.numberOfLines).toBe(1);
+    expect(label.props.adjustsFontSizeToFit).toBe(true);
   });
 });

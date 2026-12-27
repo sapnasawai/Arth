@@ -23,14 +23,30 @@ export function BalanceCard({
       <Text variant="label" tone="onAccent">
         Total available balance
       </Text>
+      {/* One line, shrunk to fit at large font sizes or for big balances; the
+          full amount stays in the accessibility label. */}
       <AmountText
         paise={balances.available}
         hidden={hidden}
         variant="display"
         tone="onAccent"
         style={{ marginTop: spacing.xs }}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.5}
+        testID="balance-amount"
       />
-      <View style={[styles.footer, { marginTop: spacing.md }]}>
+      {/* F4: this is a typed-in starting balance adjusted by logged entries,
+          not a figure from the bank, so say so (FINANCIAL_DOMAIN §6). */}
+      <Text
+        variant="caption"
+        tone="onAccent"
+        style={{ marginTop: spacing.xs }}
+        testID="balance-basis"
+      >
+        Estimated from your starting balances and what you've logged
+      </Text>
+      <View style={[styles.footer, { marginTop: spacing.md, gap: spacing.md }]}>
         <Pressable
           onPress={onOpenAccounts}
           disabled={!onOpenAccounts}
@@ -38,6 +54,7 @@ export function BalanceCard({
           accessibilityLabel={`Across ${accountCount} accounts. Manage accounts`}
           hitSlop={8}
           testID="open-accounts"
+          style={styles.footerItem}
         >
           <Text variant="caption" tone="onAccent">
             Across {accountCount} account{accountCount === 1 ? '' : 's'}
@@ -45,7 +62,11 @@ export function BalanceCard({
           </Text>
         </Pressable>
         {balances.creditCardDue > 0 ? (
-          <Text variant="caption" tone="onAccent">
+          <Text
+            variant="caption"
+            tone="onAccent"
+            style={[styles.footerItem, styles.cardDue]}
+          >
             Card due{' '}
             <AmountText
               paise={balances.creditCardDue}
@@ -62,4 +83,7 @@ export function BalanceCard({
 
 const styles = StyleSheet.create({
   footer: { flexDirection: 'row', justifyContent: 'space-between' },
+  // Both footer items may shrink and wrap instead of overflowing the card.
+  footerItem: { flexShrink: 1 },
+  cardDue: { textAlign: 'right' },
 });
