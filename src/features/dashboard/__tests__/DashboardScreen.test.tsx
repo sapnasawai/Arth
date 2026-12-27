@@ -147,3 +147,17 @@ function allTextOf(node: ReactTestRenderer.ReactTestInstance): string {
     .map(t => [t.props.children].flat().join(''))
     .join(' ');
 }
+
+describe('DashboardView — no monthly budget yet', () => {
+  it('prompts to set a budget instead of claiming it is used up', async () => {
+    const noBudget: DashboardRepository = {
+      getDashboardData: () =>
+        Promise.resolve({ ...buildMockDashboardData(NOW), monthlyBudget: 0 }),
+    };
+    const { renderer } = await renderDashboard(noBudget);
+    const text = allText(renderer);
+    expect(text).toContain('Set a monthly budget');
+    expect(text).not.toContain('Monthly budget used up');
+    expect(text).not.toContain('Over by');
+  });
+});

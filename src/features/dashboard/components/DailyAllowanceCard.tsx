@@ -1,13 +1,19 @@
 import type { DailyAllowance } from '../../../core/dailyAllowance';
 import { formatInr } from '../../../core/money';
 import type { Paise } from '../../../core/types';
+import { Pressable } from 'react-native';
 import { AmountText, Card, ProgressBar, Text, useAppTheme } from '../../../ui';
 
 interface DailyAllowanceCardProps {
   allowance: DailyAllowance;
   budgetUsedFraction: number;
   upcomingBillsTotal: Paise;
+  /** Unpaid bills past their due day (F2): say so rather than hide them. */
+  overdueBills?: number;
   hidden: boolean;
+  /** Without a budget there is no safe-to-spend number, only a prompt. */
+  hasBudget: boolean;
+  onSetBudget: () => void;
 }
 
 /** The headline feature: how much the user can safely spend today. */
@@ -15,15 +21,44 @@ export function DailyAllowanceCard({
   allowance,
   budgetUsedFraction,
   upcomingBillsTotal,
+  overdueBills = 0,
   hidden,
+  hasBudget,
+  onSetBudget,
 }: DailyAllowanceCardProps) {
   const { spacing } = useAppTheme();
+  if (!hasBudget) {
+    // Without this, "budget ₹0" read as "Monthly budget used up — over by" the
+    // whole month's spend, which is wrong and alarming for a new user.
+    return (
+      <Pressable
+        onPress={onSetBudget}
+        accessibilityRole="button"
+        accessibilityLabel="Set a monthly budget to see what's safe to spend each day"
+        testID="allowance-set-budget"
+      >
+        <Card style={{ gap: spacing.xs }}>
+          <Text variant="label" tone="textMuted">
+            Safe to spend today
+          </Text>
+          <Text variant="heading">Set a monthly budget</Text>
+          <Text variant="caption" tone="accent">
+            See what's safe to spend each day →
+          </Text>
+        </Card>
+      </Pressable>
+    );
+  }
   const days = `${allowance.daysRemaining} day${
     allowance.daysRemaining === 1 ? '' : 's'
   } left`;
   const billsNote =
     upcomingBillsTotal > 0 && !hidden
-      ? ` · after ${formatInr(upcomingBillsTotal)} in upcoming bills`
+      ? ` · after ${formatInr(upcomingBillsTotal)} in bills not marked paid`
+      : '';
+  const overdueNote =
+    overdueBills > 0
+      ? ` · ${overdueBills} bill${overdueBills === 1 ? '' : 's'} past due date`
       : '';
   const usedPercent = Math.round(budgetUsedFraction * 100);
 
@@ -72,6 +107,7 @@ export function DailyAllowanceCard({
       <Text variant="caption" tone="textMuted">
         {days}
         {billsNote}
+        {overdueNote}
       </Text>
     </Card>
   );
