@@ -1,4 +1,4 @@
-import { drainCaptureQueue } from '../notificationCapture';
+import { clearCaptureQueue, drainCaptureQueue } from '../notificationCapture';
 
 // Synthetic queue items only.
 const item = (id: string, text: string) => ({
@@ -56,5 +56,13 @@ describe('drainCaptureQueue', () => {
     expect(await drainCaptureQueue({ ingest }, null)).toBe(0);
     expect(await drainCaptureQueue({ ingest }, fakeNative([]))).toBe(0);
     expect(ingest).not.toHaveBeenCalled();
+  });
+});
+
+describe('clearCaptureQueue', () => {
+  it('removes everything queued without ingesting it', async () => {
+    const native = fakeNative([item('a', '₹20 paid to X'), null]);
+    await clearCaptureQueue(native);
+    expect(native.acknowledge).toHaveBeenCalledWith(['a']);
   });
 });

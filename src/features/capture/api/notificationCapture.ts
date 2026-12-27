@@ -52,3 +52,20 @@ export async function drainCaptureQueue(
   await native.acknowledge(ids);
   return added;
 }
+
+/** Empties the native queue without ingesting it, e.g. when deleting all data. */
+export async function clearCaptureQueue(
+  native: NativeCapture | null | undefined = NativeNotificationCapture,
+): Promise<void> {
+  if (!native) {
+    return;
+  }
+  const queued: unknown = await native.readQueue();
+  if (Array.isArray(queued) && queued.length > 0) {
+    await native.acknowledge(
+      queued
+        .map(item => (item as { id?: unknown } | null)?.id)
+        .filter((id): id is string => typeof id === 'string'),
+    );
+  }
+}

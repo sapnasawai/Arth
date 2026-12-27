@@ -55,6 +55,8 @@ Each new feature PR includes a short "Security impact" section; larger features 
 - No sensitive data in logs, crash reports or analytics events.
 - Release builds: Hermes bytecode, ProGuard/R8 enabled, debug menus off, `android:allowBackup` reviewed.
 - Root/jailbreak detection: warn, don't block (blocking is easily bypassed and hurts real users) — revisit before launch.
+- **Data export (2026-12-26):** export is user-started only (Settings → Your data). It warns that the copy isn't encrypted and goes through the system share sheet (no file is written by Arth). Every CSV cell is escaped against formula injection (`csvCell`), because descriptions can come from other apps' notifications.
+- **Delete all data:** two confirmations. It empties every table, then runs `VACUUM` so deleted rows don't linger in free pages, and clears the native capture queue. The Keystore/Keychain database key is kept; the database is empty.
 - Certificate pinning: **deferred decision** — strong protection against MITM but can lock users out if certificates rotate badly. Revisit in Phase 10.
 
 ### API (target OWASP ASVS L2, OWASP API Top 10)

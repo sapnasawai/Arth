@@ -1,6 +1,8 @@
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Alert, Share, View } from 'react-native';
+import { getAppDatabase } from '../../../data/db/appDatabase';
+import { createDataRepository } from '../../../data/repositories/dataRepository';
 import type { MainTabScreenProps } from '../../../navigation/types';
 import {
   Button,
@@ -9,20 +11,29 @@ import {
   Screen,
   SectionHeader,
   Text,
+  categoryLabel,
   useAppTheme,
 } from '../../../ui';
-import { openAccessSettings } from '../../capture/api/notificationCapture';
+import {
+  clearCaptureQueue,
+  openAccessSettings,
+} from '../../capture/api/notificationCapture';
 import {
   captureRepository,
+  notifyCapturesChanged,
   onCapturesChanged,
 } from '../../capture/captureService';
 import { useCaptureAccess } from '../../capture/hooks/useCaptureAccess';
+
+const dataRepository = createDataRepository(getAppDatabase);
 
 interface SettingsViewProps {
   capture: { supported: boolean; granted: boolean; pending: number };
   onSetUpCapture: () => void;
   onReviewCaptures: () => void;
   onOpenAccessSettings: () => void;
+  onExport: () => void;
+  onDeleteAll: () => void;
 }
 
 export function SettingsView({
@@ -30,6 +41,8 @@ export function SettingsView({
   onSetUpCapture,
   onReviewCaptures,
   onOpenAccessSettings,
+  onExport,
+  onDeleteAll,
 }: SettingsViewProps) {
   const { spacing } = useAppTheme();
   return (
@@ -80,6 +93,26 @@ export function SettingsView({
         )}
       </Card>
 
+      <SectionHeader title="Your data" />
+      <Card style={{ gap: spacing.md }}>
+        <Text tone="textMuted">
+          Take a copy of your transactions, or remove everything from this
+          phone.
+        </Text>
+        <Button
+          label="Export transactions (CSV)"
+          variant="secondary"
+          onPress={onExport}
+          testID="export-data"
+        />
+        <Button
+          label="Delete all data"
+          variant="danger"
+          onPress={onDeleteAll}
+          testID="delete-all-data"
+        />
+      </Card>
+
       <SectionHeader title="Privacy" />
       <Card>
         <Text tone="textMuted">
@@ -89,6 +122,64 @@ export function SettingsView({
         </Text>
       </Card>
     </Screen>
+  );
+}
+
+function confirmExport() {
+  Alert.alert(
+    'Export transactions?',
+    "The copy you share or save isn't encrypted or protected by Arth. Only send it somewhere you trust.",
+    [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Export',
+        onPress: async () => {
+          try {
+            const csv = await dataRepository.exportTransactionsCsv(
+              categoryLabel,
+            );
+            await Share.share({ title: 'Arth transactions', message: csv });
+          } catch {
+            // Not logged: the error could include transaction data.
+            Alert.alert("Couldn't export", 'Please try again.');
+          }
+        },
+      },
+    ],
+  );
+}
+
+/** Two confirmations: deleting everything can't be undone. */
+function confirmDeleteAll(onDeleted: () => void) {
+  Alert.alert(
+    'Delete all data?',
+    'Every account, spend, budget, bill and captured payment will be removed from this phone.',
+    [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Continue',
+        style: 'destructive',
+        onPress: () =>
+          Alert.alert('Are you sure?', "This can't be undone.", [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Delete everything',
+              style: 'destructive',
+              onPress: async () => {
+                try {
+                  await dataRepository.deleteAllData();
+                  // Queued notifications would otherwise reappear as captures.
+                  await clearCaptureQueue().catch(() => undefined);
+                  notifyCapturesChanged();
+                  onDeleted();
+                } catch {
+                  Alert.alert("Couldn't delete", 'Please try again.');
+                }
+              },
+            },
+          ]),
+      },
+    ],
   );
 }
 
@@ -110,6 +201,8 @@ export function SettingsScreen({ navigation }: MainTabScreenProps<'Settings'>) {
       onSetUpCapture={() => navigation.navigate('CaptureSetup')}
       onReviewCaptures={() => navigation.navigate('ReviewCaptures')}
       onOpenAccessSettings={() => openAccessSettings()}
+      onExport={confirmExport}
+      onDeleteAll={() => confirmDeleteAll(() => navigation.navigate('Home'))}
     />
   );
 }

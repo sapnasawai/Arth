@@ -15,6 +15,8 @@ async function mount(capture: {
     onSetUpCapture: jest.fn(),
     onReviewCaptures: jest.fn(),
     onOpenAccessSettings: jest.fn(),
+    onExport: jest.fn(),
+    onDeleteAll: jest.fn(),
   };
   let r!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
@@ -75,5 +77,19 @@ describe('SettingsView — automatic capture', () => {
     expect(handlers.onReviewCaptures).toHaveBeenCalled();
     await pressId('capture-turn-off');
     expect(handlers.onOpenAccessSettings).toHaveBeenCalled();
+  });
+});
+
+describe('SettingsView — your data', () => {
+  it('offers export and delete-all on every platform', async () => {
+    const { pressId, handlers } = await mount({
+      supported: false,
+      granted: false,
+      pending: 0,
+    });
+    await pressId('export-data');
+    expect(handlers.onExport).toHaveBeenCalled();
+    await pressId('delete-all-data');
+    expect(handlers.onDeleteAll).toHaveBeenCalled();
   });
 });
