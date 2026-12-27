@@ -5,11 +5,20 @@ name: Risk gate
 # High risk (money logic, storage, security, native, dependencies, CI, agent
 # rules): needs the owner's `owner-approved` label. See scripts/riskPaths.js.
 #
-# pull_request_target runs THIS FILE AS IT IS ON MAIN, so a PR can't weaken
-# its own gate. It never checks out or runs code from the PR: it only reads
-# the PR's file list and labels through the API.
+# Trigger: `pull_request`. We first used `pull_request_target` (it runs the
+# workflow file from main, so a PR can't edit its own gate), but GitHub now
+# blocks that event on public repositories by default and the gate never
+# started (startup_failure), blocking every PR. With `pull_request`:
+# - the classifier script is checked out from the BASE commit (main), never
+#   the PR, so changing scripts/riskPaths.js can't change this run's verdict;
+# - a PR that edits this workflow touches .github/**, which main's classifier
+#   rates high risk, so the owner reviews it before it can pass;
+# - PRs from forks get a read-only token, so they can never turn on auto-merge.
+# Remaining limit: a PR could rewrite this file's steps to skip the check.
+# That edit is visible in the diff, and only people with push access (the
+# owner) can open same-repo PRs.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled, ready_for_review]
     branches: [main]
 
@@ -31,9 +40,10 @@ jobs:
       risk: ${{ steps.classify.outputs.risk }}
       passes: ${{ steps.classify.outputs.passes }}
     steps:
-      - name: Checkout main (never the PR's code)
+      - name: Checkout the base commit (never the PR's code)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
 
       - name: Classify changed files
