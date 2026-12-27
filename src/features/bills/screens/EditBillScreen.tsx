@@ -15,7 +15,7 @@ import {
   Chip,
   Text,
   TextField,
-  categoryColor,
+  categoryIcon,
   categoryLabel,
   useAppTheme,
   useKeyboardHeight,
@@ -188,7 +188,7 @@ export function EditBillView({
               <Chip
                 key={id}
                 label={categoryLabel(id)}
-                dotColor={categoryColor(id)}
+                icon={categoryIcon(id)}
                 selected={id === categoryId}
                 onPress={() => setCategoryId(id)}
               />

@@ -26,7 +26,7 @@ import {
   useAppTheme,
   useKeyboardHeight,
 } from '../../../ui';
-import { BALANCE_LABEL, KIND_LABEL } from '../accountKinds';
+import { BALANCE_LABEL, KIND_ICON, KIND_LABEL } from '../accountKinds';
 import { accountRepository } from '../accountsService';
 
 interface EditAccountViewProps {
@@ -193,6 +193,7 @@ export function EditAccountView({
                 <Chip
                   key={k}
                   label={KIND_LABEL[k]}
+                  icon={KIND_ICON[k]}
                   selected={k === kind}
                   onPress={() => setKind(k)}
                 />
