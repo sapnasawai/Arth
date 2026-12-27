@@ -75,6 +75,18 @@ How it meets the requirements below:
   - Restricted-settings behaviour is still unverified, because the emulator build isn't sideloaded.
   - The consent screen is B2. Until B2, access can only be granted through system settings or `adb`, so nothing is collected without a deliberate user action.
 
+### Screens as built (B2, 2026-12-26)
+
+- **Settings → Automatic capture.**
+  - When off: "Set up" opens the disclosure screen (`CaptureSetupScreen`).
+  - When on: review (with the pending count) and "Turn off in Android settings".
+  - On iOS: an explanation that iPhone has no equivalent.
+- **The disclosure** names the four apps, what is kept (amount, payee, time; never the text), that data stays on this phone, and how to turn capture off. It also warns that Android's own dialog will say Arth can read *all* notifications. "Allow and open settings" opens Arth's own toggle in system Settings, pinned to the system app. Access is re-checked when the user returns.
+- **Review list** (`ReviewCapturesScreen`, plus a Home card when anything is waiting):
+  - Each item shows the exact amount, payee, source app and IST time, any duplicate warning, and category and account choices preset from quick-add defaults.
+  - **Add** creates the expense with the payee as merchant, or the category name if there's no payee. **Not a spend** dismisses it.
+- Not built: offering capture after a few manual entries (§6). Today it's offered only in Settings.
+
 ### Requirements for the native listener (from the security review, 2026-12-25)
 
 The TypeScript half (parser, `captured_spends`, capture repository) landed first. The Kotlin half must also:

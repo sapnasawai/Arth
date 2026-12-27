@@ -8,6 +8,11 @@ import type { DashboardRepository } from '../api/DashboardRepository';
 import { getAppDatabase } from '../../../data/db/appDatabase';
 import { createLocalDashboardRepository } from '../../../data/repositories/localDashboardRepository';
 import { BalanceCard } from '../components/BalanceCard';
+import { CaptureReviewPrompt } from '../components/CaptureReviewPrompt';
+import {
+  captureRepository,
+  onCapturesChanged,
+} from '../../capture/captureService';
 import { CategoryBreakdownCard } from '../components/CategoryBreakdownCard';
 import { DailyAllowanceCard } from '../components/DailyAllowanceCard';
 import { IncomeExpenseCard } from '../components/IncomeExpenseCard';
@@ -33,6 +38,9 @@ interface DashboardViewProps {
   onSetBudget?: () => void;
   /** Bump to re-read data quietly (e.g. after returning from Add spend). */
   refreshKey?: number;
+  /** Captured payments waiting for review (ADR 0006); 0 hides the prompt. */
+  pendingCaptures?: number;
+  onReviewCaptures?: () => void;
 }
 
 /** The dashboard without navigation wiring, so tests can render it directly. */
@@ -42,6 +50,8 @@ export function DashboardView({
   onSeeAllTransactions,
   onSetBudget = () => {},
   refreshKey = 0,
+  pendingCaptures = 0,
+  onReviewCaptures,
 }: DashboardViewProps) {
   const { state, reload, refresh } = useDashboard(repository, getNow);
   useEffect(() => {
@@ -109,6 +119,12 @@ export function DashboardView({
           </Text>
         </Pressable>
       </View>
+      {pendingCaptures > 0 && onReviewCaptures ? (
+        <CaptureReviewPrompt
+          count={pendingCaptures}
+          onPress={onReviewCaptures}
+        />
+      ) : null}
       <BalanceCard
         balances={model.balances}
         accountCount={model.accountCount}
@@ -139,14 +155,31 @@ export function DashboardScreen({ navigation }: MainTabScreenProps<'Home'>) {
   // Refresh each time Home regains focus, except the first (the hook already
   // loads on mount) — so a spend added in the modal shows up immediately.
   const [refreshKey, setRefreshKey] = useState(0);
+  const [pendingCaptures, setPendingCaptures] = useState(0);
   const focusedBefore = useRef(false);
+  const countCaptures = useCallback(() => {
+    captureRepository
+      .countPending()
+      .then(setPendingCaptures)
+      .catch(() => setPendingCaptures(0));
+  }, []);
   useFocusEffect(
     useCallback(() => {
       if (focusedBefore.current) {
         setRefreshKey(k => k + 1);
       }
       focusedBefore.current = true;
-    }, []),
+      countCaptures();
+    }, [countCaptures]),
+  );
+  // A confirmed capture changes the totals too, so refresh both.
+  useEffect(
+    () =>
+      onCapturesChanged(() => {
+        countCaptures();
+        setRefreshKey(k => k + 1);
+      }),
+    [countCaptures],
   );
 
   return (
@@ -155,6 +188,8 @@ export function DashboardScreen({ navigation }: MainTabScreenProps<'Home'>) {
       onSeeAllTransactions={() => navigation.navigate('Transactions')}
       onSetBudget={() => navigation.navigate('Budgets')}
       refreshKey={refreshKey}
+      pendingCaptures={pendingCaptures}
+      onReviewCaptures={() => navigation.navigate('ReviewCaptures')}
     />
   );
 }

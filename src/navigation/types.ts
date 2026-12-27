@@ -27,6 +27,8 @@ export type RootStackParamList = {
   /** No billId: a new bill. */
   EditBill: { billId?: string };
   MarkBillPaid: { billId: string };
+  CaptureSetup: undefined;
+  ReviewCaptures: undefined;
 };
 
 export type RootStackScreenProps<T extends keyof RootStackParamList> =
