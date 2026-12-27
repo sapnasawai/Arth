@@ -50,7 +50,21 @@ Each new feature PR includes a short "Security impact" section; larger features 
 ### Mobile (target OWASP MASVS)
 - Tokens in Keychain/Keystore only (`react-native-keychain`); nothing sensitive in AsyncStorage or plain files.
 - Local cache encrypted; key stored in Keychain/Keystore.
-- Biometric/PIN app lock with timeout.
+- Biometric/PIN app lock with timeout. **Built 2026-12-26** (`src/data/security/appLock.ts`, `AppLockGate`):
+  - **How it works:** the "lock on" marker is a keychain item protected by `BIOMETRY_ANY_OR_DEVICE_PASSCODE`, `WHEN_PASSCODE_SET_THIS_DEVICE_ONLY`. Unlocking means reading it, so the system prompt must succeed. The lock asks at launch and after 30 s away. A privacy cover hides the screen whenever the app isn't active, and turning the lock off needs authentication.
+  - **It fails closed and can't be skipped:**
+    - If the lock state can't be read, the app locks.
+    - Relocking is decided before the screen is uncovered, so nothing flashes.
+    - A clock set backwards counts as "too long away".
+    - Relocking closes any sheet above the tabs (iOS presents modals above the React tree) and dismisses the keyboard.
+  - **Android 11+ only:** the library's screen-lock check always fails below API 30. iOS works on any version.
+  - **It refuses to turn on without a phone screen lock** (`isPasscodeAuthAvailable`). Without one, Android's keychain silently stored the item *without* authentication; this was found on the emulator and fixed.
+  - **If the phone's screen lock is later removed,** the lock turns itself off rather than locking the owner out. Removing a screen lock already needs the phone's PIN.
+  - **Known limits:**
+    - (1) It's a UI gate. The database key isn't biometry-bound, so background capture keeps working.
+    - (2) Android keys allow 5 s after any device authentication, so opening Arth within 5 s of unlocking the phone doesn't ask again.
+    - (3) **iOS enforcement is unverified.** The iOS Simulator doesn't run Face ID or passcode checks for keychain access controls (logs show no LocalAuthentication evaluation on read). It must be tested on a real iPhone before release.
+    - (4) The Android recents thumbnail, and on iOS the app-switcher snapshot of an open sheet, may show content before the JS cover renders. Follow-up: `FLAG_SECURE` and a native iOS overlay window.
 - Blur/hide sensitive content in the app switcher; block screenshots on sensitive screens (Android).
 - No sensitive data in logs, crash reports or analytics events.
 - Release builds: Hermes bytecode, ProGuard/R8 enabled, debug menus off, `android:allowBackup` reviewed.

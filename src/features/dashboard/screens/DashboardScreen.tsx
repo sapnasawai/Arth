@@ -36,9 +36,9 @@ interface DashboardViewProps {
   repository: DashboardRepository;
   getNow?: () => string;
   onSeeAllTransactions: () => void;
-  onOpenSummary?: (hidden: boolean) => void;
-  onOpenAccounts?: () => void;
   onSetBudget?: () => void;
+  onOpenAccounts?: () => void;
+  onOpenSummary?: (hidden: boolean) => void;
   /** Bump to re-read data quietly (e.g. after returning from Add spend). */
   refreshKey?: number;
   /** Captured payments waiting for review (ADR 0006); 0 hides the prompt. */
@@ -51,9 +51,9 @@ export function DashboardView({
   repository,
   getNow,
   onSeeAllTransactions,
-  onOpenSummary = () => {},
-  onOpenAccounts,
   onSetBudget = () => {},
+  onOpenAccounts,
+  onOpenSummary = () => {},
   refreshKey = 0,
   pendingCaptures = 0,
   onReviewCaptures,
@@ -197,11 +197,11 @@ export function DashboardScreen({ navigation }: MainTabScreenProps<'Home'>) {
     <DashboardView
       repository={localRepository}
       onSeeAllTransactions={() => navigation.navigate('Transactions')}
+      onSetBudget={() => navigation.navigate('Budgets')}
+      onOpenAccounts={() => navigation.navigate('Accounts')}
       onOpenSummary={hidden =>
         navigation.navigate('MonthlySummary', { hidden })
       }
-      onOpenAccounts={() => navigation.navigate('Accounts')}
-      onSetBudget={() => navigation.navigate('Budgets')}
       refreshKey={refreshKey}
       pendingCaptures={pendingCaptures}
       onReviewCaptures={() => navigation.navigate('ReviewCaptures')}

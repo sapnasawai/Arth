@@ -6,23 +6,31 @@ import ReactTestRenderer from 'react-test-renderer';
 import { ThemeProvider } from '../../../ui';
 import { SettingsView } from '../screens/SettingsScreen';
 
-async function mount(capture: {
-  supported: boolean;
-  granted: boolean;
-  pending: number;
-}) {
+async function mount(
+  capture: {
+    supported: boolean;
+    granted: boolean;
+    pending: number;
+  },
+  lockEnabled = false,
+) {
   const handlers = {
     onSetUpCapture: jest.fn(),
     onReviewCaptures: jest.fn(),
     onOpenAccessSettings: jest.fn(),
     onExport: jest.fn(),
     onDeleteAll: jest.fn(),
+    onToggleLock: jest.fn(),
   };
   let r!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
     r = ReactTestRenderer.create(
       <ThemeProvider scheme="light">
-        <SettingsView capture={capture} {...handlers} />
+        <SettingsView
+          capture={capture}
+          lockEnabled={lockEnabled}
+          {...handlers}
+        />
       </ThemeProvider>,
     );
   });
@@ -91,5 +99,19 @@ describe('SettingsView — your data', () => {
     expect(handlers.onExport).toHaveBeenCalled();
     await pressId('delete-all-data');
     expect(handlers.onDeleteAll).toHaveBeenCalled();
+  });
+});
+
+describe('SettingsView — app lock', () => {
+  it('offers to turn the lock on, and off when it is on', async () => {
+    const off = await mount({ supported: true, granted: false, pending: 0 });
+    expect(off.has('lock-off')).toBe(true);
+    await off.pressId('toggle-lock');
+    expect(off.handlers.onToggleLock).toHaveBeenCalled();
+    const on = await mount(
+      { supported: true, granted: false, pending: 0 },
+      true,
+    );
+    expect(on.has('lock-on')).toBe(true);
   });
 });

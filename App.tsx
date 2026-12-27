@@ -6,7 +6,12 @@ import { StatusBar, StyleSheet, useColorScheme } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useCaptureDrain } from './src/features/capture/hooks/useCaptureDrain';
-import { RootNavigator } from './src/navigation/RootNavigator';
+import { appLock } from './src/data/security/appLock';
+import { AppLockGate } from './src/features/lock/AppLockGate';
+import {
+  RootNavigator,
+  closeScreensAboveTabs,
+} from './src/navigation/RootNavigator';
 import { ThemeProvider } from './src/ui';
 
 function App() {
@@ -19,7 +24,9 @@ function App() {
       <SafeAreaProvider>
         <ThemeProvider>
           <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
-          <RootNavigator />
+          <AppLockGate lock={appLock} onLock={closeScreensAboveTabs}>
+            <RootNavigator />
+          </AppLockGate>
         </ThemeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

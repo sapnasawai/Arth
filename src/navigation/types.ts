@@ -21,19 +21,19 @@ export type RootStackParamList = {
   MainTabs: NavigatorScreenParams<MainTabParamList>;
   AddExpense: undefined;
   EditExpense: { transactionId: string };
-  /** `hidden` carries Home's "Hide amounts" choice. */
-  MonthlySummary: { hidden?: boolean } | undefined;
-  Accounts: undefined;
-  /** No accountId: a new account. */
-  EditAccount: { accountId?: string };
+  CaptureSetup: undefined;
+  ReviewCaptures: undefined;
   /** No category: the overall monthly budget. */
   EditBudget: { categoryId?: CategoryId };
   Bills: undefined;
   /** No billId: a new bill. */
   EditBill: { billId?: string };
   MarkBillPaid: { billId: string };
-  CaptureSetup: undefined;
-  ReviewCaptures: undefined;
+  Accounts: undefined;
+  /** No accountId: a new account. */
+  EditAccount: { accountId?: string };
+  /** `hidden` carries Home's "Hide amounts" choice. */
+  MonthlySummary: { hidden?: boolean } | undefined;
 };
 
 export type RootStackScreenProps<T extends keyof RootStackParamList> =

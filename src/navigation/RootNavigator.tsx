@@ -2,6 +2,8 @@ import {
   DarkTheme,
   DefaultTheme,
   NavigationContainer,
+  StackActions,
+  createNavigationContainerRef,
   type Theme as NavigationTheme,
 } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -11,19 +13,32 @@ import {
   AddExpenseScreen,
   EditExpenseScreen,
 } from '../features/transactions/screens/AddExpenseScreen';
-import { MonthlySummaryScreen } from '../features/insights/screens/MonthlySummaryScreen';
-import { AccountsScreen } from '../features/accounts/screens/AccountsScreen';
-import { EditAccountScreen } from '../features/accounts/screens/EditAccountScreen';
+import { CaptureSetupScreen } from '../features/capture/screens/CaptureSetupScreen';
+import { ReviewCapturesScreen } from '../features/capture/screens/ReviewCapturesScreen';
 import { BillsScreen } from '../features/bills/screens/BillsScreen';
 import { EditBillScreen } from '../features/bills/screens/EditBillScreen';
 import { MarkBillPaidScreen } from '../features/bills/screens/MarkBillPaidScreen';
 import { EditBudgetScreen } from '../features/budgets/screens/EditBudgetScreen';
-import { CaptureSetupScreen } from '../features/capture/screens/CaptureSetupScreen';
-import { ReviewCapturesScreen } from '../features/capture/screens/ReviewCapturesScreen';
+import { AccountsScreen } from '../features/accounts/screens/AccountsScreen';
+import { EditAccountScreen } from '../features/accounts/screens/EditAccountScreen';
+import { MonthlySummaryScreen } from '../features/insights/screens/MonthlySummaryScreen';
 import { MainTabs } from './MainTabs';
 import type { RootStackParamList } from './types';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
+
+export const navigationRef = createNavigationContainerRef<RootStackParamList>();
+
+/**
+ * Closes every screen above the tabs. Used when the app locks: on iOS, native
+ * modal screens are presented above the whole React tree and would otherwise
+ * stay visible and usable over the lock screen.
+ */
+export function closeScreensAboveTabs(): void {
+  if (navigationRef.isReady() && navigationRef.canGoBack()) {
+    navigationRef.dispatch(StackActions.popToTop());
+  }
+}
 
 // Maps Arth tokens onto React Navigation's theme so headers and the tab bar
 // use the same colours as our own components.
@@ -48,7 +63,7 @@ export function RootNavigator() {
   const navigationTheme = useMemo(() => toNavigationTheme(theme), [theme]);
 
   return (
-    <NavigationContainer theme={navigationTheme}>
+    <NavigationContainer ref={navigationRef} theme={navigationTheme}>
       <Stack.Navigator>
         <Stack.Screen
           name="MainTabs"
@@ -67,19 +82,14 @@ export function RootNavigator() {
           options={{ presentation: 'modal', title: 'Edit spend' }}
         />
         <Stack.Screen
-          name="MonthlySummary"
-          component={MonthlySummaryScreen}
-          options={{ title: 'Monthly summary' }}
+          name="CaptureSetup"
+          component={CaptureSetupScreen}
+          options={{ presentation: 'modal', title: 'Automatic capture' }}
         />
         <Stack.Screen
-          name="Accounts"
-          component={AccountsScreen}
-          options={{ title: 'Accounts' }}
-        />
-        <Stack.Screen
-          name="EditAccount"
-          component={EditAccountScreen}
-          options={{ presentation: 'modal', title: 'Account' }}
+          name="ReviewCaptures"
+          component={ReviewCapturesScreen}
+          options={{ title: 'Review payments' }}
         />
         <Stack.Screen
           name="EditBudget"
@@ -102,14 +112,19 @@ export function RootNavigator() {
           options={{ presentation: 'modal', title: 'Mark paid' }}
         />
         <Stack.Screen
-          name="CaptureSetup"
-          component={CaptureSetupScreen}
-          options={{ presentation: 'modal', title: 'Automatic capture' }}
+          name="Accounts"
+          component={AccountsScreen}
+          options={{ title: 'Accounts' }}
         />
         <Stack.Screen
-          name="ReviewCaptures"
-          component={ReviewCapturesScreen}
-          options={{ title: 'Review payments' }}
+          name="EditAccount"
+          component={EditAccountScreen}
+          options={{ presentation: 'modal', title: 'Account' }}
+        />
+        <Stack.Screen
+          name="MonthlySummary"
+          component={MonthlySummaryScreen}
+          options={{ title: 'Monthly summary' }}
         />
       </Stack.Navigator>
     </NavigationContainer>
