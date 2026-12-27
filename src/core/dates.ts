@@ -143,3 +143,216 @@ export function formatIstTime(isoInstant: string): string {
     hours < 12 ? 'am' : 'pm'
   }`;
 }
+
+// ---------------------------------------------------------------------------
+// Choosing the date of a spend or income (T8: back-dating).
+// ---------------------------------------------------------------------------
+
+/**
+ * How far back a spend or income can be dated: the current IST month and the
+ * 12 before it, as whole months. Long enough to catch up on a forgotten month
+ * or a year-end review; short enough that a mistyped year can't quietly drop
+ * an entry somewhere nobody looks. Whole months (not "today minus a year")
+ * keep the calendar simple: the earliest month is fully choosable.
+ */
+export const BACKDATE_LIMIT_MONTHS = 12;
+
+/**
+ * How far ahead of "now" a stored date may be. Not zero: the screen computes
+ * "now" a moment before the repository checks it, and the two clocks can
+ * differ slightly. Five minutes matches the capture ingest allowance.
+ */
+export const FUTURE_SKEW_ALLOWANCE_MS = 5 * 60 * 1000;
+
+/** Hour (IST) a back-dated entry is stamped with. See `occurredAtForEntryDate`. */
+const BACKDATED_HOUR_IST = 12;
+
+export function isValidCalendarDate(date: CalendarDate): boolean {
+  return (
+    Number.isInteger(date.year) &&
+    Number.isInteger(date.month) &&
+    Number.isInteger(date.day) &&
+    date.month >= 1 &&
+    date.month <= 12 &&
+    date.day >= 1 &&
+    date.day <= daysInMonth(date.year, date.month)
+  );
+}
+
+/** Negative if `a` is before `b`, 0 if the same day, positive if after. */
+export function compareCalendarDates(a: CalendarDate, b: CalendarDate): number {
+  return a.year - b.year || a.month - b.month || a.day - b.day;
+}
+
+export function isSameCalendarDate(a: CalendarDate, b: CalendarDate): boolean {
+  return compareCalendarDates(a, b) === 0;
+}
+
+/** The calendar date `days` after (or before, if negative) `date`. */
+export function addCalendarDays(
+  date: CalendarDate,
+  days: number,
+): CalendarDate {
+  // Date.UTC normalises overflow (32 Jan → 1 Feb), so this handles month and
+  // year ends and leap days without special cases.
+  const shifted = new Date(
+    Date.UTC(date.year, date.month - 1, date.day + days),
+  );
+  return {
+    year: shifted.getUTCFullYear(),
+    month: shifted.getUTCMonth() + 1,
+    day: shifted.getUTCDate(),
+  };
+}
+
+/** 0 = Sunday … 6 = Saturday. */
+export function weekdayOf(date: CalendarDate): number {
+  return new Date(Date.UTC(date.year, date.month - 1, date.day)).getUTCDay();
+}
+
+/** The earliest date a spend or income can be given, as seen at `nowIso`. */
+export function earliestEntryDate(nowIso: string): CalendarDate {
+  const { year, month } = toIstDate(nowIso);
+  const index = year * 12 + (month - 1) - BACKDATE_LIMIT_MONTHS;
+  return { year: Math.floor(index / 12), month: (index % 12) + 1, day: 1 };
+}
+
+/** True for a real IST day from `earliestEntryDate` up to today. */
+export function isChoosableEntryDate(
+  date: CalendarDate,
+  nowIso: string,
+): boolean {
+  return (
+    isValidCalendarDate(date) &&
+    compareCalendarDates(date, toIstDate(nowIso)) <= 0 &&
+    compareCalendarDates(date, earliestEntryDate(nowIso)) >= 0
+  );
+}
+
+/**
+ * The instant to store for an entry the user dated `date` (an IST day).
+ *
+ * - **Today:** `nowIso` itself, so a spend logged as it happens keeps its real
+ *   time and sorts above earlier ones.
+ * - **A past day:** 12:00 noon IST that day. The time is unknown, and noon is
+ *   the safest guess: it is 5½+ hours from either midnight, so no rounding or
+ *   offset slip can move it into a neighbouring day or month. It is plainly a
+ *   placeholder rather than an invented "real" time.
+ *
+ * Throws for a future day, a day before the limit or a non-existent date.
+ */
+export function occurredAtForEntryDate(
+  date: CalendarDate,
+  nowIso: string,
+): string {
+  if (!isChoosableEntryDate(date, nowIso)) {
+    throw new RangeError('That date can’t be chosen');
+  }
+  if (isSameCalendarDate(date, toIstDate(nowIso))) {
+    return nowIso;
+  }
+  return new Date(
+    Date.UTC(date.year, date.month - 1, date.day, BACKDATED_HOUR_IST) -
+      IST_OFFSET_MS,
+  ).toISOString();
+}
+
+export type EntryDateProblem = 'invalid' | 'future' | 'too_old';
+
+/**
+ * Why a stored `occurredAt` isn't acceptable for a new or re-dated entry, or
+ * null if it is. Allows `FUTURE_SKEW_ALLOWANCE_MS` of clock difference.
+ */
+export function entryOccurredAtProblem(
+  occurredAt: string,
+  nowIso: string,
+): EntryDateProblem | null {
+  const ms = Date.parse(occurredAt);
+  if (Number.isNaN(ms)) {
+    return 'invalid';
+  }
+  if (ms > Date.parse(nowIso) + FUTURE_SKEW_ALLOWANCE_MS) {
+    return 'future';
+  }
+  if (
+    compareCalendarDates(toIstDate(occurredAt), earliestEntryDate(nowIso)) < 0
+  ) {
+    return 'too_old';
+  }
+  return null;
+}
+
+const MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+] as const;
+
+const WEEKDAY_NAMES = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+] as const;
+
+/** "Tuesday, 15 December 2026": for screen readers and anywhere space allows. */
+export function formatLongDate(date: CalendarDate): string {
+  return `${WEEKDAY_NAMES[weekdayOf(date)]}, ${date.day} ${
+    MONTH_NAMES[date.month - 1]
+  } ${date.year}`;
+}
+
+/** "December 2026". */
+export function formatMonthYear(year: number, month: number): string {
+  return `${MONTH_NAMES[month - 1]} ${year}`;
+}
+
+/** "Tue, 15 Dec", with the year added when it isn't `currentYear`. */
+export function formatChipDate(
+  date: CalendarDate,
+  currentYear: number,
+): string {
+  const label = `${WEEKDAY_ABBR[weekdayOf(date)]}, ${date.day} ${
+    MONTH_ABBR[date.month - 1]
+  }`;
+  return date.year === currentYear ? label : `${label} ${date.year}`;
+}
+
+/**
+ * A month as calendar rows, Sunday first (the usual layout on Indian phone
+ * calendars). Each row has 7 cells; days outside the month are null.
+ */
+export function monthGrid(
+  year: number,
+  month: number,
+): (CalendarDate | null)[][] {
+  const leading = weekdayOf({ year, month, day: 1 });
+  const total = daysInMonth(year, month);
+  const cells: (CalendarDate | null)[] = Array.from(
+    { length: leading },
+    () => null,
+  );
+  for (let day = 1; day <= total; day++) {
+    cells.push({ year, month, day });
+  }
+  while (cells.length % 7 !== 0) {
+    cells.push(null);
+  }
+  const rows: (CalendarDate | null)[][] = [];
+  for (let i = 0; i < cells.length; i += 7) {
+    rows.push(cells.slice(i, i + 7));
+  }
+  return rows;
+}
