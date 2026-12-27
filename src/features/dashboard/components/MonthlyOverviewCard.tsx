@@ -6,11 +6,14 @@ import { BarChart, Card, SectionHeader, Text, useAppTheme } from '../../../ui';
 interface MonthlyOverviewCardProps {
   months: MonthSpend[];
   hidden: boolean;
+  /** Opens the analytics (monthly summary) screen. */
+  onOpenDetails?: () => void;
 }
 
 export function MonthlyOverviewCard({
   months,
   hidden,
+  onOpenDetails,
 }: MonthlyOverviewCardProps) {
   const { spacing } = useAppTheme();
   const past = months.slice(0, -1);
@@ -26,7 +29,12 @@ export function MonthlyOverviewCard({
 
   return (
     <Card style={{ gap: spacing.md }}>
-      <SectionHeader title="Monthly spending" />
+      <SectionHeader
+        title="Monthly spending"
+        actionLabel={onOpenDetails ? 'Details ›' : undefined}
+        onAction={onOpenDetails}
+        actionAccessibilityLabel="Open monthly spending details"
+      />
       <BarChart
         data={months.map((m, i) => ({
           key: m.month,
