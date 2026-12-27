@@ -70,7 +70,7 @@ Found in the 2026-12-19 audit. Nothing has been fixed yet. Details and reasoning
 |---|---|---|---|
 | F1 | No `transfer` kind. A credit-card bill payment, an ATM withdrawal or a move between your own accounts can only be logged as an expense. | Spending is counted twice | High once accounts are linked or imported; medium now |
 | F3 | A bill due on day 29–31 is never "due" in shorter months. | It stays "upcoming" all month | Low |
-| F4 | "Total available balance" is a starting balance the user typed in, adjusted by logged spends. It isn't a bank balance. _Since 2026-12-27 (feat/polish) the Home card says "Estimated from your starting balances and what you've logged"; the label itself is unchanged and the drift remains._ | Users may trust it as their real balance | Medium (trust) |
+| F4 | "Total available balance" is a starting balance the user typed in, adjusted by logged spends. It isn't a bank balance, but the label doesn't say so. | Users may trust it as their real balance | Medium (trust) |
 | F5 | A refund lowers spending in the month it arrives, not the month of the original purchase. A month can show negative net spend. | Month comparisons are skewed | Low. This is a design choice to confirm |
 
 ## 6. Next steps (proposed)
