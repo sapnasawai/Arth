@@ -58,6 +58,21 @@ The MVP is a mobile app (Android + iOS) where a user can:
 
 **Order of work** (owner decision 2026-12-12): quick-add → transactions list → settings (budget, theme, privacy, export, delete) → app lock → small-spend insights.
 
+### 5.1 First run (onboarding)
+
+Release builds start empty (synthetic seed data exists only in `__DEV__` builds), so a new user is walked through a short setup before Home:
+
+1. **Welcome**: what Arth does, and the privacy promise (encrypted and readable only on this phone, no sign-up or server, never bank passwords, card numbers or OTPs).
+2. **First account** (required): the same form and validation as Settings → Accounts (a nickname, not a number; type; starting balance). Every spend is paid from an account, so this step can't be skipped.
+3. **Monthly budget** (optional, "Skip for now"): the same form as Budgets. Without one, Home asks for a budget instead of showing safe-to-spend.
+4. **Automatic capture** (Android only, optional): a short intro linking to the existing capture disclosure screen (ADR 0006).
+
+**When it shows:** when there are **no accounts and** the `onboarding_done` row in the `settings` table isn't set. Accounts are the main signal because a count can't drift from reality the way a flag alone can; the flag only stops someone who deletes their only (unused) account from being sent back through the welcome screens. "Delete all data" empties both, so onboarding returns. If storage can't be read, the main app opens (its screens have their own retry). The decision is made at start-up and on request (finish, delete-all), not on every change, so adding the first account doesn't end onboarding before the budget step.
+
+**Zero-data states:** Add spend/income with no account explains why and offers "Add an account"; Home says "No accounts yet", "Set a monthly budget" and "Log your first spend with + Add" instead of ₹0 figures that look real.
+
+Code: `src/features/onboarding/` (decision in `firstRun.ts`, state in `OnboardingProvider.tsx`), `src/data/repositories/onboardingRepository.ts`, gated in `src/navigation/RootNavigator.tsx` with React Navigation's conditionally defined screens.
+
 ## 6. Non-goals
 
 - Arth never processes, holds or moves money. (Moving money or giving credit would bring RBI licensing requirements.)

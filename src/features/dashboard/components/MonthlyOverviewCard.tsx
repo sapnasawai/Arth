@@ -44,7 +44,12 @@ export function MonthlyOverviewCard({
         }))}
         accessibilityLabel={`Spending per month: ${summary}`}
       />
-      {!hidden && past.length > 0 ? (
+      {months.every(m => m.expenses === 0) ? (
+        // A new user: an "average: ₹0" line would read as a real figure.
+        <Text variant="caption" tone="textMuted" testID="monthly-empty">
+          Your spending per month will build up here as you log it.
+        </Text>
+      ) : !hidden && past.length > 0 ? (
         <Text variant="caption" tone="textMuted">
           {past.length}-month average: {formatInr(average)} · this month so far
           is highlighted

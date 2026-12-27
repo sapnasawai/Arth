@@ -1,15 +1,15 @@
-import { monthKeyOf } from '../../core/dates';
+import { shiftMonth } from '../../core/analytics';
+import {
+  entryOccurredAtProblem,
+  monthKeyOf,
+  storedEntryOccurredAt,
+} from '../../core/dates';
 import { validateIncomeSource } from '../../core/income';
 import { assertPaise } from '../../core/money';
 import type { Account, CategoryId, Paise, Transaction } from '../../core/types';
 import type { SqlDatabase, SqlExecutor } from '../db/SqlDatabase';
 import { newId } from '../security/random';
-import {
-  insertAccount,
-  insertTransaction,
-  rowToAccount,
-  rowToTransaction,
-} from './rows';
+import { insertTransaction, rowToAccount, rowToTransaction } from './rows';
 
 export interface NewExpense {
   amount: Paise;
@@ -17,7 +17,12 @@ export interface NewExpense {
   accountId: string;
   /** What it was for; shown in lists. Must be non-empty. */
   merchant: string;
-  occurredAt: string;
+  /**
+   * When it happened (UTC ISO-8601). Defaults to now. Quick-add and edits
+   * accept any instant from the back-dating limit up to now (T8); see
+   * `assertEntryDate`.
+   */
+  occurredAt?: string;
 }
 
 export type Expense = Extract<Transaction, { kind: 'expense' }>;
@@ -29,7 +34,8 @@ export interface NewIncome {
   accountId: string;
   /** Free text such as "Salary" or "Freelance". Trimmed; no account numbers. */
   source: string;
-  occurredAt: string;
+  /** When it was received (UTC ISO-8601). Defaults to now; same rules as spends. */
+  occurredAt?: string;
 }
 
 export interface QuickAddDefaults {
@@ -74,6 +80,25 @@ function validatedIncome(income: NewIncome) {
     throw new RangeError('Income needs a positive amount');
   }
   return { amount, source: validateIncomeSource(income.source) };
+}
+
+/**
+ * Rejects a user-chosen date in the future (beyond a small clock-skew
+ * allowance) or before the back-dating limit. The screen only offers valid
+ * days; this is the boundary check for anything that bypasses it.
+ */
+function assertEntryDate(occurredAt: string, nowIso: string): string {
+  const problem = entryOccurredAtProblem(occurredAt, nowIso);
+  if (problem === 'future') {
+    throw new RangeError('A transaction can’t be dated in the future');
+  }
+  if (problem === 'too_old') {
+    throw new RangeError('That date is too far back');
+  }
+  if (problem === 'invalid') {
+    throw new RangeError('Invalid date');
+  }
+  return storedEntryOccurredAt(occurredAt, nowIso);
 }
 
 /**
@@ -146,7 +171,7 @@ export async function insertExpenseWithBalance(
     amount,
     categoryId: expense.categoryId,
     merchant,
-    occurredAt: expense.occurredAt,
+    occurredAt: expense.occurredAt ?? createdAt,
   };
   await applyExpenseToBalance(sql, expense.accountId, amount, 1);
   await insertTransaction(sql, tx, createdAt);
@@ -182,12 +207,22 @@ async function loadExpense(sql: SqlExecutor, id: string): Promise<Expense> {
   return tx;
 }
 
-const DEFAULT_ACCOUNT: Omit<Account, 'id'> = {
-  name: 'Cash',
-  kind: 'cash',
-  currency: 'INR',
-  balance: 0,
-};
+/**
+ * The date an edit should store. Omitted or unchanged keeps the saved one,
+ * even if it is now older than the back-dating limit, so editing an old
+ * entry's amount never fails on its date. A new date must pass the same check
+ * as adding.
+ */
+function editedDate(
+  old: Transaction,
+  requested: string | undefined,
+  nowIso: string,
+): string {
+  if (requested === undefined || requested === old.occurredAt) {
+    return old.occurredAt;
+  }
+  return assertEntryDate(requested, nowIso);
+}
 
 export function createTransactionRepository(
   getDb: () => Promise<SqlDatabase>,
@@ -204,14 +239,14 @@ export function createTransactionRepository(
 
     async getQuickAddDefaults() {
       const db = await getDb();
-      let accounts = (
+      const accounts = (
         await db.execute('SELECT * FROM accounts ORDER BY name')
       ).rows.map(rowToAccount);
-      // A brand-new user has no accounts yet; spending needs somewhere to come from.
+      // No accounts: return none rather than inventing one. The user creates
+      // their first account in onboarding, and Add spend / Review payments
+      // show an "Add an account" prompt (a silent "Cash" account hid that).
       if (accounts.length === 0) {
-        const cash = { id: newId(), ...DEFAULT_ACCOUNT };
-        await insertAccount(db, cash);
-        accounts = [cash];
+        return { accounts: [], categoryId: null, accountId: '' };
       }
 
       const last = (
@@ -232,11 +267,17 @@ export function createTransactionRepository(
 
     async addExpense(expense) {
       validated(expense); // fail fast, before opening the database
+      const at = now();
+      const occurredAt = assertEntryDate(expense.occurredAt ?? at, at);
       const db = await getDb();
       let saved: Expense | undefined;
       // Record the spend and move the account balance together, or not at all.
       await db.transaction(async sql => {
-        saved = await insertExpenseWithBalance(sql, expense, now());
+        saved = await insertExpenseWithBalance(
+          sql,
+          { ...expense, occurredAt },
+          at,
+        );
       });
       return saved as Expense;
     },
@@ -258,6 +299,7 @@ export function createTransactionRepository(
       // edit that changes the amount or the account never leaves balances off.
       await db.transaction(async sql => {
         const old = await loadExpense(sql, id);
+        const occurredAt = editedDate(old, expense.occurredAt, now());
         await applyExpenseToBalance(sql, old.accountId, old.amount, -1);
         await applyExpenseToBalance(sql, expense.accountId, amount, 1);
         await sql.execute(
@@ -269,16 +311,20 @@ export function createTransactionRepository(
             amount,
             expense.categoryId,
             merchant,
-            expense.occurredAt,
+            occurredAt,
             id,
           ],
         );
-        // A spend moved to another month can no longer pay the bill it was
-        // linked to; unlink it so the bill is committed again (F2).
-        if (monthKeyOf(old.occurredAt) !== monthKeyOf(expense.occurredAt)) {
+        // A spend moved to another month may no longer pay the bill it was
+        // linked to; unlink it so the bill is committed again (F2). It still
+        // pays a bill for its new month or the month before: a bill paid
+        // late (December's rent on 3 January) stays paid if the spend is
+        // re-dated to 31 December, instead of inviting a duplicate.
+        const newMonth = monthKeyOf(occurredAt);
+        if (monthKeyOf(old.occurredAt) !== newMonth) {
           await sql.execute(
-            'DELETE FROM bill_payments WHERE transaction_id = ?',
-            [id],
+            'DELETE FROM bill_payments WHERE transaction_id = ? AND month NOT IN (?, ?)',
+            [id, newMonth, shiftMonth(newMonth, -1)],
           );
         }
         updated = {
@@ -287,7 +333,7 @@ export function createTransactionRepository(
           amount,
           categoryId: expense.categoryId,
           merchant,
-          occurredAt: expense.occurredAt,
+          occurredAt,
         };
       });
       return updated as Transaction;
@@ -304,6 +350,8 @@ export function createTransactionRepository(
 
     async addIncome(income) {
       const { amount, source } = validatedIncome(income); // fail fast
+      const at = now();
+      const occurredAt = assertEntryDate(income.occurredAt ?? at, at);
       const db = await getDb();
       const tx: Income = {
         id: newId(),
@@ -312,12 +360,12 @@ export function createTransactionRepository(
         kind: 'income',
         amount,
         source,
-        occurredAt: income.occurredAt,
+        occurredAt,
       };
       // Record the income and move the account balance together, or not at all.
       await db.transaction(async sql => {
         await applyIncomeToBalance(sql, income.accountId, amount, 1);
-        await insertTransaction(sql, tx, now());
+        await insertTransaction(sql, tx, at);
       });
       return tx;
     },
@@ -328,20 +376,21 @@ export function createTransactionRepository(
       let updated: Income | undefined;
       await db.transaction(async sql => {
         const old = await loadIncome(sql, id);
+        const occurredAt = editedDate(old, income.occurredAt, now());
         await applyIncomeToBalance(sql, old.accountId, old.amount, -1);
         await applyIncomeToBalance(sql, income.accountId, amount, 1);
         await sql.execute(
           `UPDATE transactions
            SET account_id = ?, amount_paise = ?, source = ?, occurred_at = ?
            WHERE id = ?`,
-          [income.accountId, amount, source, income.occurredAt, id],
+          [income.accountId, amount, source, occurredAt, id],
         );
         updated = {
           ...old,
           accountId: income.accountId,
           amount,
           source,
-          occurredAt: income.occurredAt,
+          occurredAt,
         };
       });
       return updated as Income;

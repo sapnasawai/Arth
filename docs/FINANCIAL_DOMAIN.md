@@ -2,7 +2,7 @@
 
 > How money works in Arth **as implemented**, with the file that implements each rule. If the code and this file disagree, the code is the truth and this file is a bug. Update both in the same PR.
 >
-> Last checked against the code: 2026-12-27 (income entry and transaction filters; categorisation §3a; transfers §3b)
+> Last checked against the code: 2026-12-27 (income entry and transaction filters; categorisation §3a; choosing the date §2a; transfers §3b)
 
 ## 1. Money
 
@@ -18,6 +18,22 @@
 - Instants are stored as UTC ISO-8601 strings (`occurredAt`).
 - Days and months are **calendar days and months in Asia/Kolkata** (`src/core/dates.ts`). IST is UTC+05:30, so a spend at 00:30 IST on 1 April is stored as `2026-03-31T19:00:00Z` but belongs to **April**. Month-boundary tests are in `src/core/__tests__/dates.test.ts`.
 - Functions take `now` as an argument instead of reading the clock, so they're testable.
+
+## 2a. Choosing the date of a spend or income
+
+Added 2026-12-27 (T8). People log salary or a forgotten spend days later, so the Add and Edit forms have a date field (`DateField` + `MonthCalendar` in `src/ui`, rules in `src/core/dates.ts`).
+
+- **What can be chosen:** any IST calendar day from the **1st of the month 12 months back** up to **today**. On 27 Dec 2026 that is 1 Dec 2025 – 27 Dec 2026 (`earliestEntryDate`, `BACKDATE_LIMIT_MONTHS`). Whole months keep the calendar simple and are enough to catch up on a forgotten month; the limit stops a mistyped year from hiding an entry. **No future dates.**
+- **Default:** today for a new entry; the saved day when editing. One tap for **Today** or **Yesterday**; **Pick a date** opens a month calendar (future days and days before the limit are disabled; each day is read out like "Tuesday, 15 December 2026").
+- **The stored time** (`occurredAtForEntryDate`):
+  - **Today:** the moment of saving, as before.
+  - **A past day:** **12:00 noon IST** that day (`06:30Z`). The real time is unknown; noon is 5½+ hours from either midnight, so it can never slip into a neighbouring day or month, and it reads as a placeholder rather than an invented time.
+  - **Editing without changing the day** keeps the saved instant, time and all.
+- **Repository check** (`transactionRepository`, `entryOccurredAtProblem`): a new or changed `occurredAt` must be a **full ISO-8601 instant with a zone** (`Z` or `+05:30`; loose text like "2026-12-01" or "Dec 1 2026" is rejected), **no more than 5 minutes ahead** of now (clock-skew allowance, matching capture ingest) and **on or after the earliest day**. It is then **stored normalised to UTC** (`…T06:30:00.000Z`, so stored strings sort in time order) and **capped at now** (`storedEntryOccurredAt`), so the allowance can never move an entry saved at 23:59 IST on 31 Dec into 1 January. An edit that keeps the saved date is not re-checked, so an entry older than the limit can still have its amount or note corrected. `occurredAt` is optional on add and defaults to now.
+- **Form left open past midnight:** if the chosen day falls out of the allowed range before Save (e.g. the earliest month rolls over at a month end), the form says "That date is no longer available. Pick another." and saves nothing.
+- **Effects:** the date decides which IST day group (Transactions), month (spent this month, budgets, safe-to-spend, summary, analytics) and trend bar an entry counts in. A spend back-dated into **last month** leaves this month's spent and safe-to-spend alone; one back-dated **within this month** counts in this month's spent like any other. **Balances don't depend on the date**: changing only the date moves no money.
+- **Bills:** **"Mark paid" with a new spend dates the spend now**, even when it pays last month's bill late: the money moved today, so it counts in this month's spent, while the bill payment row records which month it settled (O6). When a linked spend is **moved to another month**, the link is **kept if the spend's new IST month is the payment month or the month after it** (a bill paid on time, or paid late), and **removed otherwise**, so that month's bill is committed again (F2). Example: December's rent marked paid on 3 January and later re-dated to 31 December stays paid; re-dated to 30 November it is unmarked. The edit form does not yet warn before an unlink.
+- **Captured spends** are unaffected: they still take the payment time, capped at the moment of confirming.
 
 ## 3. Records
 
@@ -37,7 +53,7 @@ A **transfer** (money moved between two of the user's own accounts) is not a tra
 - **Mis-logging hints:** the form always says that moving your own money between accounts isn't income and points to **Move money** in Accounts (§3b), and that money back for a purchase should be handled on the spend (F5). A source containing words like transfer, self, ATM, top-up or own account gets a soft warning, not a block (`incomeSourceHint`).
 - **Amount** follows the same rules as a spend: more than ₹0, at most ₹1 crore, at most 2 decimals (`parseRupeesInput`).
 - **It raises the balance** of the bank, cash or wallet account it was received in. **It can't go into a credit card**: a card's balance is an amount owed, and paying a card bill is a transfer (F1), not income. The repository rejects a card; the form only offers other accounts and, when the last-used account isn't valid, picks the first valid one.
-- Editing keeps the original date, as for spends. An income can't be turned into a spend (delete it and add the other kind).
+- Its date can be chosen when adding or editing, as for spends (§2a). An income can't be turned into a spend (delete it and add the other kind).
 - It never counts toward spent, budgets, the daily allowance or insights.
 
 **Recurring bills** have an amount and a due day (1–31).
@@ -68,7 +84,7 @@ Added 2026-12-27 (F1, ADR 0007 — Proposed). Code: `src/core/transfers.ts` (pur
 
 - **Validation** (`transferProblem`, checked in the form, the repository and partly by `CHECK`s): two different existing accounts; amount a whole number of paise, more than ₹0 and at most ₹1 crore; optional note, trimmed, at most 60 characters, never an account or card number.
 - **Soft warnings, never blocks** (`transferWarnings`): moving more than a bank/cash/wallet balance holds, or paying a card more than Arth thinks is owed (the card then shows a credit, a negative amount owed). Balances are estimates (F4), so Arth's figure may be the wrong one.
-- **Edit and delete** reverse the old transfer's effect exactly and apply the new one inside one database transaction, so changing the amount or either account never leaves a balance half-moved. Editing keeps the original date, as for spends.
+- **Edit and delete** reverse the old transfer's effect exactly and apply the new one inside one database transaction, so changing the amount or either account never leaves a balance half-moved. A new transfer is dated now; editing keeps its original date. Unlike spends and income (§2a), transfers have no date field yet.
 - **Where it shows:** the Transactions list, as a neutral row ("Savings → Cash", "Transfer · note", amount with no + or −). It is never in a day's spent or received total, appears only under the **All** filter (not Spends or Income), and is found by searching either account name or the note. Tapping it opens the editor. Home's "Recent transactions" doesn't list transfers.
 - **Entry points:** "Move money" on Accounts (with two or more accounts) and "Card due ₹X · Pay ›" on Home, which opens "Pay card bill" with the card owing the most and its full due prefilled (editable, for part payments), labelled "Arth's estimate of what you owe" (§6). From defaults to a bank account, then any other non-card account. Picking the current To as From swaps the two, so the form stays complete.
 - **Card due and card credit:** "Card due" on Home is the sum of what each card **owes** (`max(0, balance)` per card), so a card in credit never hides another card's real due. Credit on overpaid cards is totalled separately ("Card credit", shown on Home only when nothing is owed). `cardToPay` and the "Pay ›" link use the same rule: only cards that owe. A card's balance may be negative (a credit) down to −₹1 crore; Accounts shows it as "in credit", not in the owed style, and renaming the card keeps it. Bank, cash and wallet balances still can't be entered below ₹0.
@@ -145,6 +161,7 @@ These are tracked in `STATUS.md` §5. Each fix needs tests for the edge case nam
   - The same amount within 2 minutes is **flagged** as a possible duplicate, and so is a hand-logged spend with the same amount within 15 minutes.
   - Nothing is merged automatically.
   - A spend logged by hand much later than the payment won't be flagged, so the review screen must say that.
+  - A **back-dated** hand-logged spend is stamped noon IST (§2a), so it may be hours away from the captured payment's real time and won't be flagged as a duplicate of it either.
 - **Not yet relevant:** reconciliation, multi-currency, and splitting one payment across categories.
 
 ## 6. Data provenance (rule going forward)

@@ -47,7 +47,11 @@ interface DashboardViewProps {
   onOpenAccounts?: () => void;
   /** "Pay card bill" from the card-due figure. */
   onPayCardBill?: () => void;
+  /** No accounts yet: Home's balance card offers to add one. */
+  onAddAccount?: () => void;
   onOpenSummary?: (hidden: boolean) => void;
+  /** Opens the editor for a spend or income (refunds have no editor yet, F5). */
+  onEditTransaction?: (transactionId: string) => void;
   /** Bump to re-read data quietly (e.g. after returning from Add spend). */
   refreshKey?: number;
   /** Captured payments waiting for review (ADR 0006); 0 hides the prompt. */
@@ -65,7 +69,9 @@ export function DashboardView({
   onSetBudget = () => {},
   onOpenAccounts,
   onPayCardBill,
+  onAddAccount,
   onOpenSummary = () => {},
+  onEditTransaction,
   refreshKey = 0,
   pendingCaptures = 0,
   onReviewCaptures,
@@ -140,8 +146,16 @@ export function DashboardView({
   const { model, now } = state;
   return (
     <Screen testID="dashboard-ready">
-      <View style={styles.header}>
-        <Text variant="title" accessibilityRole="header">
+      <View style={[styles.header, { gap: spacing.md }]}>
+        {/* The greeting fills the row and the toggle may shrink, rather than
+            both shrink-wrapping: on Android a label sized exactly to its text
+            can lose its last word (see SectionHeader). */}
+        <Text
+          variant="title"
+          accessibilityRole="header"
+          style={styles.greeting}
+          testID="greeting"
+        >
           {greeting(now)}
         </Text>
         <Pressable
@@ -151,8 +165,9 @@ export function DashboardView({
           accessibilityLabel="Hide amounts"
           hitSlop={8}
           testID="toggle-amounts"
+          style={styles.headerAction}
         >
-          <Text variant="label" tone="accent">
+          <Text variant="label" tone="accent" style={styles.headerActionLabel}>
             {hidden ? 'Show amounts' : 'Hide amounts'}
           </Text>
         </Pressable>
@@ -169,6 +184,7 @@ export function DashboardView({
         hidden={hidden}
         onOpenAccounts={onOpenAccounts}
         onPayCardBill={onPayCardBill}
+        onAddAccount={onAddAccount}
       />
       <DailyAllowanceCard
         allowance={model.allowance}
@@ -199,6 +215,7 @@ export function DashboardView({
         transactions={model.recent}
         hidden={hidden}
         onSeeAll={onSeeAllTransactions}
+        onEditTransaction={onEditTransaction}
       />
     </Screen>
   );
@@ -243,12 +260,17 @@ export function DashboardScreen({ navigation }: MainTabScreenProps<'Home'>) {
       onSetBudget={() => navigation.navigate('Budgets')}
       onOpenAccounts={() => navigation.navigate('Accounts')}
       onPayCardBill={() => navigation.navigate('Transfer', { payCard: true })}
+      onAddAccount={() => navigation.navigate('EditAccount', {})}
       onOpenSummary={hidden =>
         navigation.navigate('MonthlySummary', { hidden })
       }
       refreshKey={refreshKey}
       pendingCaptures={pendingCaptures}
       onReviewCaptures={() => navigation.navigate('ReviewCaptures')}
+      // Same editor route as the Transactions list; it picks the form by kind.
+      onEditTransaction={transactionId =>
+        navigation.navigate('EditExpense', { transactionId })
+      }
       hideAmountsByDefault={preferences.hideAmounts}
     />
   );
@@ -266,4 +288,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
+  greeting: { flex: 1 },
+  headerAction: { flexShrink: 1, maxWidth: '50%' },
+  headerActionLabel: { textAlign: 'right' },
 });

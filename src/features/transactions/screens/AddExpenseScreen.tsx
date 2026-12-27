@@ -11,6 +11,13 @@ import {
 } from 'react-native';
 import { matchCategory, type CategoryRule } from '../../../core/categoryRules';
 import {
+  earliestEntryDate,
+  isSameCalendarDate,
+  occurredAtForEntryDate,
+  toIstDate,
+  type CalendarDate,
+} from '../../../core/dates';
+import {
   MAX_SOURCE_LENGTH,
   incomeSourceHint,
   incomeSourceProblem,
@@ -40,6 +47,7 @@ import type { RootStackScreenProps } from '../../../navigation/types';
 import {
   Button,
   Chip,
+  DateField,
   Text,
   TextField,
   categoryColor,
@@ -51,6 +59,7 @@ import { categoryRuleRepository } from '../../categories/categoryRulesService';
 import { AlwaysUseToggle } from '../../categories/components/AlwaysUseToggle';
 import { useAlwaysUse } from '../../categories/hooks/useAlwaysUse';
 import { useRefocusKey } from '../../categories/hooks/useRefocusKey';
+import { NeedsAccountPrompt } from '../../onboarding/components/NeedsAccountPrompt';
 
 const localRepository = createTransactionRepository(getAppDatabase);
 const systemNow = () => new Date().toISOString();
@@ -71,6 +80,8 @@ interface AddExpenseViewProps {
   onManageRules?: () => void;
   /** Bump to re-read rules (e.g. back from "Manage category rules"). */
   rulesRefreshKey?: number;
+  /** Shown when there are no accounts yet: every entry needs one. */
+  onAddAccount?: () => void;
 }
 
 /** One-tap fills for the most common kinds of income; any text is allowed. */
@@ -106,6 +117,7 @@ export function AddExpenseView({
   rules,
   onManageRules,
   rulesRefreshKey = 0,
+  onAddAccount,
 }: AddExpenseViewProps) {
   const { colors, spacing, typography } = useAppTheme();
   const keyboardHeight = useKeyboardHeight();
@@ -127,9 +139,17 @@ export function AddExpenseView({
   const [source, setSource] = useState(
     editing?.kind === 'income' ? editing.source : '',
   );
+  // The IST day it happened (T8). Defaults to today; editing shows the saved day.
+  const [entryDate, setEntryDate] = useState<CalendarDate>(() =>
+    toIstDate(editing?.occurredAt ?? getNow()),
+  );
+  // The chosen day left the allowed range while the form was open (e.g. past
+  // midnight at a month end).
+  const [dateUnavailable, setDateUnavailable] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const isIncome = kind === 'income';
+  const nowIso = getNow();
 
   useEffect(() => {
     repository
@@ -200,8 +220,30 @@ export function AddExpenseView({
     }
   }
 
+  /**
+   * The instant to store. Editing without changing the day keeps the saved
+   * instant, time and all; otherwise today is "now" and a past day is noon
+   * IST (`occurredAtForEntryDate`). Throws if the day is no longer choosable.
+   */
+  function chosenOccurredAt(): string {
+    if (
+      editing &&
+      isSameCalendarDate(entryDate, toIstDate(editing.occurredAt))
+    ) {
+      return editing.occurredAt;
+    }
+    return occurredAtForEntryDate(entryDate, getNow());
+  }
+
   async function save() {
     if (amount === null) {
+      return;
+    }
+    let occurredAt: string;
+    try {
+      occurredAt = chosenOccurredAt();
+    } catch {
+      setDateUnavailable(true);
       return;
     }
     setSaving(true);
@@ -216,10 +258,13 @@ export function AddExpenseView({
         if (editing) {
           await repository.updateIncome(editing.id, {
             ...details,
-            occurredAt: editing.occurredAt,
+            occurredAt,
           });
         } else {
-          await repository.addIncome({ ...details, occurredAt: getNow() });
+          await repository.addIncome({
+            ...details,
+            occurredAt,
+          });
         }
         onDone();
         return;
@@ -239,13 +284,15 @@ export function AddExpenseView({
         merchant: note.trim() || categoryLabel(categoryId),
       };
       if (editing) {
-        // Editing keeps when it happened; only quick-add stamps "now".
         await repository.updateExpense(editing.id, {
           ...details,
-          occurredAt: editing.occurredAt,
+          occurredAt,
         });
       } else {
-        await repository.addExpense({ ...details, occurredAt: getNow() });
+        await repository.addExpense({
+          ...details,
+          occurredAt,
+        });
       }
       onDone();
     } catch {
@@ -298,6 +345,22 @@ export function AddExpenseView({
       <View style={[styles.center, { backgroundColor: colors.background }]}>
         <ActivityIndicator color={colors.accent} />
       </View>
+    );
+  }
+
+  // No account yet (onboarding skipped, or the last one deleted): explain why
+  // rather than show a form whose Save can never be enabled.
+  if (!editing && defaults && defaults.accounts.length === 0) {
+    return (
+      <NeedsAccountPrompt
+        subject="Every spend and income"
+        onAddAccount={onAddAccount}
+        testID="add-needs-account"
+        style={[
+          styles.flex,
+          { backgroundColor: colors.background, padding: spacing.lg },
+        ]}
+      />
     );
   }
 
@@ -463,6 +526,28 @@ export function AddExpenseView({
           </Text>
         ) : null}
 
+        <DateField
+          label={isIncome ? 'Received on' : 'Spent on'}
+          value={entryDate}
+          onChange={date => {
+            setEntryDate(date);
+            setDateUnavailable(false);
+          }}
+          today={toIstDate(nowIso)}
+          minDate={earliestEntryDate(nowIso)}
+          testID="entry-date"
+        />
+        {dateUnavailable ? (
+          <Text
+            variant="caption"
+            tone="negative"
+            accessibilityLiveRegion="polite"
+            testID="date-unavailable"
+          >
+            That date is no longer available. Pick another.
+          </Text>
+        ) : null}
+
         {isIncome ? null : (
           <TextField
             value={note}
@@ -564,6 +649,9 @@ export function AddExpenseScreen({
       repository={localRepository}
       rules={categoryRuleRepository}
       onDone={() => navigation.goBack()}
+      // Replace, not push: after saving the account, the user lands back
+      // where they started and can tap "+ Add" again with a working form.
+      onAddAccount={() => navigation.replace('EditAccount', {})}
       // The navigator's static title says "Add spend"; follow the toggle.
       onKindChange={kind =>
         navigation.setOptions({
