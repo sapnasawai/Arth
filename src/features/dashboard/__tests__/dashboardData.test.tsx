@@ -116,6 +116,7 @@ describe('buildDashboardModel', () => {
     expect(model.balances).toEqual({
       available: 50_000_00,
       creditCardDue: 5_000_00,
+      creditCardCredit: 0,
     });
     expect(model.thisMonth).toEqual({ income: 80_000_00, expenses: 10_000_00 });
     expect(model.upcomingBills.map(b => b.id)).toEqual(['b2']);

@@ -1,4 +1,5 @@
 import { toIstDate } from './dates';
+import type { TransferListItem } from './transfers';
 import type { Account, Transaction } from './types';
 
 const HEADER = [
@@ -39,25 +40,49 @@ function istDate(iso: string): string {
   )}`;
 }
 
-/** All transactions as CSV, oldest first, with IST dates and exact amounts. */
+/**
+ * All transactions and transfers as CSV, oldest first, with IST dates and
+ * exact amounts. A transfer's type is "transfer" (so it can be filtered out
+ * of spend or income sums), its description is the note, and its account is
+ * "From → To".
+ */
 export function transactionsToCsv(
   transactions: readonly Transaction[],
   accounts: readonly Account[],
   categoryName: (
     id: Exclude<Transaction, { kind: 'income' }>['categoryId'],
   ) => string,
+  transfers: readonly TransferListItem[] = [],
 ): string {
   const accountName = new Map(accounts.map(a => [a.id, a.name]));
-  const rows = [...transactions]
+  const dated: { occurredAt: string; cells: string[] }[] = [
+    ...transactions.map(tx => ({
+      occurredAt: tx.occurredAt,
+      cells: [
+        istDate(tx.occurredAt),
+        tx.kind,
+        rupees(tx.amount),
+        tx.kind === 'income' ? '' : categoryName(tx.categoryId),
+        tx.kind === 'income' ? tx.source : tx.merchant,
+        accountName.get(tx.accountId) ?? '',
+      ],
+    })),
+    ...transfers.map(t => ({
+      occurredAt: t.occurredAt,
+      cells: [
+        istDate(t.occurredAt),
+        'transfer',
+        rupees(t.amount),
+        '',
+        t.note ?? '',
+        `${t.fromName} → ${t.toName}`,
+      ],
+    })),
+  ];
+  // Array.prototype.sort is stable, so same-instant rows keep their order.
+  const rows = dated
     .sort((a, b) => Date.parse(a.occurredAt) - Date.parse(b.occurredAt))
-    .map(tx => [
-      istDate(tx.occurredAt),
-      tx.kind,
-      rupees(tx.amount),
-      tx.kind === 'income' ? '' : categoryName(tx.categoryId),
-      tx.kind === 'income' ? tx.source : tx.merchant,
-      accountName.get(tx.accountId) ?? '',
-    ]);
+    .map(r => r.cells);
   return (
     [HEADER, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n') +
     '\r\n'

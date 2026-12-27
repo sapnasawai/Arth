@@ -8,6 +8,7 @@ import {
 } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useMemo } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { useAppTheme, type Theme } from '../ui';
 import {
   AddExpenseScreen,
@@ -23,6 +24,17 @@ import { AccountsScreen } from '../features/accounts/screens/AccountsScreen';
 import { EditAccountScreen } from '../features/accounts/screens/EditAccountScreen';
 import { MonthlySummaryScreen } from '../features/insights/screens/MonthlySummaryScreen';
 import { CategoryRulesScreen } from '../features/categories/screens/CategoryRulesScreen';
+import { TransferScreen } from '../features/transfers/screens/TransferScreen';
+import {
+  OnboardingProvider,
+  useOnboarding,
+} from '../features/onboarding/OnboardingProvider';
+import { onboardingRepository } from '../features/onboarding/onboardingService';
+import { WelcomeScreen } from '../features/onboarding/screens/WelcomeScreen';
+import { OnboardingAccountScreen } from '../features/onboarding/screens/OnboardingAccountScreen';
+import { OnboardingBudgetScreen } from '../features/onboarding/screens/OnboardingBudgetScreen';
+import { OnboardingCaptureScreen } from '../features/onboarding/screens/OnboardingCaptureScreen';
+import { screensToCloseOnLock } from './lockStack';
 import { MainTabs } from './MainTabs';
 import type { RootStackParamList } from './types';
 
@@ -31,13 +43,20 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 export const navigationRef = createNavigationContainerRef<RootStackParamList>();
 
 /**
- * Closes every screen above the tabs. Used when the app locks: on iOS, native
- * modal screens are presented above the whole React tree and would otherwise
- * stay visible and usable over the lock screen.
+ * Closes every screen above the tabs (or above the current onboarding step).
+ * Used when the app locks: on iOS, native modal screens are presented above
+ * the whole React tree and would otherwise stay visible and usable over the
+ * lock screen.
  */
 export function closeScreensAboveTabs(): void {
-  if (navigationRef.isReady() && navigationRef.canGoBack()) {
-    navigationRef.dispatch(StackActions.popToTop());
+  if (!navigationRef.isReady()) {
+    return;
+  }
+  // Typed as always present, but undefined until a navigator has mounted.
+  const routes = navigationRef.getRootState()?.routes ?? [];
+  const count = screensToCloseOnLock(routes.map(route => route.name));
+  if (count > 0) {
+    navigationRef.dispatch(StackActions.pop(count));
   }
 }
 
@@ -60,17 +79,65 @@ function toNavigationTheme({ dark, colors }: Theme): NavigationTheme {
 }
 
 export function RootNavigator() {
+  return (
+    <OnboardingProvider repository={onboardingRepository}>
+      <RootStack />
+    </OnboardingProvider>
+  );
+}
+
+function RootStack() {
   const theme = useAppTheme();
   const navigationTheme = useMemo(() => toNavigationTheme(theme), [theme]);
+  const { status } = useOnboarding();
+
+  if (status === 'checking') {
+    // Brief (one database read); avoids flashing Home before onboarding.
+    return (
+      <View
+        testID="first-run-checking"
+        style={[styles.fill, { backgroundColor: theme.colors.background }]}
+      />
+    );
+  }
 
   return (
     <NavigationContainer ref={navigationRef} theme={navigationTheme}>
       <Stack.Navigator>
-        <Stack.Screen
-          name="MainTabs"
-          component={MainTabs}
-          options={{ headerShown: false }}
-        />
+        {/* First run swaps the tabs for onboarding. Conditionally defined
+            screens are React Navigation's pattern for this: when the set
+            changes (finish, or "Delete all data"), it moves to the new set's
+            first screen by itself, with no stale back history. */}
+        {status === 'onboarding' ? (
+          <Stack.Group>
+            <Stack.Screen
+              name="OnboardingWelcome"
+              component={WelcomeScreen}
+              options={{ headerShown: false }}
+            />
+            <Stack.Screen
+              name="OnboardingAccount"
+              component={OnboardingAccountScreen}
+              options={{ title: 'Your first account' }}
+            />
+            <Stack.Screen
+              name="OnboardingBudget"
+              component={OnboardingBudgetScreen}
+              options={{ title: 'Monthly budget' }}
+            />
+            <Stack.Screen
+              name="OnboardingCapture"
+              component={OnboardingCaptureScreen}
+              options={{ title: 'Automatic capture' }}
+            />
+          </Stack.Group>
+        ) : (
+          <Stack.Screen
+            name="MainTabs"
+            component={MainTabs}
+            options={{ headerShown: false }}
+          />
+        )}
         <Stack.Screen
           name="AddExpense"
           component={AddExpenseScreen}
@@ -132,7 +199,16 @@ export function RootNavigator() {
           component={CategoryRulesScreen}
           options={{ title: 'Category rules' }}
         />
+        <Stack.Screen
+          name="Transfer"
+          component={TransferScreen}
+          options={{ presentation: 'modal', title: 'Move money' }}
+        />
       </Stack.Navigator>
     </NavigationContainer>
   );
 }
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+});

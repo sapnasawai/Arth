@@ -208,6 +208,49 @@ describe('MarkBillPaidView', () => {
     markPaidWithExisting: jest.fn(async () => {}),
   });
 
+  it('warns that a card-bill "bill" double counts, and offers a transfer instead', async () => {
+    const cardBill = {
+      ...DATA,
+      bills: [
+        {
+          id: 'cc',
+          name: 'Test Credit Card bill',
+          amount: 5_000_00,
+          dueDay: 18,
+          categoryId: 'bills' as const,
+        },
+      ],
+    };
+    const repository = {
+      ...repo(),
+      getBillsData: jest.fn(async () => cardBill),
+    };
+    const onRecordAsTransfer = jest.fn();
+    const ui = await mount(
+      <MarkBillPaidView
+        repository={repository}
+        billId="cc"
+        onDone={jest.fn()}
+        getNow={() => NOW}
+        onRecordAsTransfer={onRecordAsTransfer}
+      />,
+    );
+    expect(ui.text()).toContain('counts it twice');
+    await ui.act(() => ui.byTestId('record-as-transfer').props.onPress());
+    expect(onRecordAsTransfer).toHaveBeenCalled();
+    // Rent isn't a card bill: no warning.
+    const rent = await mount(
+      <MarkBillPaidView
+        repository={repo()}
+        billId="rent"
+        onDone={jest.fn()}
+        getNow={() => NOW}
+        onRecordAsTransfer={jest.fn()}
+      />,
+    );
+    expect(rent.text()).not.toContain('counts it twice');
+  });
+
   it('records a payment from the bank by default, prefilled with the expected amount', async () => {
     const repository = repo();
     const { byTestId, act, text } = await mount(

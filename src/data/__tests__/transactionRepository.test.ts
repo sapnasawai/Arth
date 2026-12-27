@@ -35,19 +35,13 @@ const expense = (accountId: string) => ({
 });
 
 describe('transactionRepository', () => {
-  it('creates a Cash account for a brand-new user', async () => {
-    const { repo } = await setup();
+  it("returns no accounts for a brand-new user, and doesn't invent one", async () => {
+    const { db, repo } = await setup();
     const defaults = await repo.getQuickAddDefaults();
-    expect(defaults.accounts).toHaveLength(1);
-    expect(defaults.accounts[0]).toMatchObject({
-      name: 'Cash',
-      kind: 'cash',
-      balance: 0,
-    });
-    expect(defaults.accountId).toBe(defaults.accounts[0].id);
-    expect(defaults.categoryId).toBeNull();
-    // Asking again doesn't create a second one.
-    expect((await repo.getQuickAddDefaults()).accounts).toHaveLength(1);
+    expect(defaults).toEqual({ accounts: [], categoryId: null, accountId: '' });
+    // Asking doesn't write anything either.
+    const { rows } = await db.execute('SELECT COUNT(*) AS n FROM accounts');
+    expect(Number(rows[0].n)).toBe(0);
   });
 
   it('saves an expense and lowers the account balance atomically', async () => {

@@ -11,8 +11,10 @@ import { newId } from '../security/random';
 import { insertAccount, rowToAccount } from './rows';
 
 export interface AccountWithUsage extends Account {
-  /** How many transactions use this account; it can be deleted only at 0. */
+  /** How many transactions use this account. */
   transactionCount: number;
+  /** How many transfers move money from or to it. Deletable only when both are 0. */
+  transferCount: number;
 }
 
 export interface NewAccount {
@@ -30,7 +32,7 @@ export interface AccountRepository {
     id: string,
     input: { name: string; balance: Paise },
   ): Promise<void>;
-  /** Only an unused account can be deleted, so no spend loses its account. */
+  /** Only an unused account can be deleted, so no spend or transfer loses its account. */
   deleteAccount(id: string): Promise<void>;
 }
 
@@ -46,9 +48,19 @@ export function validateAccountName(raw: string): string {
   return name;
 }
 
-function validBalance(balance: Paise): Paise {
-  if (assertPaise(balance) < 0 || balance > MAX_ENTRY_PAISE) {
-    throw new RangeError('A balance must be between ₹0 and ₹1 crore');
+/**
+ * ₹0 to ₹1 crore. A credit card may also be negative, down to −₹1 crore: a
+ * credit after overpaying (e.g. a transfer larger than the due), which must
+ * survive renaming the card.
+ */
+function validBalance(balance: Paise, kind: AccountKind): Paise {
+  const min = kind === 'credit_card' ? -MAX_ENTRY_PAISE : 0;
+  if (assertPaise(balance) < min || balance > MAX_ENTRY_PAISE) {
+    throw new RangeError(
+      kind === 'credit_card'
+        ? 'A card balance must be between −₹1 crore (credit) and ₹1 crore'
+        : 'A balance must be between ₹0 and ₹1 crore',
+    );
   }
   return balance;
 }
@@ -60,12 +72,16 @@ export function createAccountRepository(
     async listAccounts() {
       const db = await getDb();
       const { rows } = await db.execute(
-        `SELECT a.*, (SELECT COUNT(*) FROM transactions t WHERE t.account_id = a.id) AS transaction_count
+        `SELECT a.*,
+           (SELECT COUNT(*) FROM transactions t WHERE t.account_id = a.id) AS transaction_count,
+           (SELECT COUNT(*) FROM transfers x
+             WHERE x.from_account_id = a.id OR x.to_account_id = a.id) AS transfer_count
          FROM accounts a ORDER BY a.name`,
       );
       return rows.map(row => ({
         ...rowToAccount(row),
         transactionCount: Number(row.transaction_count),
+        transferCount: Number(row.transfer_count),
       }));
     },
 
@@ -78,7 +94,7 @@ export function createAccountRepository(
         name: validateAccountName(input.name),
         kind: input.kind,
         currency: 'INR',
-        balance: validBalance(input.balance),
+        balance: validBalance(input.balance, input.kind),
       };
       const db = await getDb();
       await insertAccount(db, account);
@@ -87,15 +103,19 @@ export function createAccountRepository(
 
     async updateAccount(id, input) {
       const name = validateAccountName(input.name);
-      const balance = validBalance(input.balance);
       const db = await getDb();
-      const { rowsAffected } = await db.execute(
+      // The stored kind decides the allowed range, never the caller.
+      const row = (
+        await db.execute('SELECT * FROM accounts WHERE id = ?', [id])
+      ).rows[0];
+      if (!row) {
+        throw new RangeError('No account with that id');
+      }
+      const balance = validBalance(input.balance, rowToAccount(row).kind);
+      await db.execute(
         'UPDATE accounts SET name = ?, balance_paise = ? WHERE id = ?',
         [name, balance, id],
       );
-      if (rowsAffected === 0) {
-        throw new RangeError('No account with that id');
-      }
     },
 
     async deleteAccount(id) {
@@ -107,6 +127,15 @@ export function createAccountRepository(
         );
         if (Number(used.rows[0]?.n) > 0) {
           throw new RangeError('This account has spends logged against it');
+        }
+        // A transfer's reversal needs both its accounts (and the foreign key
+        // would refuse anyway), so a used account stays.
+        const moved = await sql.execute(
+          'SELECT COUNT(*) AS n FROM transfers WHERE from_account_id = ? OR to_account_id = ?',
+          [id, id],
+        );
+        if (Number(moved.rows[0]?.n) > 0) {
+          throw new RangeError('This account has transfers logged against it');
         }
         await sql.execute('DELETE FROM accounts WHERE id = ?', [id]);
       });

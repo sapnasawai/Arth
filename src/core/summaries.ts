@@ -11,8 +11,14 @@ import type {
 export interface BalanceSummary {
   /** Bank + cash + wallet. */
   available: Paise;
-  /** Credit-card outstanding, shown separately rather than subtracted. */
+  /**
+   * Credit-card outstanding, shown separately rather than subtracted. Only
+   * cards that owe count: a card in credit (negative amount owed, e.g. after
+   * overpaying) must not hide what another card really owes.
+   */
   creditCardDue: Paise;
+  /** Total credit on cards that were overpaid (positive). */
+  creditCardCredit: Paise;
 }
 
 export function summariseBalances(
@@ -21,7 +27,12 @@ export function summariseBalances(
   const isCard = (a: Account) => a.kind === 'credit_card';
   return {
     available: sumPaise(accounts.filter(a => !isCard(a)).map(a => a.balance)),
-    creditCardDue: sumPaise(accounts.filter(isCard).map(a => a.balance)),
+    creditCardDue: sumPaise(
+      accounts.filter(isCard).map(a => Math.max(0, a.balance)),
+    ),
+    creditCardCredit: sumPaise(
+      accounts.filter(isCard).map(a => Math.max(0, -a.balance)),
+    ),
   };
 }
 

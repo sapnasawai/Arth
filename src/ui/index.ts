@@ -8,6 +8,8 @@ export { Icon, type IconProps, type IconSize } from './icons/Icon';
 export type { IconName } from './icons/iconPaths';
 export { PocketArc } from './primitives/PocketArc';
 export { Chip } from './primitives/Chip';
+export { DateField } from './primitives/DateField';
+export { MonthCalendar } from './primitives/MonthCalendar';
 export { TextField } from './primitives/TextField';
 export { useKeyboardHeight } from './useKeyboardHeight';
 export type { ColorTokens, TextVariant, Theme } from './theme/tokens';

@@ -45,6 +45,10 @@ interface DashboardViewProps {
   onSeeAllTransactions: () => void;
   onSetBudget?: () => void;
   onOpenAccounts?: () => void;
+  /** "Pay card bill" from the card-due figure. */
+  onPayCardBill?: () => void;
+  /** No accounts yet: Home's balance card offers to add one. */
+  onAddAccount?: () => void;
   onOpenSummary?: (hidden: boolean) => void;
   /** Opens the editor for a spend or income (refunds have no editor yet, F5). */
   onEditTransaction?: (transactionId: string) => void;
@@ -64,6 +68,8 @@ export function DashboardView({
   onSeeAllTransactions,
   onSetBudget = () => {},
   onOpenAccounts,
+  onPayCardBill,
+  onAddAccount,
   onOpenSummary = () => {},
   onEditTransaction,
   refreshKey = 0,
@@ -177,6 +183,8 @@ export function DashboardView({
         accountCount={model.accountCount}
         hidden={hidden}
         onOpenAccounts={onOpenAccounts}
+        onPayCardBill={onPayCardBill}
+        onAddAccount={onAddAccount}
       />
       <DailyAllowanceCard
         allowance={model.allowance}
@@ -251,6 +259,8 @@ export function DashboardScreen({ navigation }: MainTabScreenProps<'Home'>) {
       onSeeAllTransactions={() => navigation.navigate('Transactions')}
       onSetBudget={() => navigation.navigate('Budgets')}
       onOpenAccounts={() => navigation.navigate('Accounts')}
+      onPayCardBill={() => navigation.navigate('Transfer', { payCard: true })}
+      onAddAccount={() => navigation.navigate('EditAccount', {})}
       onOpenSummary={hidden =>
         navigation.navigate('MonthlySummary', { hidden })
       }

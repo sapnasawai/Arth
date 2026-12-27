@@ -40,7 +40,7 @@ export type IncomeSourceHint = 'own_transfer' | null;
 /**
  * Sources that suggest money moved between the user's own accounts (an ATM
  * withdrawal, a wallet top-up). That isn't income, and logging it as income
- * inflates income and "left over" until a transfer kind exists (F1). A soft
+ * inflates income and "left over"; it belongs in "Move money" (F1). A soft
  * warning only: "Self-employed work" or a real "Top-up bonus" may be fine.
  */
 const OWN_TRANSFER_WORDS = /transfer|self|atm|top.?up|own account/i;

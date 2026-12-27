@@ -22,6 +22,8 @@ import {
   onCapturesChanged,
 } from '../captureService';
 import { categoryRuleRepository } from '../../categories/categoryRulesService';
+import { useRefocusKey } from '../../categories/hooks/useRefocusKey';
+import { NeedsAccountPrompt } from '../../onboarding/components/NeedsAccountPrompt';
 import { CaptureCard } from '../components/CaptureCard';
 
 interface ReviewCapturesViewProps {
@@ -33,6 +35,8 @@ interface ReviewCapturesViewProps {
   refreshKey?: number;
   /** Called after a confirm or dismiss changed the pending list. */
   onChanged?: () => void;
+  /** Shown when there are no accounts yet: a payment needs one to be added. */
+  onAddAccount?: () => void;
 }
 
 type State =
@@ -55,6 +59,7 @@ export function ReviewCapturesView({
   rules,
   refreshKey = 0,
   onChanged,
+  onAddAccount,
 }: ReviewCapturesViewProps) {
   const { colors, spacing } = useAppTheme();
   const [state, setState] = useState<State>({ status: 'loading' });
@@ -127,6 +132,15 @@ export function ReviewCapturesView({
           They don't count in your spending until you add them.
         </Text>
       )}
+      {pending.length > 0 && defaults.accounts.length === 0 ? (
+        // Confirm stays disabled on each card (no account to pay from);
+        // "Not a spend" still works.
+        <NeedsAccountPrompt
+          subject="Every payment you add"
+          onAddAccount={onAddAccount}
+          testID="review-needs-account"
+        />
+      ) : null}
       {failed ? (
         <Text tone="negative" accessibilityLiveRegion="polite">
           Couldn't save. Please try again.
@@ -167,10 +181,12 @@ export function ReviewCapturesView({
   );
 }
 
-export function ReviewCapturesScreen(
-  _props: RootStackScreenProps<'ReviewCaptures'>,
-) {
+export function ReviewCapturesScreen({
+  navigation,
+}: RootStackScreenProps<'ReviewCaptures'>) {
   const [refreshKey, setRefreshKey] = useState(0);
+  // Reload on return, e.g. from adding the first account.
+  const refocusKey = useRefocusKey();
   useEffect(() => onCapturesChanged(() => setRefreshKey(k => k + 1)), []);
   // Pick up anything queued since the app came to the foreground.
   useFocusEffect(
@@ -183,8 +199,9 @@ export function ReviewCapturesScreen(
       captures={captureRepository}
       transactions={captureTransactions}
       rules={categoryRuleRepository}
-      refreshKey={refreshKey}
+      refreshKey={refreshKey + refocusKey}
       onChanged={notifyCapturesChanged}
+      onAddAccount={() => navigation.navigate('EditAccount', {})}
     />
   );
 }

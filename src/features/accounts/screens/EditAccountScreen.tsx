@@ -36,12 +36,39 @@ interface EditAccountViewProps {
   onDone: () => void;
 }
 
-/** An empty or zero balance is ₹0; otherwise the usual rupee rules apply. */
-function parseBalance(text: string): Paise | null {
+/**
+ * An empty or zero balance is ₹0; otherwise the usual rupee rules apply. A
+ * card may start with "-": a credit after overpaying, kept when the card is
+ * only renamed.
+ */
+function parseBalance(text: string, kind: AccountKind): Paise | null {
   const trimmed = text.trim();
-  return trimmed === '' || /^0+(\.0{1,2})?$/.test(trimmed)
-    ? 0
-    : parseRupeesInput(trimmed);
+  if (trimmed === '' || /^-?0+(\.0{1,2})?$/.test(trimmed)) {
+    return 0;
+  }
+  if (kind === 'credit_card' && trimmed.startsWith('-')) {
+    const credit = parseRupeesInput(trimmed.slice(1));
+    return credit === null ? null : -credit;
+  }
+  return parseRupeesInput(trimmed);
+}
+
+function plural(count: number, word: string): string {
+  return `${count} ${word}${count === 1 ? '' : 's'}`;
+}
+
+/** "4 spends", "1 transfer" or "4 spends and 1 transfer". */
+function usageText(account: AccountWithUsage): string {
+  return [
+    account.transactionCount > 0
+      ? plural(account.transactionCount, 'spend')
+      : null,
+    account.transferCount > 0
+      ? plural(account.transferCount, 'transfer')
+      : null,
+  ]
+    .filter((part): part is string => part !== null)
+    .join(' and ');
 }
 
 function nameProblem(name: string): string | null {
@@ -96,7 +123,7 @@ export function EditAccountView({
       });
   }, [repository, accountId]);
 
-  const balance = parseBalance(balanceText);
+  const balance = parseBalance(balanceText, kind);
   const problem = nameProblem(name);
   const canSave =
     name.trim() !== '' && problem === null && balance !== null && !saving;
@@ -202,6 +229,11 @@ export function EditAccountView({
           <Text variant="caption" tone="negative">
             Enter an amount up to ₹1 crore, with at most 2 decimals.
           </Text>
+        ) : kind === 'credit_card' && balance < 0 ? (
+          <Text variant="caption" tone="textMuted" testID="card-credit-hint">
+            A minus amount is a credit on the card (you paid more than you
+            owed).
+          </Text>
         ) : existing ? (
           <Text variant="caption" tone="textMuted">
             Changing the balance corrects it directly. It isn't recorded as a
@@ -230,11 +262,9 @@ export function EditAccountView({
           testID="save-account"
         />
         {existing ? (
-          existing.transactionCount > 0 ? (
+          existing.transactionCount > 0 || existing.transferCount > 0 ? (
             <Text variant="caption" tone="textMuted" testID="delete-blocked">
-              This account has {existing.transactionCount} spend
-              {existing.transactionCount === 1 ? '' : 's'}, so it can't be
-              deleted.
+              This account has {usageText(existing)}, so it can't be deleted.
             </Text>
           ) : (
             <Button
