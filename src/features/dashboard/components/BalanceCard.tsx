@@ -7,6 +7,8 @@ interface BalanceCardProps {
   accountCount: number;
   hidden: boolean;
   onOpenAccounts?: () => void;
+  /** With no accounts, the card becomes a prompt that opens this. */
+  onAddAccount?: () => void;
 }
 
 export function BalanceCard({
@@ -14,8 +16,40 @@ export function BalanceCard({
   accountCount,
   hidden,
   onOpenAccounts,
+  onAddAccount,
 }: BalanceCardProps) {
   const { colors, spacing } = useAppTheme();
+  if (accountCount === 0) {
+    // A new user: "₹0" here would look like a real balance. Ask instead.
+    const onPress = onAddAccount ?? onOpenAccounts;
+    return (
+      <Pressable
+        onPress={onPress}
+        disabled={!onPress}
+        accessibilityRole="button"
+        accessibilityLabel="No accounts yet. Add an account"
+        testID="balance-add-account"
+      >
+        <Card
+          style={{
+            backgroundColor: colors.accent,
+            borderColor: colors.accent,
+            gap: spacing.xs,
+          }}
+        >
+          <Text variant="label" tone="onAccent">
+            Total available balance
+          </Text>
+          <Text variant="title" tone="onAccent">
+            Add your first account
+          </Text>
+          <Text variant="caption" tone="onAccent">
+            Bank, cash, wallet or card{onPress ? ' ›' : ''}
+          </Text>
+        </Card>
+      </Pressable>
+    );
+  }
   return (
     <Card
       style={{ backgroundColor: colors.accent, borderColor: colors.accent }}
@@ -35,20 +69,15 @@ export function BalanceCard({
           onPress={onOpenAccounts}
           disabled={!onOpenAccounts}
           accessibilityRole="button"
-          accessibilityLabel={
-            accountCount === 0
-              ? 'No accounts yet. Add an account'
-              : `Across ${accountCount} accounts. Manage accounts`
-          }
+          // Says what the tap does (opens Accounts), and nothing when inert.
+          accessibilityLabel={`Across ${accountCount} account${
+            accountCount === 1 ? '' : 's'
+          }${onOpenAccounts ? '. Manage accounts' : ''}`}
           hitSlop={8}
           testID="open-accounts"
         >
           <Text variant="caption" tone="onAccent">
-            {accountCount === 0
-              ? 'No accounts yet · Add one'
-              : `Across ${accountCount} account${
-                  accountCount === 1 ? '' : 's'
-                }`}
+            Across {accountCount} account{accountCount === 1 ? '' : 's'}
             {onOpenAccounts ? ' ›' : ''}
           </Text>
         </Pressable>
