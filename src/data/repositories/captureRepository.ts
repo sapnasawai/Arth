@@ -49,6 +49,8 @@ export interface CaptureRepository {
   ingest(notifications: readonly RawNotification[]): Promise<number>;
   /** Captures waiting for the user, newest first. They count in no total yet (O11). */
   listPending(): Promise<PendingCapture[]>;
+  /** How many captures are waiting, e.g. for the Home prompt. */
+  countPending(): Promise<number>;
   /** Turns a pending capture into a real spend, atomically with its balance change. */
   confirm(id: string, details: ConfirmCapture): Promise<void>;
   /** Marks a pending capture as not a spend; it won't be shown again. */
@@ -165,6 +167,14 @@ export function createCaptureRepository(
           possibleDuplicate: await findPossibleDuplicate(db, capture),
         })),
       );
+    },
+
+    async countPending() {
+      const db = await getDb();
+      const { rows } = await db.execute(
+        "SELECT COUNT(*) AS n FROM captured_spends WHERE status = 'pending'",
+      );
+      return Number(rows[0]?.n ?? 0);
     },
 
     async confirm(id, details) {

@@ -20,6 +20,8 @@ export type RootStackParamList = {
   MainTabs: NavigatorScreenParams<MainTabParamList>;
   AddExpense: undefined;
   EditExpense: { transactionId: string };
+  CaptureSetup: undefined;
+  ReviewCaptures: undefined;
 };
 
 export type RootStackScreenProps<T extends keyof RootStackParamList> =

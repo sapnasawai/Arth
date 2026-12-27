@@ -129,3 +129,17 @@ export function formatDayHeading(dayKey: string, nowIso: string): string {
   const label = `${weekday}, ${day} ${MONTH_ABBR[month - 1]}`;
   return year === today.year ? label : `${label} ${year}`;
 }
+
+/** IST clock time as "1:25 pm" — hand-written so output is identical everywhere. */
+export function formatIstTime(isoInstant: string): string {
+  const utcMs = Date.parse(isoInstant);
+  if (Number.isNaN(utcMs)) {
+    throw new RangeError(`Invalid ISO date: ${isoInstant}`);
+  }
+  const ist = new Date(utcMs + IST_OFFSET_MS);
+  const hours = ist.getUTCHours();
+  const minutes = String(ist.getUTCMinutes()).padStart(2, '0');
+  return `${hours % 12 === 0 ? 12 : hours % 12}:${minutes} ${
+    hours < 12 ? 'am' : 'pm'
+  }`;
+}
