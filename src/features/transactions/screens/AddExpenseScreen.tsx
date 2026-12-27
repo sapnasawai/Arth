@@ -50,6 +50,7 @@ import { categoryRuleRepository } from '../../categories/categoryRulesService';
 import { AlwaysUseToggle } from '../../categories/components/AlwaysUseToggle';
 import { useAlwaysUse } from '../../categories/hooks/useAlwaysUse';
 import { useRefocusKey } from '../../categories/hooks/useRefocusKey';
+import { NeedsAccountPrompt } from '../../onboarding/components/NeedsAccountPrompt';
 
 const localRepository = createTransactionRepository(getAppDatabase);
 const systemNow = () => new Date().toISOString();
@@ -307,34 +308,15 @@ export function AddExpenseView({
   // rather than show a form whose Save can never be enabled.
   if (!editing && defaults && defaults.accounts.length === 0) {
     return (
-      <View
+      <NeedsAccountPrompt
+        subject="Every spend and income"
+        onAddAccount={onAddAccount}
         testID="add-needs-account"
         style={[
-          styles.center,
-          {
-            backgroundColor: colors.background,
-            padding: spacing.lg,
-            gap: spacing.md,
-          },
+          styles.flex,
+          { backgroundColor: colors.background, padding: spacing.lg },
         ]}
-      >
-        <Text variant="heading" accessibilityRole="header">
-          Add an account first
-        </Text>
-        <Text tone="textMuted" style={styles.centerText}>
-          Every spend and income is paid from or into an account (bank, cash,
-          wallet or card), so Arth can keep its balance right.
-        </Text>
-        {onAddAccount ? (
-          <View style={styles.stretch}>
-            <Button
-              label="Add an account"
-              onPress={onAddAccount}
-              testID="add-account-first"
-            />
-          </View>
-        ) : null}
-      </View>
+      />
     );
   }
 
@@ -663,6 +645,4 @@ const styles = StyleSheet.create({
   amountRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   amount: { flex: 1, padding: 0 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap' },
-  centerText: { textAlign: 'center' },
-  stretch: { alignSelf: 'stretch' },
 });

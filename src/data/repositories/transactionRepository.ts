@@ -4,12 +4,7 @@ import { assertPaise } from '../../core/money';
 import type { Account, CategoryId, Paise, Transaction } from '../../core/types';
 import type { SqlDatabase, SqlExecutor } from '../db/SqlDatabase';
 import { newId } from '../security/random';
-import {
-  insertAccount,
-  insertTransaction,
-  rowToAccount,
-  rowToTransaction,
-} from './rows';
+import { insertTransaction, rowToAccount, rowToTransaction } from './rows';
 
 export interface NewExpense {
   amount: Paise;
@@ -182,13 +177,6 @@ async function loadExpense(sql: SqlExecutor, id: string): Promise<Expense> {
   return tx;
 }
 
-const DEFAULT_ACCOUNT: Omit<Account, 'id'> = {
-  name: 'Cash',
-  kind: 'cash',
-  currency: 'INR',
-  balance: 0,
-};
-
 export function createTransactionRepository(
   getDb: () => Promise<SqlDatabase>,
   now: () => string = () => new Date().toISOString(),
@@ -204,14 +192,14 @@ export function createTransactionRepository(
 
     async getQuickAddDefaults() {
       const db = await getDb();
-      let accounts = (
+      const accounts = (
         await db.execute('SELECT * FROM accounts ORDER BY name')
       ).rows.map(rowToAccount);
-      // A brand-new user has no accounts yet; spending needs somewhere to come from.
+      // No accounts: return none rather than inventing one. The user creates
+      // their first account in onboarding, and Add spend / Review payments
+      // show an "Add an account" prompt (a silent "Cash" account hid that).
       if (accounts.length === 0) {
-        const cash = { id: newId(), ...DEFAULT_ACCOUNT };
-        await insertAccount(db, cash);
-        accounts = [cash];
+        return { accounts: [], categoryId: null, accountId: '' };
       }
 
       const last = (
