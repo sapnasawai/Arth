@@ -15,6 +15,13 @@ import {
 } from '../features/transactions/screens/AddExpenseScreen';
 import { CaptureSetupScreen } from '../features/capture/screens/CaptureSetupScreen';
 import { ReviewCapturesScreen } from '../features/capture/screens/ReviewCapturesScreen';
+import { BillsScreen } from '../features/bills/screens/BillsScreen';
+import { EditBillScreen } from '../features/bills/screens/EditBillScreen';
+import { MarkBillPaidScreen } from '../features/bills/screens/MarkBillPaidScreen';
+import { EditBudgetScreen } from '../features/budgets/screens/EditBudgetScreen';
+import { AccountsScreen } from '../features/accounts/screens/AccountsScreen';
+import { EditAccountScreen } from '../features/accounts/screens/EditAccountScreen';
+import { MonthlySummaryScreen } from '../features/insights/screens/MonthlySummaryScreen';
 import { MainTabs } from './MainTabs';
 import type { RootStackParamList } from './types';
 
@@ -83,6 +90,41 @@ export function RootNavigator() {
           name="ReviewCaptures"
           component={ReviewCapturesScreen}
           options={{ title: 'Review payments' }}
+        />
+        <Stack.Screen
+          name="EditBudget"
+          component={EditBudgetScreen}
+          options={{ presentation: 'modal', title: 'Budget' }}
+        />
+        <Stack.Screen
+          name="Bills"
+          component={BillsScreen}
+          options={{ title: 'Bills' }}
+        />
+        <Stack.Screen
+          name="EditBill"
+          component={EditBillScreen}
+          options={{ presentation: 'modal', title: 'Bill' }}
+        />
+        <Stack.Screen
+          name="MarkBillPaid"
+          component={MarkBillPaidScreen}
+          options={{ presentation: 'modal', title: 'Mark paid' }}
+        />
+        <Stack.Screen
+          name="Accounts"
+          component={AccountsScreen}
+          options={{ title: 'Accounts' }}
+        />
+        <Stack.Screen
+          name="EditAccount"
+          component={EditAccountScreen}
+          options={{ presentation: 'modal', title: 'Account' }}
+        />
+        <Stack.Screen
+          name="MonthlySummary"
+          component={MonthlySummaryScreen}
+          options={{ title: 'Monthly summary' }}
         />
       </Stack.Navigator>
     </NavigationContainer>
