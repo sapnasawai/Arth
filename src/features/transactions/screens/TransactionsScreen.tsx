@@ -30,7 +30,15 @@ import {
 } from '../../../data/repositories/transactionRepository';
 import type { TransferRepository } from '../../../data/repositories/transferRepository';
 import type { MainTabScreenProps } from '../../../navigation/types';
-import { AmountText, Button, Text, TextField, useAppTheme } from '../../../ui';
+import {
+  AmountText,
+  Button,
+  ListGroupItem,
+  ListSeparator,
+  Text,
+  TextField,
+  useAppTheme,
+} from '../../../ui';
 import { TransactionFilters } from '../components/TransactionFilters';
 import { TransactionRow } from '../components/TransactionRow';
 import { useTransactions } from '../hooks/useTransactions';
@@ -218,13 +226,17 @@ export function TransactionsView({
           paddingHorizontal: spacing.lg,
           paddingBottom: spacing.xl,
         }}
+        ItemSeparatorComponent={ListSeparator}
         renderSectionHeader={({ section }) => (
+          // A quiet label above each day's group, aligned with the row text.
           <View
             style={[
               styles.sectionHeader,
               {
                 backgroundColor: colors.background,
-                paddingVertical: spacing.sm,
+                paddingTop: spacing.lg,
+                paddingBottom: spacing.sm,
+                paddingHorizontal: spacing.lg,
               },
             ]}
             accessible
@@ -264,27 +276,34 @@ export function TransactionsView({
             </View>
           </View>
         )}
-        renderItem={({ item }) =>
-          item.kind === 'transfer' ? (
-            <TransferRow
-              transfer={item}
-              showDate={false}
-              onPress={
-                onEditTransfer ? () => onEditTransfer(item.id) : undefined
-              }
-            />
-          ) : (
-            <TransactionRow
-              transaction={item}
-              showDate={false}
-              onPress={
-                item.kind !== 'refund' && onEditTransaction
-                  ? () => onEditTransaction(item.id)
-                  : undefined
-              }
-            />
-          )
-        }
+        renderItem={({ item, index, section }) => (
+          // Each day is one rounded group; SectionList renders rows singly,
+          // so round the first and last of the day.
+          <ListGroupItem
+            first={index === 0}
+            last={index === section.data.length - 1}
+          >
+            {item.kind === 'transfer' ? (
+              <TransferRow
+                transfer={item}
+                showDate={false}
+                onPress={
+                  onEditTransfer ? () => onEditTransfer(item.id) : undefined
+                }
+              />
+            ) : (
+              <TransactionRow
+                transaction={item}
+                showDate={false}
+                onPress={
+                  item.kind !== 'refund' && onEditTransaction
+                    ? () => onEditTransaction(item.id)
+                    : undefined
+                }
+              />
+            )}
+          </ListGroupItem>
+        )}
         ListEmptyComponent={
           <View style={[styles.empty, { padding: spacing.xl }]}>
             <Text variant="heading">

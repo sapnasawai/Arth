@@ -13,11 +13,12 @@ import type { MainTabScreenProps } from '../../../navigation/types';
 import {
   Button,
   Card,
+  ListRow,
+  ListSection,
   ProgressBar,
   Screen,
-  SectionHeader,
   Text,
-  categoryColor,
+  categoryIcon,
   categoryLabel,
   useAppTheme,
 } from '../../../ui';
@@ -78,7 +79,6 @@ function CategoryRow({
   row: CategoryBudgetRow;
   onPress: () => void;
 }) {
-  const { spacing } = useAppTheme();
   const label = categoryLabel(row.categoryId);
   const bills = row.billsDue > 0 ? ` + ${inr(row.billsDue)} due` : '';
   const amounts =
@@ -88,27 +88,34 @@ function CategoryRow({
           row.billsDue > 0 ? ' incl. bills due' : ''
         }`;
   return (
-    <Pressable
+    <ListRow
+      icon={categoryIcon(row.categoryId)}
+      title={label}
+      subtitle={amounts}
+      wrap
       onPress={onPress}
-      accessibilityRole="button"
       accessibilityLabel={`${label}: ${amounts}, ${statusText(row)}. ${
         row.limit === null ? 'Set a limit' : 'Change limit'
       }`}
       testID={`budget-row-${row.categoryId}`}
-      style={{ gap: spacing.xs, paddingVertical: spacing.sm }}
-    >
-      <View style={styles.rowHeader}>
-        <View
-          style={[
-            styles.dot,
-            { backgroundColor: categoryColor(row.categoryId) },
-          ]}
-        />
-        <Text style={styles.flex}>{label}</Text>
-        <Text variant="caption" tone="textMuted" tabular>
-          {amounts}
+      trailing={
+        // Over is said in words ("₹200 over"), not by colour alone.
+        <Text
+          variant="label"
+          tabular
+          tone={
+            row.status === 'over'
+              ? 'negative'
+              : row.limit === null
+              ? 'accent'
+              : 'textMuted'
+          }
+          style={styles.status}
+        >
+          {row.limit === null ? 'Set a limit' : statusText(row)}
         </Text>
-      </View>
+      }
+    >
       {row.fraction !== null ? (
         <ProgressBar
           value={row.fraction}
@@ -118,19 +125,7 @@ function CategoryRow({
           )}% of ${label} limit used`}
         />
       ) : null}
-      <Text
-        variant="caption"
-        tone={
-          row.status === 'over'
-            ? 'negative'
-            : row.limit === null
-            ? 'accent'
-            : 'textMuted'
-        }
-      >
-        {row.limit === null ? 'Set a limit' : statusText(row)}
-      </Text>
-    </Pressable>
+    </ListRow>
   );
 }
 
@@ -207,35 +202,31 @@ export function BudgetsView({
       ) : null}
 
       {onOpenBills ? (
-        <Pressable
-          onPress={onOpenBills}
-          accessibilityRole="button"
-          accessibilityLabel={`Bills: ${billsSummary(
-            model.bills,
-          )}. Manage bills`}
-          testID="open-bills"
-        >
-          <Card style={{ gap: spacing.xs }}>
-            <View style={styles.rowHeader}>
-              <Text variant="heading" style={styles.flex}>
-                Bills
+        <ListSection>
+          <ListRow
+            icon="receipt"
+            title="Bills"
+            subtitle={
+              model.bills.overdue > 0 ? undefined : billsSummary(model.bills)
+            }
+            wrap
+            chevron
+            onPress={onOpenBills}
+            accessibilityLabel={`Bills: ${billsSummary(
+              model.bills,
+            )}. Manage bills`}
+            testID="open-bills"
+          >
+            {model.bills.overdue > 0 ? (
+              <Text variant="caption" tone="negative">
+                {billsSummary(model.bills)}
               </Text>
-              <Text variant="label" tone="accent">
-                Manage ›
-              </Text>
-            </View>
-            <Text
-              variant="caption"
-              tone={model.bills.overdue > 0 ? 'negative' : 'textMuted'}
-            >
-              {billsSummary(model.bills)}
-            </Text>
-          </Card>
-        </Pressable>
+            ) : null}
+          </ListRow>
+        </ListSection>
       ) : null}
 
-      <SectionHeader title="Categories" />
-      <Card>
+      <ListSection title="Categories">
         {model.categories.map(row => (
           <CategoryRow
             key={row.categoryId}
@@ -243,7 +234,7 @@ export function BudgetsView({
             onPress={() => onEditCategory(row.categoryId)}
           />
         ))}
-      </Card>
+      </ListSection>
     </Screen>
   );
 }
@@ -309,6 +300,6 @@ const styles = StyleSheet.create({
     padding: 24,
   },
   rowHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  dot: { width: 10, height: 10, borderRadius: 5 },
+  status: { flexShrink: 1, maxWidth: '40%', textAlign: 'right' },
   flex: { flex: 1 },
 });

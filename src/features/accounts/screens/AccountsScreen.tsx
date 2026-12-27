@@ -1,11 +1,18 @@
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { formatInr } from '../../../core/money';
 import type { AccountWithUsage } from '../../../data/repositories/accountRepository';
 import type { RootStackScreenProps } from '../../../navigation/types';
-import { Button, Card, Screen, Text, useAppTheme } from '../../../ui';
-import { BALANCE_LABEL, KIND_LABEL } from '../accountKinds';
+import {
+  Button,
+  ListRow,
+  ListSection,
+  Screen,
+  Text,
+  useAppTheme,
+} from '../../../ui';
+import { BALANCE_LABEL, KIND_ICON, KIND_LABEL } from '../accountKinds';
 import { accountRepository } from '../accountsService';
 
 interface AccountsViewProps {
@@ -30,7 +37,6 @@ export function AccountsView({
   onEdit,
   onMoveMoney,
 }: AccountsViewProps) {
-  const { spacing } = useAppTheme();
   return (
     <Screen testID="accounts">
       <Text tone="textMuted">
@@ -46,36 +52,40 @@ export function AccountsView({
           testID="move-money"
         />
       ) : null}
-      {accounts.map(account => (
-        <Pressable
-          key={account.id}
-          onPress={() => onEdit(account.id)}
-          accessibilityRole="button"
-          accessibilityLabel={`${account.name}, ${KIND_LABEL[account.kind]}, ${
-            inCredit(account)
-              ? `in credit ${inr(-account.balance)}`
-              : `${BALANCE_LABEL[account.kind]} ${inr(account.balance)}`
-          }. Edit`}
-          testID={`account-${account.id}`}
-        >
-          <Card style={{ gap: spacing.xs }}>
-            <View style={styles.row}>
-              <Text variant="heading" style={styles.flex} numberOfLines={1}>
-                {account.name}
-              </Text>
-              <Text tabular tone={owes(account) ? 'negative' : 'text'}>
-                {inr(inCredit(account) ? -account.balance : account.balance)}
-              </Text>
-            </View>
-            <Text variant="caption" tone="textMuted">
-              {KIND_LABEL[account.kind]} ·{' '}
-              {inCredit(account)
-                ? 'in credit'
-                : BALANCE_LABEL[account.kind].toLowerCase()}
-            </Text>
-          </Card>
-        </Pressable>
-      ))}
+      {accounts.length > 0 ? (
+        <ListSection title="Your accounts">
+          {accounts.map(account => (
+            <ListRow
+              key={account.id}
+              icon={KIND_ICON[account.kind]}
+              title={account.name}
+              subtitle={`${KIND_LABEL[account.kind]} · ${
+                inCredit(account)
+                  ? 'in credit'
+                  : BALANCE_LABEL[account.kind].toLowerCase()
+              }`}
+              onPress={() => onEdit(account.id)}
+              accessibilityLabel={`${account.name}, ${
+                KIND_LABEL[account.kind]
+              }, ${
+                inCredit(account)
+                  ? `in credit ${inr(-account.balance)}`
+                  : `${BALANCE_LABEL[account.kind]} ${inr(account.balance)}`
+              }. Edit`}
+              testID={`account-${account.id}`}
+              trailing={
+                <Text
+                  tabular
+                  tone={owes(account) ? 'negative' : 'text'}
+                  style={styles.amount}
+                >
+                  {inr(inCredit(account) ? -account.balance : account.balance)}
+                </Text>
+              }
+            />
+          ))}
+        </ListSection>
+      ) : null}
       <Button label="Add an account" onPress={onAdd} testID="add-account" />
     </Screen>
   );
@@ -129,6 +139,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: 24,
   },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  flex: { flex: 1 },
+  // Shrinks and wraps at large text rather than pushing the name out.
+  amount: { flexShrink: 1, maxWidth: '45%', textAlign: 'right' },
 });

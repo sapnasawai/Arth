@@ -48,10 +48,12 @@ import {
   Button,
   Chip,
   DateField,
+  SegmentedControl,
   Text,
   TextField,
-  categoryColor,
+  categoryIcon,
   categoryLabel,
+  type SegmentOption,
   useAppTheme,
   useKeyboardHeight,
 } from '../../../ui';
@@ -65,6 +67,11 @@ const localRepository = createTransactionRepository(getAppDatabase);
 const systemNow = () => new Date().toISOString();
 
 export type EntryKind = 'expense' | 'income';
+
+const KIND_OPTIONS: readonly SegmentOption<EntryKind>[] = [
+  { value: 'expense', label: 'Spend' },
+  { value: 'income', label: 'Income' },
+];
 
 interface AddExpenseViewProps {
   repository: TransactionRepository;
@@ -119,7 +126,7 @@ export function AddExpenseView({
   rulesRefreshKey = 0,
   onAddAccount,
 }: AddExpenseViewProps) {
-  const { colors, spacing, typography } = useAppTheme();
+  const { colors, radii, spacing, typography } = useAppTheme();
   const keyboardHeight = useKeyboardHeight();
   const [defaults, setDefaults] = useState<QuickAddDefaults | null>(null);
   const [kind, setKind] = useState<EntryKind>(editing?.kind ?? 'expense');
@@ -372,41 +379,50 @@ export function AddExpenseView({
         contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg }}
       >
         {editing ? null : (
-          <View
-            style={[styles.wrap, { gap: spacing.sm }]}
-            accessibilityRole="radiogroup"
+          <SegmentedControl
+            options={KIND_OPTIONS}
+            value={isIncome ? 'income' : 'expense'}
+            onChange={switchKind}
             accessibilityLabel="Type"
-          >
-            <Chip
-              label="Spend"
-              selected={!isIncome}
-              onPress={() => switchKind('expense')}
-            />
-            <Chip
-              label="Income"
-              selected={isIncome}
-              onPress={() => switchKind('income')}
-            />
-          </View>
+            testID="entry-kind"
+          />
         )}
 
-        <View style={styles.amountRow}>
-          <Text variant="display" tone="textMuted">
-            ₹
+        {/* The amount is the hero: big, tabular, on its own surface. */}
+        <View
+          style={[
+            styles.amountPanel,
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.separator,
+              borderRadius: radii.xl,
+              paddingHorizontal: spacing.xl,
+              paddingVertical: spacing.lg,
+              gap: spacing.xs,
+            },
+          ]}
+        >
+          <Text variant="label" tone="textMuted">
+            {isIncome ? 'Amount received' : 'Amount spent'}
           </Text>
-          <TextInput
-            value={amountText}
-            onChangeText={setAmountText}
-            placeholder="0"
-            placeholderTextColor={colors.textMuted}
-            keyboardType="decimal-pad"
-            // Quick-add opens straight into the amount; editing doesn't pop the keyboard.
-            autoFocus={!editing}
-            maxLength={14}
-            accessibilityLabel="Amount in rupees"
-            testID="amount-input"
-            style={[typography.display, styles.amount, { color: colors.text }]}
-          />
+          <View style={[styles.amountRow, { gap: spacing.sm }]}>
+            <Text variant="title" tone="textMuted">
+              ₹
+            </Text>
+            <TextInput
+              value={amountText}
+              onChangeText={setAmountText}
+              placeholder="0"
+              placeholderTextColor={colors.textMuted}
+              keyboardType="decimal-pad"
+              // Quick-add opens straight into the amount; editing doesn't pop the keyboard.
+              autoFocus={!editing}
+              maxLength={14}
+              accessibilityLabel="Amount in rupees"
+              testID="amount-input"
+              style={[typography.amount, styles.amount, { color: colors.text }]}
+            />
+          </View>
         </View>
         {amountText !== '' && amount === null ? (
           <Text variant="caption" tone="negative">
@@ -478,7 +494,7 @@ export function AddExpenseView({
                 <Chip
                   key={id}
                   label={categoryLabel(id)}
-                  dotColor={categoryColor(id)}
+                  icon={categoryIcon(id)}
                   selected={id === categoryId}
                   onPress={() => {
                     setChosenCategory(id);
@@ -609,8 +625,9 @@ export function AddExpenseView({
         style={{
           padding: spacing.lg,
           marginBottom: keyboardHeight,
+          backgroundColor: colors.surface,
           borderTopWidth: StyleSheet.hairlineWidth,
-          borderTopColor: colors.border,
+          borderTopColor: colors.separator,
         }}
       >
         <Button
@@ -721,7 +738,8 @@ export function EditExpenseScreen({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  amountRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  amountPanel: { borderWidth: StyleSheet.hairlineWidth },
+  amountRow: { flexDirection: 'row', alignItems: 'center' },
   amount: { flex: 1, padding: 0 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap' },
 });

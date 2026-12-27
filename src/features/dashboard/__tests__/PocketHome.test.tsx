@@ -265,7 +265,7 @@ describe('Home — tiles, bills and recent', () => {
     expect(text).toContain('Groceries · 9:40 am');
     expect(text).toContain('-₹120');
     expect(text).toContain('Income · 10 Dec');
-    expect(text).toContain('+₹500');
+    expect(text).toContain('+\n₹500');
   });
 
   it('stacks the tiles at large text sizes', async () => {

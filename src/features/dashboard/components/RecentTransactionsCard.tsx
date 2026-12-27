@@ -1,17 +1,20 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { dayKeyOf, formatIstTime, formatShortDate } from '../../../core/dates';
 import { formatInr } from '../../../core/money';
 import type { Transaction } from '../../../core/types';
 import {
   AmountText,
-  Card,
-  Icon,
+  INCOME_ICON,
+  ListRow,
+  ListSection,
+  ListSectionItem,
   SectionHeader,
   Text,
+  categoryIcon,
   categoryLabel,
   useAppTheme,
+  type IconName,
 } from '../../../ui';
-import { CATEGORY_ICONS, INCOME_ICON } from './categoryIcon';
 
 interface RecentTransactionsCardProps {
   transactions: Transaction[];
@@ -23,7 +26,11 @@ interface RecentTransactionsCardProps {
   now: string;
 }
 
-/** Home's last few spends and income, as one grouped list. Transfers never appear (§3b). */
+/**
+ * Home's last few spends and income, as one grouped list. Rows look like the
+ * Transactions list's, but today's entries show a time. Transfers never
+ * appear (§3b).
+ */
 export function RecentTransactionsCard({
   transactions,
   hidden,
@@ -43,27 +50,22 @@ export function RecentTransactionsCard({
           actionAccessibilityLabel="See all transactions"
         />
       </View>
-      <Card
-        style={{ paddingVertical: spacing.xs, paddingHorizontal: spacing.lg }}
-      >
+      {/* Five rows inside a ScrollView: a plain list, not a virtualised one
+          (nesting one inside a ScrollView breaks virtualisation). */}
+      <ListSection testID="recent-list">
         {transactions.length === 0 ? (
-          <Text
-            tone="textMuted"
-            style={{ paddingVertical: spacing.md }}
-            testID="recent-empty"
-          >
-            No transactions yet. Tap + below to log your first spend.
-          </Text>
+          <ListSectionItem>
+            <Text tone="textMuted" testID="recent-empty">
+              No transactions yet. Tap + below to log your first spend.
+            </Text>
+          </ListSectionItem>
         ) : (
-          // Five rows inside a ScrollView: a plain map, not a virtualised
-          // list (nesting one inside a ScrollView breaks virtualisation).
-          transactions.map((tx, index) => (
+          transactions.map(tx => (
             <RecentRow
               key={tx.id}
               transaction={tx}
               hidden={hidden}
               today={dayKeyOf(tx.occurredAt) === today}
-              first={index === 0}
               // Refunds have no editor yet (F5), so they stay plain rows.
               onPress={
                 tx.kind !== 'refund' && onEditTransaction
@@ -73,12 +75,17 @@ export function RecentTransactionsCard({
             />
           ))
         )}
-      </Card>
+      </ListSection>
     </View>
   );
 }
 
-function describe(tx: Transaction) {
+function describe(tx: Transaction): {
+  title: string;
+  kindLabel: string;
+  icon: IconName;
+  inflow: boolean;
+} {
   if (tx.kind === 'income') {
     return {
       title: tx.source,
@@ -90,7 +97,7 @@ function describe(tx: Transaction) {
   return {
     title: tx.merchant,
     kindLabel: tx.kind === 'refund' ? 'Refund' : categoryLabel(tx.categoryId),
-    icon: CATEGORY_ICONS[tx.categoryId],
+    icon: categoryIcon(tx.categoryId),
     inflow: tx.kind === 'refund',
   };
 }
@@ -99,16 +106,13 @@ function RecentRow({
   transaction: tx,
   hidden,
   today,
-  first,
   onPress,
 }: {
   transaction: Transaction;
   hidden: boolean;
   today: boolean;
-  first: boolean;
   onPress?: () => void;
 }) {
-  const { colors, radii, spacing } = useAppTheme();
   const { title, kindLabel, icon, inflow } = describe(tx);
   const when = today
     ? formatIstTime(tx.occurredAt)
@@ -122,72 +126,33 @@ function RecentRow({
     : `${inflow ? 'received' : 'spent'} ${formatInr(tx.amount)}`;
 
   return (
-    <Pressable
+    <ListRow
       onPress={onPress}
-      disabled={!onPress}
-      accessibilityRole={onPress ? 'button' : undefined}
+      title={title}
+      subtitle={subtitle}
       accessibilityLabel={[title, subtitle, spoken].join(', ')}
-      style={({ pressed }) => [
-        styles.row,
-        {
-          gap: spacing.md,
-          paddingVertical: spacing.md,
-          borderTopColor: colors.separator,
-          borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
-          opacity: pressed ? 0.7 : 1,
-        },
-      ]}
-    >
-      <View
-        style={[
-          styles.tile,
-          { backgroundColor: colors.accentMuted, borderRadius: radii.sm },
-        ]}
-      >
-        <Icon name={icon} size={20} tone="accent" />
-      </View>
-      <View style={styles.text}>
-        <Text variant="body" style={styles.strong} numberOfLines={2}>
-          {title}
-        </Text>
-        <Text variant="label" tone="textMuted">
-          {subtitle}
-        </Text>
-      </View>
-      {inflow && !hidden ? (
-        // "+" as well as the colour, so money in doesn't rely on colour alone.
-        <Text variant="body" tone="positive" tabular style={styles.strong}>
-          +
+      icon={icon}
+      trailing={
+        inflow && !hidden ? (
+          // "+" as well as the colour, so money in doesn't rely on colour alone.
+          <View style={styles.signed}>
+            <Text tabular tone="positive">
+              +
+            </Text>
+            <AmountText paise={tx.amount} tone="positive" />
+          </View>
+        ) : (
           <AmountText
-            paise={tx.amount}
-            tone="positive"
-            variant="body"
-            style={styles.strong}
+            paise={inflow ? tx.amount : -tx.amount}
+            hidden={hidden}
+            tone={inflow ? 'positive' : 'text'}
           />
-        </Text>
-      ) : (
-        <AmountText
-          paise={inflow ? tx.amount : -tx.amount}
-          hidden={hidden}
-          tone={inflow ? 'positive' : 'text'}
-          variant="body"
-          style={styles.strong}
-        />
-      )}
-    </Pressable>
+        )
+      }
+    />
   );
 }
 
-const TILE = 40;
-
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', minHeight: 56 },
-  tile: {
-    width: TILE,
-    height: TILE,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  text: { flex: 1, gap: 2 },
-  strong: { fontWeight: '600' },
+  signed: { flexDirection: 'row' },
 });

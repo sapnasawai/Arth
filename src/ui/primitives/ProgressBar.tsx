@@ -34,7 +34,7 @@ export function ProgressBar({
       accessibilityValue={{ min: 0, max: 100, now: Math.round(fraction * 100) }}
       style={[
         styles.track,
-        { borderRadius: radii.pill, backgroundColor: colors.surfaceMuted },
+        { borderRadius: radii.pill, backgroundColor: colors.track },
       ]}
     >
       <View
