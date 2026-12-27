@@ -20,19 +20,22 @@ import {
 import {
   groupByDay,
   searchTransactions,
+  type ListEntry,
 } from '../../../core/transactionsByDay';
-import type { Transaction } from '../../../core/types';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getAppDatabase } from '../../../data/db/appDatabase';
 import {
   createTransactionRepository,
   type TransactionRepository,
 } from '../../../data/repositories/transactionRepository';
+import type { TransferRepository } from '../../../data/repositories/transferRepository';
 import type { MainTabScreenProps } from '../../../navigation/types';
 import { AmountText, Button, Text, TextField, useAppTheme } from '../../../ui';
 import { TransactionFilters } from '../components/TransactionFilters';
 import { TransactionRow } from '../components/TransactionRow';
 import { useTransactions } from '../hooks/useTransactions';
+import { TransferRow } from '../../transfers/components/TransferRow';
+import { transferRepository } from '../../transfers/transferService';
 
 const localRepository = createTransactionRepository(getAppDatabase);
 const systemNow = () => new Date().toISOString();
@@ -44,6 +47,9 @@ interface TransactionsViewProps {
   refreshKey?: number;
   /** Called when the user taps a spend or income (refunds aren't editable). */
   onEditTransaction?: (transactionId: string) => void;
+  /** Transfers to list alongside (shown under All only, never in day totals). */
+  transfers?: Pick<TransferRepository, 'listTransfers'>;
+  onEditTransfer?: (transferId: string) => void;
 }
 
 /** Every transaction, grouped by day with the day's total, plus search and filters. */
@@ -52,9 +58,11 @@ export function TransactionsView({
   getNow = systemNow,
   refreshKey = 0,
   onEditTransaction,
+  transfers,
+  onEditTransfer,
 }: TransactionsViewProps) {
   const { colors, spacing } = useAppTheme();
-  const { state, reload, refresh } = useTransactions(repository);
+  const { state, reload, refresh } = useTransactions(repository, transfers);
   // A SectionList can't live inside <Screen>, so apply its side insets here
   // (keeps content clear of camera cutouts and landscape notches).
   const insets = useSafeAreaInsets();
@@ -68,7 +76,13 @@ export function TransactionsView({
     }
   }, [refreshKey, refresh]);
 
-  const all = state.status === 'ready' ? state.transactions : null;
+  const all = useMemo<ListEntry[] | null>(
+    () =>
+      state.status === 'ready'
+        ? [...state.transactions, ...state.transfers]
+        : null,
+    [state],
+  );
   // Read the clock once per load, not every render, so the memos below hold.
   const now = useMemo(() => (all ? getNow() : ''), [getNow, all]);
   const months = useMemo(
@@ -141,7 +155,8 @@ export function TransactionsView({
     );
   }
 
-  const noneAtAll = state.transactions.length === 0;
+  const noneAtAll =
+    state.transactions.length === 0 && state.transfers.length === 0;
   const filtered = isFiltered(filter);
   const searched = query.trim() !== '';
   const noMatchText = searched
@@ -190,9 +205,12 @@ export function TransactionsView({
           />
         </View>
       ) : null}
-      <SectionList<Transaction, (typeof sections)[number]>
+      <SectionList<ListEntry, (typeof sections)[number]>
         sections={sections}
-        keyExtractor={tx => tx.id}
+        // Transfers live in their own table; prefix so ids can never clash.
+        keyExtractor={tx =>
+          tx.kind === 'transfer' ? `transfer-${tx.id}` : tx.id
+        }
         stickySectionHeadersEnabled
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
@@ -246,17 +264,27 @@ export function TransactionsView({
             </View>
           </View>
         )}
-        renderItem={({ item }) => (
-          <TransactionRow
-            transaction={item}
-            showDate={false}
-            onPress={
-              item.kind !== 'refund' && onEditTransaction
-                ? () => onEditTransaction(item.id)
-                : undefined
-            }
-          />
-        )}
+        renderItem={({ item }) =>
+          item.kind === 'transfer' ? (
+            <TransferRow
+              transfer={item}
+              showDate={false}
+              onPress={
+                onEditTransfer ? () => onEditTransfer(item.id) : undefined
+              }
+            />
+          ) : (
+            <TransactionRow
+              transaction={item}
+              showDate={false}
+              onPress={
+                item.kind !== 'refund' && onEditTransaction
+                  ? () => onEditTransaction(item.id)
+                  : undefined
+              }
+            />
+          )
+        }
         ListEmptyComponent={
           <View style={[styles.empty, { padding: spacing.xl }]}>
             <Text variant="heading">
@@ -304,6 +332,10 @@ export function TransactionsScreen({
       // One editor route serves spends and income; it picks the form by kind.
       onEditTransaction={transactionId =>
         navigation.navigate('EditExpense', { transactionId })
+      }
+      transfers={transferRepository}
+      onEditTransfer={transferId =>
+        navigation.navigate('Transfer', { transferId })
       }
     />
   );

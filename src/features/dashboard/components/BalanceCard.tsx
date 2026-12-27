@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, View } from 'react-native';
+import { formatInr } from '../../../core/money';
 import type { BalanceSummary } from '../../../core/summaries';
 import { AmountText, Card, Text, useAppTheme } from '../../../ui';
 
@@ -7,6 +8,8 @@ interface BalanceCardProps {
   accountCount: number;
   hidden: boolean;
   onOpenAccounts?: () => void;
+  /** "Pay card bill": record paying the card from a bank account (a transfer). */
+  onPayCardBill?: () => void;
 }
 
 export function BalanceCard({
@@ -14,6 +17,7 @@ export function BalanceCard({
   accountCount,
   hidden,
   onOpenAccounts,
+  onPayCardBill,
 }: BalanceCardProps) {
   const { colors, spacing } = useAppTheme();
   return (
@@ -45,15 +49,27 @@ export function BalanceCard({
           </Text>
         </Pressable>
         {balances.creditCardDue > 0 ? (
-          <Text variant="caption" tone="onAccent">
-            Card due{' '}
-            <AmountText
-              paise={balances.creditCardDue}
-              hidden={hidden}
-              variant="caption"
-              tone="onAccent"
-            />
-          </Text>
+          <Pressable
+            onPress={onPayCardBill}
+            disabled={!onPayCardBill}
+            accessibilityRole="button"
+            accessibilityLabel={`Card due ${
+              hidden ? 'amount hidden' : `${formatInr(balances.creditCardDue)}`
+            }${onPayCardBill ? '. Pay card bill' : ''}`}
+            hitSlop={8}
+            testID="pay-card-bill"
+          >
+            <Text variant="caption" tone="onAccent">
+              Card due{' '}
+              <AmountText
+                paise={balances.creditCardDue}
+                hidden={hidden}
+                variant="caption"
+                tone="onAccent"
+              />
+              {onPayCardBill ? ' · Pay ›' : ''}
+            </Text>
+          </Pressable>
         ) : null}
       </View>
     </Card>

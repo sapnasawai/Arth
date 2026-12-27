@@ -12,19 +12,35 @@ interface AccountsViewProps {
   accounts: AccountWithUsage[];
   onAdd: () => void;
   onEdit: (accountId: string) => void;
+  /** Move money between two accounts (needs at least two). */
+  onMoveMoney?: () => void;
 }
 
 const inr = (paise: number) =>
   formatInr(paise, { showPaise: paise % 100 !== 0 });
 
-export function AccountsView({ accounts, onAdd, onEdit }: AccountsViewProps) {
+export function AccountsView({
+  accounts,
+  onAdd,
+  onEdit,
+  onMoveMoney,
+}: AccountsViewProps) {
   const { spacing } = useAppTheme();
   return (
     <Screen testID="accounts">
       <Text tone="textMuted">
-        Balances are what you enter here, updated by the spends you log. Arth
-        doesn't connect to your bank.
+        Balances are what you enter here, updated by the spends, income and
+        transfers you log. Arth doesn't connect to your bank.
       </Text>
+      {onMoveMoney && accounts.length >= 2 ? (
+        <Button
+          label="Move money"
+          variant="secondary"
+          onPress={onMoveMoney}
+          accessibilityLabel="Move money between your accounts"
+          testID="move-money"
+        />
+      ) : null}
       {accounts.map(account => (
         <Pressable
           key={account.id}
@@ -95,6 +111,7 @@ export function AccountsScreen({
       accounts={accounts}
       onAdd={() => navigation.navigate('EditAccount', {})}
       onEdit={accountId => navigation.navigate('EditAccount', { accountId })}
+      onMoveMoney={() => navigation.navigate('Transfer')}
     />
   );
 }

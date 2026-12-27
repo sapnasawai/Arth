@@ -45,6 +45,8 @@ interface DashboardViewProps {
   onSeeAllTransactions: () => void;
   onSetBudget?: () => void;
   onOpenAccounts?: () => void;
+  /** "Pay card bill" from the card-due figure. */
+  onPayCardBill?: () => void;
   onOpenSummary?: (hidden: boolean) => void;
   /** Bump to re-read data quietly (e.g. after returning from Add spend). */
   refreshKey?: number;
@@ -62,6 +64,7 @@ export function DashboardView({
   onSeeAllTransactions,
   onSetBudget = () => {},
   onOpenAccounts,
+  onPayCardBill,
   onOpenSummary = () => {},
   refreshKey = 0,
   pendingCaptures = 0,
@@ -165,6 +168,7 @@ export function DashboardView({
         accountCount={model.accountCount}
         hidden={hidden}
         onOpenAccounts={onOpenAccounts}
+        onPayCardBill={onPayCardBill}
       />
       <DailyAllowanceCard
         allowance={model.allowance}
@@ -238,6 +242,7 @@ export function DashboardScreen({ navigation }: MainTabScreenProps<'Home'>) {
       onSeeAllTransactions={() => navigation.navigate('Transactions')}
       onSetBudget={() => navigation.navigate('Budgets')}
       onOpenAccounts={() => navigation.navigate('Accounts')}
+      onPayCardBill={() => navigation.navigate('Transfer', { payCard: true })}
       onOpenSummary={hidden =>
         navigation.navigate('MonthlySummary', { hidden })
       }

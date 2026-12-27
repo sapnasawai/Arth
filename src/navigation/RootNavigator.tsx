@@ -23,6 +23,7 @@ import { AccountsScreen } from '../features/accounts/screens/AccountsScreen';
 import { EditAccountScreen } from '../features/accounts/screens/EditAccountScreen';
 import { MonthlySummaryScreen } from '../features/insights/screens/MonthlySummaryScreen';
 import { CategoryRulesScreen } from '../features/categories/screens/CategoryRulesScreen';
+import { TransferScreen } from '../features/transfers/screens/TransferScreen';
 import { MainTabs } from './MainTabs';
 import type { RootStackParamList } from './types';
 
@@ -131,6 +132,11 @@ export function RootNavigator() {
           name="CategoryRules"
           component={CategoryRulesScreen}
           options={{ title: 'Category rules' }}
+        />
+        <Stack.Screen
+          name="Transfer"
+          component={TransferScreen}
+          options={{ presentation: 'modal', title: 'Move money' }}
         />
       </Stack.Navigator>
     </NavigationContainer>

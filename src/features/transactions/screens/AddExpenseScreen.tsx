@@ -374,15 +374,15 @@ export function AddExpenseView({
                 testID="source-transfer-warning"
               >
                 This looks like money moved between your own accounts. That
-                isn't income, and would count twice. Correct the balances in
-                Accounts instead.
+                isn't income, and would count twice. Use Move money in Accounts
+                instead.
               </Text>
             ) : null}
-            {/* No transfer kind yet (F1), and refunds have no editor (F5):
-                both are easy to mis-log as income, which double counts. */}
+            {/* Transfers have their own screen (F1), and refunds have no
+                editor (F5): both are easy to mis-log as income. */}
             <Text variant="caption" tone="textMuted" testID="income-hints">
-              Moved your own money between accounts? That isn't income. Correct
-              the balances in Accounts instead.
+              Moved your own money between accounts? That isn't income. Use Move
+              money in Accounts instead.
               {'\n'}
               Got money back for a purchase? Edit or delete that spend instead.
             </Text>

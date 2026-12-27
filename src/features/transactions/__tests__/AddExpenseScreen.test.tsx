@@ -677,7 +677,7 @@ describe('AddExpenseView: income', () => {
     expect(text()).not.toContain("That isn't income");
     await press(chip('Income'));
     expect(text()).toContain(
-      "Moved your own money between accounts? That isn't income. Correct the balances in Accounts instead.",
+      "Moved your own money between accounts? That isn't income. Use Move money in Accounts instead.",
     );
     expect(text()).toContain(
       'Got money back for a purchase? Edit or delete that spend instead.',

@@ -4,6 +4,7 @@
 
 import ReactTestRenderer from 'react-test-renderer';
 import { Text } from 'react-native';
+import type { TransferListItem } from '../../../core/transfers';
 import type { Transaction } from '../../../core/types';
 import type { TransactionRepository } from '../../../data/repositories/transactionRepository';
 import { ThemeProvider } from '../../../ui';
@@ -69,6 +70,7 @@ afterEach(async () => {
 async function render(
   repository: TransactionRepository,
   onEditTransaction?: (id: string) => void,
+  extra: Partial<React.ComponentProps<typeof TransactionsView>> = {},
 ) {
   let r!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
@@ -78,6 +80,7 @@ async function render(
           repository={repository}
           getNow={() => NOW}
           onEditTransaction={onEditTransaction}
+          {...extra}
         />
       </ThemeProvider>,
     );
@@ -301,5 +304,68 @@ describe('TransactionsView', () => {
     expect(
       r.root.findAll(n => n.props.testID === 'transactions-search'),
     ).toHaveLength(0);
+  });
+});
+
+describe('TransactionsView with transfers (F1)', () => {
+  // 13:30 IST today, between the chai and the cab.
+  const ATM: TransferListItem = {
+    id: 'x1',
+    kind: 'transfer',
+    fromAccountId: 'bank',
+    toAccountId: 'cash',
+    currency: 'INR',
+    amount: 2_000_00,
+    occurredAt: '2026-12-12T05:00:00Z',
+    note: 'ATM',
+    fromName: 'Test Savings',
+    toName: 'Cash',
+  };
+  const transfers = { listTransfers: jest.fn(async () => [ATM]) };
+
+  it('lists a transfer as a neutral row that is not in the day total', async () => {
+    const { labels, text } = await render(repoWith(SAMPLE), undefined, {
+      transfers,
+    });
+    expect(labels()).toContain(
+      'Test Savings to Cash, Transfer, ATM, moved ₹2,000',
+    );
+    expect(text()).toContain('Test Savings → Cash');
+    // Still only the chai and the cab: ₹20 + ₹35.
+    expect(labels()).toContain('Today, spent ₹55');
+  });
+
+  it('shows transfers under All only, and finds them by account name', async () => {
+    const { labels, tap, search } = await render(repoWith(SAMPLE), undefined, {
+      transfers,
+    });
+    const hasRow = () => labels().some(l => l.startsWith('Test Savings to'));
+    await tap('Spends');
+    expect(hasRow()).toBe(false);
+    await tap('Income');
+    expect(hasRow()).toBe(false);
+    await tap('All');
+    expect(hasRow()).toBe(true);
+    await search('savings');
+    expect(hasRow()).toBe(true);
+  });
+
+  it('opens the transfer editor when tapped', async () => {
+    const onEditTransfer = jest.fn();
+    const { r } = await render(repoWith([]), undefined, {
+      transfers,
+      onEditTransfer,
+    });
+    // Only a transfer logged: the list isn't "empty".
+    await ReactTestRenderer.act(async () =>
+      r.root
+        .find(
+          n =>
+            n.props.testID === 'transfer-row-x1' &&
+            typeof n.props.onPress === 'function',
+        )
+        .props.onPress(),
+    );
+    expect(onEditTransfer).toHaveBeenCalledWith('x1');
   });
 });
