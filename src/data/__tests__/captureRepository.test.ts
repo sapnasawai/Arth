@@ -222,6 +222,18 @@ describe('captureRepository', () => {
     expect(added).toBe(1);
   });
 
+  it('counts pending captures only', async () => {
+    const { captures } = await setup();
+    expect(await captures.countPending()).toBe(0);
+    await captures.ingest([
+      raw('₹20 paid to Test Cafe One', '2026-12-25T08:00:00Z'),
+      raw('₹30 paid to Test Cafe Two', '2026-12-25T08:10:00Z'),
+    ]);
+    const [first] = await captures.listPending();
+    await captures.dismiss(first.id);
+    expect(await captures.countPending()).toBe(1);
+  });
+
   it('dismisses a capture for good', async () => {
     const { captures } = await setup();
     await captures.ingest([raw('₹20 paid to Test Corner Cafe', NOW)]);

@@ -1,3 +1,4 @@
+import { monthKeyOf } from '../../core/dates';
 import { assertPaise } from '../../core/money';
 import type { Account, CategoryId, Paise, Transaction } from '../../core/types';
 import type { SqlDatabase, SqlExecutor } from '../db/SqlDatabase';
@@ -200,6 +201,14 @@ export function createTransactionRepository(
             id,
           ],
         );
+        // A spend moved to another month can no longer pay the bill it was
+        // linked to; unlink it so the bill is committed again (F2).
+        if (monthKeyOf(old.occurredAt) !== monthKeyOf(expense.occurredAt)) {
+          await sql.execute(
+            'DELETE FROM bill_payments WHERE transaction_id = ?',
+            [id],
+          );
+        }
         updated = {
           ...old,
           accountId: expense.accountId,
