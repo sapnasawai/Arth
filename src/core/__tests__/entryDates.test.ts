@@ -12,6 +12,7 @@ import {
   monthGrid,
   monthKeyOf,
   occurredAtForEntryDate,
+  storedEntryOccurredAt,
   toIstDate,
   weekdayOf,
 } from '../dates';
@@ -217,5 +218,34 @@ describe('entryOccurredAtProblem', () => {
   it('rejects text that is not a date', () => {
     expect(entryOccurredAtProblem('yesterday', NOW)).toBe('invalid');
     expect(entryOccurredAtProblem('', NOW)).toBe('invalid');
+  });
+
+  it('rejects dates that are not full ISO instants with a zone', () => {
+    // Parseable, but zone-dependent or unsortable as stored strings.
+    expect(entryOccurredAtProblem('Dec 1 2026', NOW)).toBe('invalid');
+    expect(entryOccurredAtProblem('2026-12-01', NOW)).toBe('invalid');
+    expect(entryOccurredAtProblem('2026-12-01T12:00:00', NOW)).toBe('invalid');
+    expect(entryOccurredAtProblem('2026-12-01T12:00:00+05:30', NOW)).toBeNull();
+    expect(entryOccurredAtProblem('2026-12-01T06:30Z', NOW)).toBeNull();
+  });
+});
+
+describe('storedEntryOccurredAt', () => {
+  it('normalises to UTC with milliseconds', () => {
+    expect(storedEntryOccurredAt('2026-12-01T12:00:00+05:30', NOW)).toBe(
+      '2026-12-01T06:30:00.000Z',
+    );
+    expect(storedEntryOccurredAt('2026-12-01T06:30Z', NOW)).toBe(
+      '2026-12-01T06:30:00.000Z',
+    );
+  });
+
+  it('caps a slightly-ahead instant at now, so it never crosses into next month', () => {
+    const lastMinute = '2026-12-31T18:29:00.000Z'; // 23:59 IST, 31 Dec
+    const ahead = '2026-12-31T18:33:00.000Z'; // 00:03 IST, 1 Jan (within skew)
+    expect(entryOccurredAtProblem(ahead, lastMinute)).toBeNull();
+    const stored = storedEntryOccurredAt(ahead, lastMinute);
+    expect(stored).toBe(lastMinute);
+    expect(monthKeyOf(stored)).toBe('2026-12');
   });
 });

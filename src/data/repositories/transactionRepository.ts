@@ -1,4 +1,9 @@
-import { entryOccurredAtProblem, monthKeyOf } from '../../core/dates';
+import { shiftMonth } from '../../core/analytics';
+import {
+  entryOccurredAtProblem,
+  monthKeyOf,
+  storedEntryOccurredAt,
+} from '../../core/dates';
 import { validateIncomeSource } from '../../core/income';
 import { assertPaise } from '../../core/money';
 import type { Account, CategoryId, Paise, Transaction } from '../../core/types';
@@ -98,7 +103,7 @@ function assertEntryDate(occurredAt: string, nowIso: string): string {
   if (problem === 'invalid') {
     throw new RangeError('Invalid date');
   }
-  return occurredAt;
+  return storedEntryOccurredAt(occurredAt, nowIso);
 }
 
 /**
@@ -322,12 +327,16 @@ export function createTransactionRepository(
             id,
           ],
         );
-        // A spend moved to another month can no longer pay the bill it was
-        // linked to; unlink it so the bill is committed again (F2).
-        if (monthKeyOf(old.occurredAt) !== monthKeyOf(occurredAt)) {
+        // A spend moved to another month may no longer pay the bill it was
+        // linked to; unlink it so the bill is committed again (F2). It still
+        // pays a bill for its new month or the month before: a bill paid
+        // late (December's rent on 3 January) stays paid if the spend is
+        // re-dated to 31 December, instead of inviting a duplicate.
+        const newMonth = monthKeyOf(occurredAt);
+        if (monthKeyOf(old.occurredAt) !== newMonth) {
           await sql.execute(
-            'DELETE FROM bill_payments WHERE transaction_id = ?',
-            [id],
+            'DELETE FROM bill_payments WHERE transaction_id = ? AND month NOT IN (?, ?)',
+            [id, newMonth, shiftMonth(newMonth, -1)],
           );
         }
         updated = {

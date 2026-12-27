@@ -4,7 +4,7 @@
  * Synthetic data only.
  */
 import { monthAnalytics } from '../../core/analytics';
-import { occurredAtForEntryDate } from '../../core/dates';
+import { monthKeyOf, occurredAtForEntryDate } from '../../core/dates';
 import { groupByDay } from '../../core/transactionsByDay';
 import { buildBudgetsModel } from '../../features/budgets/model/buildBudgetsModel';
 import { buildDashboardModel } from '../../features/dashboard/model/buildDashboardModel';
@@ -101,6 +101,31 @@ describe('dating a new entry', () => {
     );
     expect(await repo.listTransactions()).toEqual([]);
     expect(await balance()).toBe(10_000_00);
+  });
+
+  it('stores a slightly-ahead time as now, never in the next IST day', async () => {
+    const { repo } = await setup();
+    const saved = await repo.addExpense(spend('2026-12-27T08:34:00.000Z'));
+    expect(saved.occurredAt).toBe(NOW);
+  });
+
+  it('normalises an offset instant to UTC and rejects loose date text', async () => {
+    const { repo } = await setup();
+    const saved = await repo.addExpense(spend('2026-12-20T12:00:00+05:30'));
+    expect(saved.occurredAt).toBe('2026-12-20T06:30:00.000Z');
+    expect((await repo.listTransactions())[0].occurredAt).toBe(
+      '2026-12-20T06:30:00.000Z',
+    );
+    await expect(repo.addExpense(spend('Dec 1 2026'))).rejects.toThrow(
+      'Invalid date',
+    );
+    await expect(repo.addIncome(income('2026-12-01'))).rejects.toThrow(
+      'Invalid date',
+    );
+    const saved2 = await repo.addExpense(spend());
+    await expect(
+      repo.updateExpense(saved2.id, spend('2026-12-01')),
+    ).rejects.toThrow('Invalid date');
   });
 
   it('moves the balance the same whatever the date', async () => {
@@ -227,6 +252,65 @@ describe('re-dating an entry', () => {
     });
     expect((await bills.getBillsData()).payments).toEqual([]);
     expect(await balance()).toBe(5_000_00);
+  });
+});
+
+describe('re-dating a bill paid late', () => {
+  // 3 Jan 2027: December's rent is paid late, marked for December.
+  const JAN_3 = '2027-01-03T06:00:00.000Z';
+
+  async function paidLate() {
+    const db: SqlDatabase = createNodeSqliteDatabase();
+    await db.execute('PRAGMA foreign_keys = ON');
+    await migrate(db);
+    await insertAccount(db, {
+      id: 'bank',
+      name: 'Test Savings',
+      kind: 'bank',
+      currency: 'INR',
+      balance: 50_000_00,
+    });
+    const getDb = async () => db;
+    const repo = createTransactionRepository(getDb, () => JAN_3);
+    const bills = createBillRepository(getDb, () => JAN_3);
+    const rent = await bills.addBill({
+      name: 'Test Rent',
+      amount: 15_000_00,
+      dueDay: 5,
+      categoryId: 'rent',
+    });
+    await bills.markPaidWithNewSpend(rent.id, {
+      amount: 15_000_00,
+      accountId: 'bank',
+      month: '2026-12',
+    });
+    const [paid] = await repo.listTransactions();
+    const payments = async () =>
+      (
+        await db.execute('SELECT month, transaction_id FROM bill_payments')
+      ).rows.map(r => r.month);
+    const redate = (occurredAt: string) =>
+      repo.updateExpense(paid.id, {
+        amount: 15_000_00,
+        categoryId: 'rent',
+        accountId: 'bank',
+        merchant: 'Test Rent',
+        occurredAt,
+      });
+    return { payments, redate, paid };
+  }
+
+  it('stays paid when the spend is moved into the bill’s own month', async () => {
+    const { payments, redate, paid } = await paidLate();
+    expect(monthKeyOf(paid.occurredAt)).toBe('2027-01');
+    await redate('2026-12-31T06:30:00.000Z');
+    expect(await payments()).toEqual(['2026-12']);
+  });
+
+  it('is unmarked when the spend moves to a month that can’t pay it', async () => {
+    const { payments, redate } = await paidLate();
+    await redate('2026-11-30T06:30:00.000Z');
+    expect(await payments()).toEqual([]);
   });
 });
 

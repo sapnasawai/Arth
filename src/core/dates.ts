@@ -260,6 +260,15 @@ export function occurredAtForEntryDate(
 export type EntryDateProblem = 'invalid' | 'future' | 'too_old';
 
 /**
+ * A full ISO-8601 instant with an explicit zone ("Z" or "+05:30"). Looser
+ * forms such as "2026-12-01" or "Dec 1 2026" are refused: their meaning
+ * depends on the engine's local zone, and stored as given they would break
+ * the string ordering of `occurred_at`.
+ */
+const ISO_INSTANT =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/;
+
+/**
  * Why a stored `occurredAt` isn't acceptable for a new or re-dated entry, or
  * null if it is. Allows `FUTURE_SKEW_ALLOWANCE_MS` of clock difference.
  */
@@ -268,7 +277,7 @@ export function entryOccurredAtProblem(
   nowIso: string,
 ): EntryDateProblem | null {
   const ms = Date.parse(occurredAt);
-  if (Number.isNaN(ms)) {
+  if (!ISO_INSTANT.test(occurredAt) || Number.isNaN(ms)) {
     return 'invalid';
   }
   if (ms > Date.parse(nowIso) + FUTURE_SKEW_ALLOWANCE_MS) {
@@ -280,6 +289,22 @@ export function entryOccurredAtProblem(
     return 'too_old';
   }
   return null;
+}
+
+/**
+ * The instant to store for an accepted `occurredAt` (check it with
+ * `entryOccurredAtProblem` first): normalised to UTC with milliseconds, so
+ * stored strings sort in time order, and capped at `nowIso`. The cap matters
+ * at 23:59 IST on the last day of a month: the skew allowance must not move
+ * an entry into tomorrow or next month.
+ */
+export function storedEntryOccurredAt(
+  occurredAt: string,
+  nowIso: string,
+): string {
+  return new Date(
+    Math.min(Date.parse(occurredAt), Date.parse(nowIso)),
+  ).toISOString();
 }
 
 const MONTH_NAMES = [
