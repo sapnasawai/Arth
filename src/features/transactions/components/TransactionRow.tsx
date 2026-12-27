@@ -1,3 +1,4 @@
+import { StyleSheet, View } from 'react-native';
 import { formatShortDate } from '../../../core/dates';
 import { formatInr } from '../../../core/money';
 import type { Transaction } from '../../../core/types';
@@ -5,6 +6,7 @@ import {
   AmountText,
   ListRow,
   Monogram,
+  Text,
   categoryColor,
   categoryLabel,
   incomeColor,
@@ -62,12 +64,26 @@ export function TransactionRow({
       accessibilityLabel={[title, ...parts, spoken].join(', ')}
       leading={<Monogram label={title} color={color} />}
       trailing={
-        <AmountText
-          paise={inflow ? tx.amount : -tx.amount}
-          hidden={hidden}
-          tone={inflow ? 'positive' : 'text'}
-        />
+        inflow && !hidden ? (
+          // "+" as well as the colour, so money in doesn't rely on colour alone.
+          <View style={styles.signed}>
+            <Text tabular tone="positive">
+              +
+            </Text>
+            <AmountText paise={tx.amount} tone="positive" />
+          </View>
+        ) : (
+          <AmountText
+            paise={inflow ? tx.amount : -tx.amount}
+            hidden={hidden}
+            tone={inflow ? 'positive' : 'text'}
+          />
+        )
       }
     />
   );
 }
+
+const styles = StyleSheet.create({
+  signed: { flexDirection: 'row' },
+});

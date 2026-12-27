@@ -10,6 +10,14 @@ import {
 import { formatDayHeading } from '../../../core/dates';
 import { formatInr } from '../../../core/money';
 import {
+  NO_FILTER,
+  filterTransactions,
+  filterableMonths,
+  isFiltered,
+  spendCategoriesIn,
+  type TransactionFilter,
+} from '../../../core/transactionFilters';
+import {
   groupByDay,
   searchTransactions,
 } from '../../../core/transactionsByDay';
@@ -21,7 +29,8 @@ import {
   type TransactionRepository,
 } from '../../../data/repositories/transactionRepository';
 import type { MainTabScreenProps } from '../../../navigation/types';
-import { AmountText, Text, TextField, useAppTheme } from '../../../ui';
+import { AmountText, Button, Text, TextField, useAppTheme } from '../../../ui';
+import { TransactionFilters } from '../components/TransactionFilters';
 import { TransactionRow } from '../components/TransactionRow';
 import { useTransactions } from '../hooks/useTransactions';
 
@@ -33,16 +42,16 @@ interface TransactionsViewProps {
   getNow?: () => string;
   /** Bump to re-read quietly (e.g. after a spend was added). */
   refreshKey?: number;
-  /** Called when the user taps a spend (expenses only are editable). */
-  onEditExpense?: (transactionId: string) => void;
+  /** Called when the user taps a spend or income (refunds aren't editable). */
+  onEditTransaction?: (transactionId: string) => void;
 }
 
-/** Every transaction, grouped by day with the day's total, plus search. */
+/** Every transaction, grouped by day with the day's total, plus search and filters. */
 export function TransactionsView({
   repository,
   getNow = systemNow,
   refreshKey = 0,
-  onEditExpense,
+  onEditTransaction,
 }: TransactionsViewProps) {
   const { colors, spacing } = useAppTheme();
   const { state, reload, refresh } = useTransactions(repository);
@@ -50,6 +59,8 @@ export function TransactionsView({
   // (keeps content clear of camera cutouts and landscape notches).
   const insets = useSafeAreaInsets();
   const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<TransactionFilter>(NO_FILTER);
+  const kindShown = filter.kind.kind;
 
   useEffect(() => {
     if (refreshKey > 0) {
@@ -57,20 +68,50 @@ export function TransactionsView({
     }
   }, [refreshKey, refresh]);
 
+  const all = state.status === 'ready' ? state.transactions : null;
+  // Read the clock once per load, not every render, so the memos below hold.
+  const now = useMemo(() => (all ? getNow() : ''), [getNow, all]);
+  const months = useMemo(
+    () => (all ? filterableMonths(all, now) : []),
+    [all, now],
+  );
+  const categories = useMemo(() => (all ? spendCategoriesIn(all) : []), [all]);
+
+  // A chosen category can vanish (its last spend deleted or moved); fall back
+  // to all categories rather than leaving an invisible filter applied.
+  const chosenCategory =
+    filter.kind.kind === 'spends' ? filter.kind.categoryId : null;
+  useEffect(() => {
+    if (all && chosenCategory && !categories.includes(chosenCategory)) {
+      setFilter(prev => ({
+        ...prev,
+        kind: { kind: 'spends', categoryId: null },
+      }));
+    }
+  }, [all, categories, chosenCategory]);
+
   const sections = useMemo(() => {
-    if (state.status !== 'ready') {
+    if (!all) {
       return [];
     }
-    const now = getNow();
-    return groupByDay(searchTransactions(state.transactions, query)).map(
-      group => ({
-        key: group.dayKey,
-        title: formatDayHeading(group.dayKey, now),
-        spent: group.spent,
-        data: group.transactions,
-      }),
-    );
-  }, [state, query, getNow]);
+    const visible = searchTransactions(filterTransactions(all, filter), query);
+    return groupByDay(visible).map(group => ({
+      key: group.dayKey,
+      title: formatDayHeading(group.dayKey, now),
+      spent: group.spent,
+      received: group.received,
+      data: group.transactions,
+    }));
+  }, [all, filter, query, now]);
+
+  // Day header amounts: the day's net spend, plus what came in when income
+  // is shown. A payday with no spending reads "+₹85,000", not "₹0 +₹85,000".
+  type DayTotals = { spent: number; received: number };
+  const headerShowsReceived = (d: DayTotals) =>
+    kindShown !== 'spends' && d.received > 0;
+  const headerShowsSpent = (d: DayTotals) =>
+    kindShown === 'spends' ||
+    (kindShown === 'all' && (d.spent !== 0 || d.received === 0));
 
   if (state.status === 'loading') {
     return (
@@ -101,6 +142,13 @@ export function TransactionsView({
   }
 
   const noneAtAll = state.transactions.length === 0;
+  const filtered = isFiltered(filter);
+  const searched = query.trim() !== '';
+  const noMatchText = searched
+    ? `Nothing matches “${query.trim()}”${
+        filtered ? ' with these filters' : ''
+      }.`
+    : 'Nothing matches these filters.';
   return (
     <View
       style={[
@@ -114,16 +162,31 @@ export function TransactionsView({
       testID="transactions-ready"
     >
       {!noneAtAll ? (
-        <View style={{ padding: spacing.lg, paddingBottom: spacing.sm }}>
-          <TextField
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Search transactions"
-            accessibilityLabel="Search transactions"
-            autoCorrect={false}
-            returnKeyType="search"
-            clearButtonMode="while-editing"
-            testID="transactions-search"
+        <View
+          style={{
+            paddingTop: spacing.lg,
+            paddingBottom: spacing.sm,
+            gap: spacing.sm,
+          }}
+        >
+          <View style={{ paddingHorizontal: spacing.lg }}>
+            <TextField
+              value={query}
+              onChangeText={setQuery}
+              placeholder="Search transactions"
+              accessibilityLabel="Search transactions"
+              autoCorrect={false}
+              returnKeyType="search"
+              clearButtonMode="while-editing"
+              testID="transactions-search"
+            />
+          </View>
+          <TransactionFilters
+            filter={filter}
+            onChange={setFilter}
+            months={months}
+            categories={categories}
+            nowIso={now}
           />
         </View>
       ) : null}
@@ -148,9 +211,15 @@ export function TransactionsView({
             ]}
             accessible
             accessibilityRole="header"
-            accessibilityLabel={`${section.title}, spent ${formatInr(
-              section.spent,
-            )}`}
+            accessibilityLabel={[
+              section.title,
+              ...(headerShowsSpent(section)
+                ? [`spent ${formatInr(section.spent)}`]
+                : []),
+              ...(headerShowsReceived(section)
+                ? [`received ${formatInr(section.received)}`]
+                : []),
+            ].join(', ')}
           >
             {/* flex + one line: Android otherwise mis-measures and wraps "Thu, 26 Nov". */}
             <Text
@@ -161,11 +230,20 @@ export function TransactionsView({
             >
               {section.title}
             </Text>
-            <AmountText
-              paise={section.spent}
-              variant="label"
-              tone="textMuted"
-            />
+            <View style={[styles.headerAmounts, { gap: spacing.sm }]}>
+              {headerShowsSpent(section) ? (
+                <AmountText
+                  paise={section.spent}
+                  variant="label"
+                  tone="textMuted"
+                />
+              ) : null}
+              {headerShowsReceived(section) ? (
+                <Text variant="label" tabular tone="positive">
+                  +{formatInr(section.received)}
+                </Text>
+              ) : null}
+            </View>
           </View>
         )}
         renderItem={({ item }) => (
@@ -173,8 +251,8 @@ export function TransactionsView({
             transaction={item}
             showDate={false}
             onPress={
-              item.kind === 'expense' && onEditExpense
-                ? () => onEditExpense(item.id)
+              item.kind !== 'refund' && onEditTransaction
+                ? () => onEditTransaction(item.id)
                 : undefined
             }
           />
@@ -186,9 +264,17 @@ export function TransactionsView({
             </Text>
             <Text tone="textMuted" style={styles.emptyText}>
               {noneAtAll
-                ? 'Tap “+ Add” to log your first spend — even ₹10 counts.'
-                : `Nothing matches “${query.trim()}”.`}
+                ? 'Tap “+ Add” to log a spend or income — even ₹10 counts.'
+                : noMatchText}
             </Text>
+            {!noneAtAll && filtered ? (
+              <Button
+                label="Clear filters"
+                variant="secondary"
+                onPress={() => setFilter(NO_FILTER)}
+                testID="clear-filters"
+              />
+            ) : null}
           </View>
         }
       />
@@ -215,7 +301,8 @@ export function TransactionsScreen({
     <TransactionsView
       repository={localRepository}
       refreshKey={refreshKey}
-      onEditExpense={transactionId =>
+      // One editor route serves spends and income; it picks the form by kind.
+      onEditTransaction={transactionId =>
         navigation.navigate('EditExpense', { transactionId })
       }
     />
@@ -227,6 +314,7 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between' },
   sectionTitle: { flex: 1 },
+  headerAmounts: { flexDirection: 'row' },
   empty: { alignItems: 'center', gap: 8 },
   emptyText: { textAlign: 'center' },
 });

@@ -67,6 +67,18 @@ describe('groupByDay', () => {
     expect(groups[0].transactions).toEqual([late, refund, salary, early]);
     expect(groups[0].spent).toBe(60_00); // 50 + 20 − 10, salary ignored
     expect(groups[1].spent).toBe(30_00);
+    expect(groups[0].received).toBe(80_000_00); // income only
+    expect(groups[1].received).toBe(0);
+  });
+
+  it('adds up several incomes on one IST day, including ₹1 crore ones', () => {
+    // 00:00 IST on 12 Dec is 18:30 UTC on 11 Dec.
+    const a = income(1_00_00_000_00, '2026-12-11T18:30:00Z');
+    const b = income(1, '2026-12-12T18:29:00Z');
+    const [group] = groupByDay([a, b]);
+    expect(group.dayKey).toBe('2026-12-12');
+    expect(group.received).toBe(1_00_00_000_01);
+    expect(group.spent).toBe(0);
   });
 
   it('returns nothing for no transactions', () => {
