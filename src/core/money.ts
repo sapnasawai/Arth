@@ -38,6 +38,12 @@ export interface FormatInrOptions {
  * Hand-written rather than `Intl.NumberFormat('en-IN')` so output is identical
  * on every Hermes build and in Jest, and so it is easy to test.
  */
+/**
+ * U+2212, the typographic minus: the same width as "+" and digits, so signed
+ * amounts line up and don't read as a hyphen. Display only; never parsed.
+ */
+export const MINUS = '\u2212';
+
 export function formatInr(
   paise: Paise,
   { showPaise = false }: FormatInrOptions = {},
@@ -47,11 +53,11 @@ export function formatInr(
 
   if (!showPaise) {
     const rupees = Math.round(abs / 100);
-    // Avoid "-₹0" when a tiny negative amount rounds away.
-    const sign = paise < 0 && rupees > 0 ? '-' : '';
+    // Avoid "−₹0" when a tiny negative amount rounds away.
+    const sign = paise < 0 && rupees > 0 ? MINUS : '';
     return `${sign}₹${groupIndian(String(rupees))}`;
   }
-  const sign = paise < 0 ? '-' : '';
+  const sign = paise < 0 ? MINUS : '';
   const rupees = Math.floor(abs / 100);
   const remainder = String(abs % 100).padStart(2, '0');
   return `${sign}₹${groupIndian(String(rupees))}.${remainder}`;
@@ -76,12 +82,12 @@ export function formatInrCompact(paise: Paise): string {
     // One decimal, with a trailing ".0" dropped: 1.0L → 1L.
     const scaled = Math.round((abs / threshold) * 10) / 10;
     if (scaled >= 1) {
-      const sign = paise < 0 ? '-' : '';
+      const sign = paise < 0 ? MINUS : '';
       return `${sign}₹${String(scaled)}${suffix}`;
     }
   }
   const rupees = Math.round(abs / 100);
-  const sign = paise < 0 && rupees > 0 ? '-' : '';
+  const sign = paise < 0 && rupees > 0 ? MINUS : '';
   return `${sign}₹${String(rupees)}`;
 }
 

@@ -33,7 +33,7 @@ const systemNow = () => new Date().toISOString();
 const inr = (paise: number) =>
   formatInr(paise, { showPaise: paise % 100 !== 0 });
 
-/** Net spend; when refunds outweigh spending, say so instead of "-₹X spent". */
+/** Net spend; when refunds outweigh spending, say so instead of "−₹X spent". */
 const spentText = (spent: number) =>
   spent < 0 ? `${inr(-spent)} refunded` : `${inr(spent)} spent`;
 

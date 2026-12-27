@@ -263,7 +263,7 @@ describe('Home — tiles, bills and recent', () => {
     );
     const text = textOf(r);
     expect(text).toContain('Groceries · 9:40 am');
-    expect(text).toContain('-₹120');
+    expect(text).toContain('−₹120'); // a true minus, not a hyphen
     expect(text).toContain('Income · 10 Dec');
     expect(text).toContain('+\n₹500');
   });

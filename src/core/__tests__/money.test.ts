@@ -32,8 +32,8 @@ describe('formatInr', () => {
     [12_456_049, '₹1,24,560'],
     [12_34_56_78_00, '₹1,23,45,678'],
     [50, '₹1'], // 50 paise rounds half up
-    [-1_50_000, '-₹1,500'],
-    [-1, '₹0'], // no "-₹0"
+    [-1_50_000, '−₹1,500'],
+    [-1, '₹0'], // no "−₹0"
   ])('formats %i paise as %s', (paise, expected) => {
     expect(formatInr(paise)).toBe(expected);
   });
@@ -42,7 +42,7 @@ describe('formatInr', () => {
     expect(formatInr(12_345, { showPaise: true })).toBe('₹123.45');
     expect(formatInr(5, { showPaise: true })).toBe('₹0.05');
     expect(formatInr(-12_34_56_700, { showPaise: true })).toBe(
-      '-₹12,34,567.00',
+      '−₹12,34,567.00',
     );
   });
 
@@ -58,7 +58,7 @@ describe('formatInrCompact', () => {
     [12_456_049, '₹1.2L'],
     [50_00_000_00, '₹50L'],
     [99_99_999_00, '₹1Cr'], // rounds up into the next unit
-    [-45_00_000, '-₹45K'],
+    [-45_00_000, '−₹45K'],
     [0, '₹0'],
   ])('formats %i paise as %s', (paise, expected) => {
     expect(formatInrCompact(paise)).toBe(expected);

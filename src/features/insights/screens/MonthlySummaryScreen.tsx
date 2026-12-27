@@ -56,7 +56,7 @@ export function MonthlySummaryView({
 }: MonthlySummaryViewProps) {
   const { colors, radii, spacing } = useAppTheme();
   const inr = (paise: number) => (hidden ? MASK : formatInr(paise));
-  // A net refund reads as "₹300 refunded", never "-₹300".
+  // A net refund reads as "₹300 refunded", never "−₹300".
   const net = (paise: number) =>
     paise < 0 && !hidden ? `${formatInr(-paise)} refunded` : inr(paise);
   const current = monthKeyOf(now);
