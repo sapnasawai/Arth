@@ -44,6 +44,24 @@ function parseBalance(text: string): Paise | null {
     : parseRupeesInput(trimmed);
 }
 
+function plural(count: number, word: string): string {
+  return `${count} ${word}${count === 1 ? '' : 's'}`;
+}
+
+/** "4 spends", "1 transfer" or "4 spends and 1 transfer". */
+function usageText(account: AccountWithUsage): string {
+  return [
+    account.transactionCount > 0
+      ? plural(account.transactionCount, 'spend')
+      : null,
+    account.transferCount > 0
+      ? plural(account.transferCount, 'transfer')
+      : null,
+  ]
+    .filter((part): part is string => part !== null)
+    .join(' and ');
+}
+
 function nameProblem(name: string): string | null {
   if (name.trim() === '') {
     return null; // not an error yet, just incomplete
@@ -230,11 +248,9 @@ export function EditAccountView({
           testID="save-account"
         />
         {existing ? (
-          existing.transactionCount > 0 ? (
+          existing.transactionCount > 0 || existing.transferCount > 0 ? (
             <Text variant="caption" tone="textMuted" testID="delete-blocked">
-              This account has {existing.transactionCount} spend
-              {existing.transactionCount === 1 ? '' : 's'}, so it can't be
-              deleted.
+              This account has {usageText(existing)}, so it can't be deleted.
             </Text>
           ) : (
             <Button

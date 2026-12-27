@@ -1,5 +1,10 @@
 import { dayKeyOf, formatDayHeading } from '../dates';
-import { groupByDay, searchTransactions } from '../transactionsByDay';
+import {
+  groupByDay,
+  searchTransactions,
+  type ListEntry,
+} from '../transactionsByDay';
+import type { TransferListItem } from '../transfers';
 import type { CategoryId, Transaction } from '../types';
 
 const NOW = '2026-12-12T08:30:00Z'; // Sat 12 Dec, 14:00 IST
@@ -102,5 +107,44 @@ describe('searchTransactions', () => {
 
   it('returns everything for an empty query', () => {
     expect(searchTransactions([chai, metro], '')).toEqual([chai, metro]);
+  });
+});
+
+describe('transfers in the list (F1)', () => {
+  const transfer = (amount: number, occurredAt: string): TransferListItem => ({
+    id: `x${n++}`,
+    kind: 'transfer',
+    fromAccountId: 'bank',
+    toAccountId: 'cash',
+    currency: 'INR',
+    amount,
+    occurredAt,
+    note: 'ATM',
+    fromName: 'Test Savings',
+    toName: 'Test Cash',
+  });
+
+  it('are grouped by IST day but count as neither spent nor received', () => {
+    const t = transfer(2_000_00, '2026-12-11T19:00:00Z'); // 00:30 IST on 12 Dec
+    const chai = spend('expense', 20_00, '2026-12-12T05:00:00Z');
+    const days = groupByDay<ListEntry>([
+      t,
+      chai,
+      transfer(500_00, '2026-12-10T05:00:00Z'),
+    ]);
+    expect(days.map(d => [d.dayKey, d.spent, d.received])).toEqual([
+      ['2026-12-12', 20_00, 0],
+      ['2026-12-10', 0, 0],
+    ]);
+    expect(days[0].transactions).toEqual([chai, t]);
+  });
+
+  it('are found by either account name or the note', () => {
+    const t = transfer(100, NOW);
+    const entries: ListEntry[] = [t, spend('expense', 100, NOW, 'Test Cafe')];
+    expect(searchTransactions(entries, 'savings')).toEqual([t]);
+    expect(searchTransactions(entries, ' CASH ')).toEqual([t]);
+    expect(searchTransactions(entries, 'atm')).toEqual([t]);
+    expect(searchTransactions(entries, 'cafe')).toHaveLength(1);
   });
 });

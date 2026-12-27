@@ -11,8 +11,10 @@ import { newId } from '../security/random';
 import { insertAccount, rowToAccount } from './rows';
 
 export interface AccountWithUsage extends Account {
-  /** How many transactions use this account; it can be deleted only at 0. */
+  /** How many transactions use this account. */
   transactionCount: number;
+  /** How many transfers move money from or to it. Deletable only when both are 0. */
+  transferCount: number;
 }
 
 export interface NewAccount {
@@ -30,7 +32,7 @@ export interface AccountRepository {
     id: string,
     input: { name: string; balance: Paise },
   ): Promise<void>;
-  /** Only an unused account can be deleted, so no spend loses its account. */
+  /** Only an unused account can be deleted, so no spend or transfer loses its account. */
   deleteAccount(id: string): Promise<void>;
 }
 
@@ -60,12 +62,16 @@ export function createAccountRepository(
     async listAccounts() {
       const db = await getDb();
       const { rows } = await db.execute(
-        `SELECT a.*, (SELECT COUNT(*) FROM transactions t WHERE t.account_id = a.id) AS transaction_count
+        `SELECT a.*,
+           (SELECT COUNT(*) FROM transactions t WHERE t.account_id = a.id) AS transaction_count,
+           (SELECT COUNT(*) FROM transfers x
+             WHERE x.from_account_id = a.id OR x.to_account_id = a.id) AS transfer_count
          FROM accounts a ORDER BY a.name`,
       );
       return rows.map(row => ({
         ...rowToAccount(row),
         transactionCount: Number(row.transaction_count),
+        transferCount: Number(row.transfer_count),
       }));
     },
 
@@ -107,6 +113,15 @@ export function createAccountRepository(
         );
         if (Number(used.rows[0]?.n) > 0) {
           throw new RangeError('This account has spends logged against it');
+        }
+        // A transfer's reversal needs both its accounts (and the foreign key
+        // would refuse anyway), so a used account stays.
+        const moved = await sql.execute(
+          'SELECT COUNT(*) AS n FROM transfers WHERE from_account_id = ? OR to_account_id = ?',
+          [id, id],
+        );
+        if (Number(moved.rows[0]?.n) > 0) {
+          throw new RangeError('This account has transfers logged against it');
         }
         await sql.execute('DELETE FROM accounts WHERE id = ?', [id]);
       });

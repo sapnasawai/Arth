@@ -21,6 +21,7 @@ const ACCOUNTS: AccountWithUsage[] = [
     currency: 'INR',
     balance: 52_000_50,
     transactionCount: 4,
+    transferCount: 0,
   },
   {
     id: 'card',
@@ -29,6 +30,7 @@ const ACCOUNTS: AccountWithUsage[] = [
     currency: 'INR',
     balance: 3_200_00,
     transactionCount: 0,
+    transferCount: 0,
   },
 ];
 
@@ -86,6 +88,31 @@ describe('AccountsView', () => {
     expect(text()).toContain('Credit card · amount owed');
     await act(() => byTestId('account-card').props.onPress());
     expect(onEdit).toHaveBeenCalledWith('card');
+  });
+});
+
+describe('AccountsView: Move money', () => {
+  it('offers Move money once there are two accounts', async () => {
+    const onMoveMoney = jest.fn();
+    const two = await mount(
+      <AccountsView
+        accounts={ACCOUNTS}
+        onAdd={jest.fn()}
+        onEdit={jest.fn()}
+        onMoveMoney={onMoveMoney}
+      />,
+    );
+    await two.act(() => two.byTestId('move-money').props.onPress());
+    expect(onMoveMoney).toHaveBeenCalled();
+    const one = await mount(
+      <AccountsView
+        accounts={[ACCOUNTS[0]]}
+        onAdd={jest.fn()}
+        onEdit={jest.fn()}
+        onMoveMoney={jest.fn()}
+      />,
+    );
+    expect(one.has('move-money')).toBe(false);
   });
 });
 
@@ -155,6 +182,22 @@ describe('EditAccountView', () => {
       name: 'Test Card',
       balance: 2_800_00,
     });
+  });
+
+  it('blocks delete for an account used by transfers, and says why', async () => {
+    const repository = fakeRepo();
+    repository.listAccounts.mockResolvedValue([
+      { ...ACCOUNTS[1], transferCount: 1 },
+    ]);
+    const ui = await mount(
+      <EditAccountView
+        repository={repository}
+        accountId="card"
+        onDone={jest.fn()}
+      />,
+    );
+    expect(ui.has('delete-account')).toBe(false);
+    expect(ui.text()).toContain("1 transfer, so it can't be deleted");
   });
 
   it('offers delete only for an account with no spends', async () => {

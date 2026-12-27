@@ -107,6 +107,29 @@ export const MIGRATIONS: readonly string[][] = [
       updated_at TEXT NOT NULL
     )`,
   ],
+  // 6 — Transfers between the user's own accounts (F1, ADR 0007). A separate
+  // table, not a new `transactions` kind: every spend and income total reads
+  // `transactions`, so a transfer can never be counted as either. The upper
+  // limit (₹1 crore) is checked in TypeScript, like transactions, so it can
+  // change without a table rebuild.
+  [
+    `CREATE TABLE transfers (
+      id TEXT PRIMARY KEY NOT NULL,
+      from_account_id TEXT NOT NULL REFERENCES accounts (id),
+      to_account_id TEXT NOT NULL REFERENCES accounts (id),
+      amount_paise INTEGER NOT NULL
+        CHECK (typeof(amount_paise) = 'integer' AND amount_paise > 0),
+      currency TEXT NOT NULL CHECK (currency = 'INR'),
+      note TEXT CHECK (note IS NULL OR length(note) BETWEEN 1 AND 60),
+      occurred_at TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      CHECK (from_account_id <> to_account_id)
+    )`,
+    'CREATE INDEX transfers_occurred_at ON transfers (occurred_at)',
+    // For the "can this account be deleted?" count and FK checks.
+    'CREATE INDEX transfers_from_account ON transfers (from_account_id)',
+    'CREATE INDEX transfers_to_account ON transfers (to_account_id)',
+  ],
 ];
 
 /** Brings the schema up to date. Each migration runs in its own transaction. */
