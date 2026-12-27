@@ -31,7 +31,8 @@ A transfer touches two accounts and is neither spending nor income. A credit car
 
 - Spend, income, budget, safe-to-spend, insights, analytics, bill linking and capture duplicate checks need no change and can't count transfers; a test proves each is identical before and after transfers.
 - List helpers (`groupByDay`, `searchTransactions`, `filterTransactions`, `spendCategoriesIn`) now accept `Transaction | TransferListItem`, so anything new that lists entries must decide how to treat transfers (the type system forces the choice).
-- Paying more than a card's due leaves a negative amount owed (a credit). The account editor doesn't accept a negative balance yet, so such a card must be corrected to ₹0 or more before its name can be edited. Same today for a cash account driven below zero by spends.
+- Paying more than a card's due leaves a negative amount owed (a credit). Card balances may therefore be negative (down to −₹1 crore) in the account editor, so renaming keeps the credit. "Card due" counts only cards that owe, and credit is totalled separately. A cash account driven below zero by spends still has to be corrected to ₹0 or more before it can be renamed (unchanged).
+- A credit-card bill set up as a recurring bill and marked paid with a new spend would still count the card's purchases twice. The spend form and "Mark paid" warn and point to Pay card bill; they don't block.
 - Transfers already logged as expenses or income before this change stay as they are; the user can delete and re-log them.
 - The notification parser still drops likely transfers (captures only become spends). Capturing them as transfers is a later step.
 
@@ -39,7 +40,7 @@ A transfer touches two accounts and is neither spending nor income. A credit car
 
 - **A balance off after an edit.** Mitigated by exact reversal in one transaction, real-SQL tests for every edit shape, rollback tests, and a randomised add/edit/delete sequence that must return every balance to its start.
 - **A future screen sums `transactions` plus `transfers` by mistake.** Mitigated by the separate type and the "never spend" test, which would fail.
-- **Card credit shown oddly.** "Card due" on Home sums every card's balance, so a card in credit reduces the total. Watch for user confusion; a later change could show credits separately.
+- **Card credit hiding a due.** Avoided: "Card due" sums only positive amounts owed, and a mixed-sign test covers it.
 
 ## References
 
