@@ -62,7 +62,7 @@ The MVP is a mobile app (Android + iOS) where a user can:
 
 Release builds start empty (synthetic seed data exists only in `__DEV__` builds), so a new user is walked through a short setup before Home:
 
-1. **Welcome**: what Arth does, and the privacy promise (on this phone only, encrypted, no sign-up or server, never bank passwords, card numbers or OTPs).
+1. **Welcome**: what Arth does, and the privacy promise (encrypted and readable only on this phone, no sign-up or server, never bank passwords, card numbers or OTPs).
 2. **First account** (required): the same form and validation as Settings → Accounts (a nickname, not a number; type; starting balance). Every spend is paid from an account, so this step can't be skipped.
 3. **Monthly budget** (optional, "Skip for now"): the same form as Budgets. Without one, Home asks for a budget instead of showing safe-to-spend.
 4. **Automatic capture** (Android only, optional): a short intro linking to the existing capture disclosure screen (ADR 0006).
