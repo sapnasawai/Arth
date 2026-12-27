@@ -19,6 +19,11 @@ interface AccountsViewProps {
 const inr = (paise: number) =>
   formatInr(paise, { showPaise: paise % 100 !== 0 });
 
+/** A card that's owed money (overpaid): not shown in the "owed" style. */
+const inCredit = (a: AccountWithUsage) =>
+  a.kind === 'credit_card' && a.balance < 0;
+const owes = (a: AccountWithUsage) => a.kind === 'credit_card' && a.balance > 0;
+
 export function AccountsView({
   accounts,
   onAdd,
@@ -47,8 +52,10 @@ export function AccountsView({
           onPress={() => onEdit(account.id)}
           accessibilityRole="button"
           accessibilityLabel={`${account.name}, ${KIND_LABEL[account.kind]}, ${
-            BALANCE_LABEL[account.kind]
-          } ${inr(account.balance)}. Edit`}
+            inCredit(account)
+              ? `in credit ${inr(-account.balance)}`
+              : `${BALANCE_LABEL[account.kind]} ${inr(account.balance)}`
+          }. Edit`}
           testID={`account-${account.id}`}
         >
           <Card style={{ gap: spacing.xs }}>
@@ -56,16 +63,15 @@ export function AccountsView({
               <Text variant="heading" style={styles.flex} numberOfLines={1}>
                 {account.name}
               </Text>
-              <Text
-                tabular
-                tone={account.kind === 'credit_card' ? 'negative' : 'text'}
-              >
-                {inr(account.balance)}
+              <Text tabular tone={owes(account) ? 'negative' : 'text'}>
+                {inr(inCredit(account) ? -account.balance : account.balance)}
               </Text>
             </View>
             <Text variant="caption" tone="textMuted">
               {KIND_LABEL[account.kind]} ·{' '}
-              {BALANCE_LABEL[account.kind].toLowerCase()}
+              {inCredit(account)
+                ? 'in credit'
+                : BALANCE_LABEL[account.kind].toLowerCase()}
             </Text>
           </Card>
         </Pressable>

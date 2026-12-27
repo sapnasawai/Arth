@@ -95,6 +95,7 @@ describe('transfers never count as spend or income', () => {
     expect(after.balances).toEqual({
       available: before.balances.available - 1_000_00,
       creditCardDue: before.balances.creditCardDue - 1_000_00,
+      creditCardCredit: 0,
     });
   });
 

@@ -36,12 +36,21 @@ interface EditAccountViewProps {
   onDone: () => void;
 }
 
-/** An empty or zero balance is ₹0; otherwise the usual rupee rules apply. */
-function parseBalance(text: string): Paise | null {
+/**
+ * An empty or zero balance is ₹0; otherwise the usual rupee rules apply. A
+ * card may start with "-": a credit after overpaying, kept when the card is
+ * only renamed.
+ */
+function parseBalance(text: string, kind: AccountKind): Paise | null {
   const trimmed = text.trim();
-  return trimmed === '' || /^0+(\.0{1,2})?$/.test(trimmed)
-    ? 0
-    : parseRupeesInput(trimmed);
+  if (trimmed === '' || /^-?0+(\.0{1,2})?$/.test(trimmed)) {
+    return 0;
+  }
+  if (kind === 'credit_card' && trimmed.startsWith('-')) {
+    const credit = parseRupeesInput(trimmed.slice(1));
+    return credit === null ? null : -credit;
+  }
+  return parseRupeesInput(trimmed);
 }
 
 function plural(count: number, word: string): string {
@@ -114,7 +123,7 @@ export function EditAccountView({
       });
   }, [repository, accountId]);
 
-  const balance = parseBalance(balanceText);
+  const balance = parseBalance(balanceText, kind);
   const problem = nameProblem(name);
   const canSave =
     name.trim() !== '' && problem === null && balance !== null && !saving;
@@ -219,6 +228,11 @@ export function EditAccountView({
         {balance === null ? (
           <Text variant="caption" tone="negative">
             Enter an amount up to ₹1 crore, with at most 2 decimals.
+          </Text>
+        ) : kind === 'credit_card' && balance < 0 ? (
+          <Text variant="caption" tone="textMuted" testID="card-credit-hint">
+            A minus amount is a credit on the card (you paid more than you
+            owed).
           </Text>
         ) : existing ? (
           <Text variant="caption" tone="textMuted">

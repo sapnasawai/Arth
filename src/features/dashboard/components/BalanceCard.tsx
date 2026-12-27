@@ -70,6 +70,17 @@ export function BalanceCard({
               {onPayCardBill ? ' · Pay ›' : ''}
             </Text>
           </Pressable>
+        ) : balances.creditCardCredit > 0 ? (
+          // Only when nothing is owed: a credit never offsets another card's due.
+          <Text variant="caption" tone="onAccent" testID="card-credit">
+            Card credit{' '}
+            <AmountText
+              paise={balances.creditCardCredit}
+              hidden={hidden}
+              variant="caption"
+              tone="onAccent"
+            />
+          </Text>
         ) : null}
       </View>
     </Card>

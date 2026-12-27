@@ -144,6 +144,45 @@ describe('accountRepository', () => {
     },
   );
 
+  it('lets a card carry a credit (negative amount owed) and keep it when renamed', async () => {
+    const { accounts } = await setup();
+    const card = await accounts.addAccount({
+      name: 'Test Card',
+      kind: 'credit_card',
+      balance: -500_00,
+    });
+    await accounts.updateAccount(card.id, {
+      name: 'Test Card ••0000',
+      balance: -500_00,
+    });
+    expect((await accounts.listAccounts())[0]).toMatchObject({
+      name: 'Test Card ••0000',
+      balance: -500_00,
+    });
+    await expect(
+      accounts.addAccount({
+        name: 'Big credit',
+        kind: 'credit_card',
+        balance: -1_00_00_000_01,
+      }),
+    ).rejects.toThrow('−₹1 crore');
+  });
+
+  it('still refuses a negative balance for a bank, cash or wallet account', async () => {
+    const { accounts } = await setup();
+    const bank = await accounts.addAccount({
+      name: 'Test Savings',
+      kind: 'bank',
+      balance: 0,
+    });
+    await expect(
+      accounts.updateAccount(bank.id, { name: 'Test Savings', balance: -1 }),
+    ).rejects.toThrow('between ₹0 and ₹1 crore');
+    await expect(
+      accounts.updateAccount('missing', { name: 'X', balance: 0 }),
+    ).rejects.toThrow('No account with that id');
+  });
+
   it('rejects an unknown account type', async () => {
     const { accounts } = await setup();
     await expect(
