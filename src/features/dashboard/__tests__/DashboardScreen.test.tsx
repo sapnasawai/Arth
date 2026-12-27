@@ -62,7 +62,6 @@ describe('DashboardView', () => {
       'Refills at midnight',
       'Spent this month',
       'Balance',
-      'See analytics ›',
       'Recent transactions',
     ]) {
       expect(text).toContain(heading);
@@ -70,6 +69,9 @@ describe('DashboardView', () => {
     // Charts moved to the monthly summary; Home stays on today.
     expect(text).not.toContain('Spending by category');
     expect(text).not.toContain('Monthly spending');
+    // One way to the summary, not two links one under the other.
+    expect(text).toContain('Monthly summary ›');
+    expect(text).not.toContain('See analytics');
     // Mock balances: ₹1,12,480 + ₹3,200 + ₹1,850.
     expect(text).toContain('₹1,17,530');
     await ReactTestRenderer.act(async () => renderer.unmount());
@@ -186,7 +188,7 @@ describe('DashboardView', () => {
     await ReactTestRenderer.act(async () => renderer.unmount());
   });
 
-  it('opens analytics from "See analytics" and the insights link', async () => {
+  it('opens the monthly summary (analytics) from the insights link', async () => {
     const onOpenSummary = jest.fn();
     let renderer!: ReactTestRenderer.ReactTestRenderer;
     await ReactTestRenderer.act(async () => {
@@ -201,12 +203,10 @@ describe('DashboardView', () => {
         </ThemeProvider>,
       );
     });
-    for (const id of ['see-analytics', 'open-summary']) {
-      await ReactTestRenderer.act(async () =>
-        byTestId(renderer, id).props.onPress(),
-      );
-    }
-    expect(onOpenSummary).toHaveBeenCalledTimes(2);
+    await ReactTestRenderer.act(async () =>
+      byTestId(renderer, 'open-summary').props.onPress(),
+    );
+    expect(onOpenSummary).toHaveBeenCalledTimes(1);
     expect(onOpenSummary).toHaveBeenCalledWith(false);
     await ReactTestRenderer.act(async () => renderer.unmount());
   });

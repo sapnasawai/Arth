@@ -132,7 +132,7 @@ describe('Home — today’s pocket', () => {
     );
   });
 
-  it('says when a refund today outweighs today’s spending', async () => {
+  it('spreads a refund beyond today’s spending over the month, never inflating today', async () => {
     const r = await render(
       data({
         transactions: [
@@ -148,7 +148,49 @@ describe('Home — today’s pocket', () => {
         ],
       }),
     );
-    expect(textOf(r)).toContain('₹100 back in refunds today');
+    const text = textOf(r);
+    // (12,900 + 100) ÷ 20 = ₹650: a fuller day, never "₹745 of ₹645".
+    expect(text).toContain('Nothing spent yet today');
+    expect(text).toContain('of ₹650');
+    expect(arc(r).props.accessibilityLabel).toBe(
+      'Left to spend today: ₹650 of ₹650',
+    );
+  });
+
+  it('never overstates: "left" rounds down and "over" rounds up to the rupee', async () => {
+    // ₹0.40 spent: ₹644.60 left shows as ₹644, not ₹645.
+    const under = await render(
+      data({ transactions: [spend('t1', 40, '2026-12-12T04:10:00Z')] }),
+    );
+    expect(arc(under).props.accessibilityLabel).toBe(
+      'Left to spend today: ₹644 of ₹645',
+    );
+    // One paisa over reads "₹1 over", never "₹0 over".
+    const over = await render(
+      data({ transactions: [spend('t1', 645_01, '2026-12-12T04:10:00Z')] }),
+    );
+    expect(textOf(over)).toContain('₹1 over today’s limit');
+  });
+
+  it('says "refunded" on the spent tile when refunds outweigh spending', async () => {
+    const r = await render(
+      data({
+        transactions: [
+          {
+            ...base,
+            id: 'r1',
+            kind: 'refund',
+            amount: 500_00,
+            categoryId: 'shopping',
+            merchant: 'Test Online Store',
+            occurredAt: '2026-12-03T04:10:00Z',
+          },
+        ],
+      }),
+    );
+    const text = textOf(r);
+    expect(text).toContain('₹500 refunded');
+    expect(text).not.toMatch(/[-−]₹500/);
   });
 
   it('masks every amount, keeping the arc', async () => {

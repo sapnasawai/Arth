@@ -106,13 +106,25 @@ export function MonthTiles({
           <Text variant="label" tone="textMuted">
             Spent this month
           </Text>
-          <AmountText
-            paise={spentThisMonth}
-            hidden={hidden}
-            variant="title"
-            {...FIT_ONE_LINE}
-            testID="spent-amount"
-          />
+          {spentThisMonth < 0 ? (
+            // Refunds outweigh spending: say so, rather than "−₹500 spent".
+            <Text variant="title" {...FIT_ONE_LINE} testID="spent-refunded">
+              <AmountText
+                paise={-spentThisMonth}
+                hidden={hidden}
+                variant="title"
+              />{' '}
+              refunded
+            </Text>
+          ) : (
+            <AmountText
+              paise={spentThisMonth}
+              hidden={hidden}
+              variant="title"
+              {...FIT_ONE_LINE}
+              testID="spent-amount"
+            />
+          )}
           {monthlyBudget > 0 ? (
             <Text variant="caption" tone="textMuted">
               of{' '}

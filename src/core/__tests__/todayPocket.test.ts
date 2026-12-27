@@ -1,4 +1,9 @@
-import { calculateTodayPocket, type TodayPocketInput } from '../todayPocket';
+import {
+  calculateTodayPocket,
+  leftForDisplay,
+  overForDisplay,
+  type TodayPocketInput,
+} from '../todayPocket';
 import type { Transaction } from '../types';
 
 // 12 Dec 2026, 14:00 IST → 20 days remaining (12th to 31st inclusive).
@@ -162,17 +167,58 @@ describe('calculateTodayPocket', () => {
     expect(result).toMatchObject({ spentToday: 250_00, left: 1_250_00 });
   });
 
-  it('lets a refund today fill the pocket past its allowance', () => {
+  it('spreads a refund beyond today’s spending over the days left (L1)', () => {
+    // ₹500 spent and ₹2,000 refunded today: today nets to ₹0, and the other
+    // ₹1,500 counts as before today, raising every remaining day a little
+    // instead of showing "₹3,000 of ₹1,500".
+    const result = pocket({
+      transactions: [
+        spend(500_00, '2026-12-12T04:00:00Z'),
+        refund(2_000_00, '2026-12-12T05:00:00Z'),
+      ],
+    });
+    // (30,000 + 1,500) ÷ 20 = 1,575.
+    expect(result).toEqual({
+      status: 'open',
+      allowance: 1_575_00,
+      spentToday: 0,
+      left: 1_575_00,
+      overToday: 0,
+      fraction: 1,
+      daysRemaining: 20,
+    });
+  });
+
+  it('never shows more left than today’s allowance', () => {
     const result = pocket({
       transactions: [refund(600_00, '2026-12-12T05:00:00Z')],
     });
-    expect(result).toMatchObject({
-      allowance: 1_500_00,
-      spentToday: -600_00,
-      left: 2_100_00,
-      overToday: 0,
+    expect(result).toMatchObject({ spentToday: 0, fraction: 1 });
+    expect(result.status === 'open' && result.left).toBe(
+      result.status === 'open' && result.allowance,
+    );
+  });
+
+  it('reopens the pocket when a refund today brings the month back under budget (M1)', () => {
+    // Budget ₹40,000; ₹40,500 spent on 5 Dec; ₹2,000 refunded today.
+    // Budgets shows ₹1,500 left, so Home must not say "used up".
+    const result = pocket({
+      monthlyBudget: 40_000_00,
+      transactions: [
+        spend(40_500_00, '2026-12-05T05:00:00Z'),
+        refund(2_000_00, '2026-12-12T05:00:00Z'),
+      ],
     });
-    expect(result.status === 'open' && result.fraction).toBeGreaterThan(1);
+    // ₹1,500 ÷ 20 days = ₹75 a day.
+    expect(result).toEqual({
+      status: 'open',
+      allowance: 75_00,
+      spentToday: 0,
+      left: 75_00,
+      overToday: 0,
+      fraction: 1,
+      daysRemaining: 20,
+    });
   });
 
   it('ignores income entirely', () => {
@@ -286,5 +332,31 @@ describe('calculateTodayPocket', () => {
 
   it('rejects non-integer amounts', () => {
     expect(() => pocket({ monthlyBudget: 0.5 })).toThrow();
+  });
+});
+
+describe('display rounding never overstates (L3)', () => {
+  it('rounds "left" down to whole rupees', () => {
+    expect(leftForDisplay(99_60)).toBe(99_00);
+    expect(leftForDisplay(99_99)).toBe(99_00);
+    expect(leftForDisplay(100_00)).toBe(100_00);
+    expect(leftForDisplay(99)).toBe(0);
+  });
+
+  it('shows nothing left, not a negative, when over', () => {
+    expect(leftForDisplay(0)).toBe(0);
+    expect(leftForDisplay(-250_00)).toBe(0);
+  });
+
+  it('rounds "over" up to whole rupees, so it never reads ₹0 over', () => {
+    expect(overForDisplay(1)).toBe(1_00);
+    expect(overForDisplay(154_01)).toBe(155_00);
+    expect(overForDisplay(155_00)).toBe(155_00);
+    expect(overForDisplay(0)).toBe(0);
+  });
+
+  it('rejects non-integer paise', () => {
+    expect(() => leftForDisplay(0.5)).toThrow();
+    expect(() => overForDisplay(0.5)).toThrow();
   });
 });

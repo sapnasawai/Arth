@@ -201,26 +201,13 @@ export function DashboardView({
         hidden={hidden}
         onOpenBills={onOpenBills}
       />
-      <View style={{ gap: spacing.xs }}>
-        <InsightsCard
-          insights={model.insights}
-          hidden={hidden}
-          onOpenSummary={() => onOpenSummary(hidden)}
-        />
-        {/* Charts and the category breakdown live in the monthly summary,
-            keeping Home on today. */}
-        <Pressable
-          onPress={() => onOpenSummary(hidden)}
-          accessibilityRole="button"
-          accessibilityLabel="See analytics: spending by category and month"
-          testID="see-analytics"
-          style={[styles.link, { paddingHorizontal: spacing.xs }]}
-        >
-          <Text variant="label" tone="accent">
-            See analytics ›
-          </Text>
-        </Pressable>
-      </View>
+      {/* Charts and the category breakdown live in the monthly summary
+          (the insights card's link), keeping Home on today. */}
+      <InsightsCard
+        insights={model.insights}
+        hidden={hidden}
+        onOpenSummary={() => onOpenSummary(hidden)}
+      />
       <RecentTransactionsCard
         transactions={model.recent}
         hidden={hidden}
@@ -309,5 +296,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   pillLabel: { textAlign: 'center' },
-  link: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
 });

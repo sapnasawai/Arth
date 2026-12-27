@@ -1,6 +1,10 @@
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { formatInr } from '../../../core/money';
-import type { TodayPocket } from '../../../core/todayPocket';
+import {
+  leftForDisplay,
+  overForDisplay,
+  type TodayPocket,
+} from '../../../core/todayPocket';
 import type { Paise } from '../../../core/types';
 import {
   AmountText,
@@ -28,7 +32,7 @@ const FIT_ONE_LINE = {
 
 /**
  * Home's signature: today's pocket. The arc drains as the user spends today
- * and refills at midnight (calculateTodayPocket, FINANCIAL_DOMAIN.md §5).
+ * and refills at midnight (calculateTodayPocket, FINANCIAL_DOMAIN.md §4a).
  */
 export function PocketCard({ pocket, hidden, onSetBudget }: PocketCardProps) {
   const { radii, spacing } = useAppTheme();
@@ -86,15 +90,16 @@ export function PocketCard({ pocket, hidden, onSetBudget }: PocketCardProps) {
     );
   }
 
-  const shown = Math.max(0, pocket.left);
+  // Never overstate: "left" and the allowance round down to whole rupees,
+  // "over" rounds up (FINANCIAL_DOMAIN §4a).
+  const shown = leftForDisplay(pocket.left);
+  const ofAllowance = leftForDisplay(pocket.allowance);
   const arcLabel = hidden
     ? 'Left to spend today, amount hidden'
-    : `Left to spend today: ${formatInr(shown)} of ${formatInr(
-        pocket.allowance,
-      )}`;
+    : `Left to spend today: ${formatInr(shown)} of ${formatInr(ofAllowance)}`;
   const overCaption = hidden
     ? 'Over today’s limit'
-    : `${formatInr(pocket.overToday)} over today’s limit`;
+    : `${formatInr(overForDisplay(pocket.overToday))} over today’s limit`;
 
   return (
     <Card style={cardStyle} testID="pocket-card">
@@ -126,7 +131,7 @@ export function PocketCard({ pocket, hidden, onSetBudget }: PocketCardProps) {
         >
           of{' '}
           <AmountText
-            paise={pocket.allowance}
+            paise={ofAllowance}
             hidden={hidden}
             variant="label"
             tone="textMuted"
@@ -155,20 +160,6 @@ function SpentToday({
     return hideWhenZero ? null : (
       <Text variant="label" tone="highlight" style={styles.strong}>
         Nothing spent yet today
-      </Text>
-    );
-  }
-  if (spent < 0) {
-    // Refunds today came to more than today's spending.
-    return (
-      <Text variant="label" tone="highlight" style={styles.strong}>
-        <AmountText
-          paise={-spent}
-          hidden={hidden}
-          variant="label"
-          tone="highlight"
-        />{' '}
-        back in refunds today
       </Text>
     );
   }
