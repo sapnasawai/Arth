@@ -6,6 +6,8 @@ import {
   spendCategoriesIn,
   type TransactionFilter,
 } from '../transactionFilters';
+import type { ListEntry } from '../transactionsByDay';
+import type { TransferListItem } from '../transfers';
 import type { CategoryId, Transaction } from '../types';
 
 let n = 0;
@@ -178,5 +180,48 @@ describe('spendCategoriesIn', () => {
   it('is empty with only income or nothing', () => {
     expect(spendCategoriesIn([salary])).toEqual([]);
     expect(spendCategoriesIn([])).toEqual([]);
+  });
+});
+
+describe('transfers (F1)', () => {
+  const atm: TransferListItem = {
+    id: 'x1',
+    kind: 'transfer',
+    fromAccountId: 'bank',
+    toAccountId: 'cash',
+    currency: 'INR',
+    amount: 2_000_00,
+    occurredAt: '2026-12-11T06:00:00Z',
+    note: null,
+    fromName: 'Test Savings',
+    toName: 'Test Cash',
+  };
+  const october: TransferListItem = {
+    ...atm,
+    id: 'x2',
+    occurredAt: '2026-10-05T06:00:00Z',
+  };
+  const entries: ListEntry[] = [atm, ...ALL];
+
+  it('show under All, and with a month', () => {
+    expect(filterTransactions(entries, NO_FILTER)).toContain(atm);
+    expect(filterTransactions(entries, f({ month: '2026-12' }))).toContain(atm);
+  });
+
+  it('never show under Spends (any category) or Income', () => {
+    expect(
+      filterTransactions(entries, f({ kind: { kind: 'income' } })),
+    ).not.toContain(atm);
+    expect(
+      filterTransactions(
+        entries,
+        f({ kind: { kind: 'spends', categoryId: null } }),
+      ),
+    ).not.toContain(atm);
+  });
+
+  it('add no spend category, but do add a filter month', () => {
+    expect(spendCategoriesIn([atm])).toEqual([]);
+    expect(filterableMonths([october], NOW)).toEqual(['2026-12', '2026-10']);
   });
 });

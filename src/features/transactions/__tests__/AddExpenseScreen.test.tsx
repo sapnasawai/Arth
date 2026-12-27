@@ -677,11 +677,21 @@ describe('AddExpenseView: income', () => {
     expect(text()).not.toContain("That isn't income");
     await press(chip('Income'));
     expect(text()).toContain(
-      "Moved your own money between accounts? That isn't income. Correct the balances in Accounts instead.",
+      "Moved your own money between accounts? That isn't income. Use Move money in Accounts instead.",
     );
     expect(text()).toContain(
       'Got money back for a purchase? Edit or delete that spend instead.',
     );
+  });
+
+  it('warns, without blocking, when a spend sounds like a card-bill payment', async () => {
+    const { type, has, saveButton } = await render(fakeRepo());
+    await type('amount-input', '5000');
+    await type('note-input', 'Test Bank card bill');
+    expect(has('card-bill-warning')).toBe(true);
+    expect(saveButton().props.disabled).toBe(false);
+    await type('note-input', 'Test Cafe');
+    expect(has('card-bill-warning')).toBe(false);
   });
 
   it('warns, without blocking, when the source sounds like a transfer', async () => {
@@ -836,5 +846,166 @@ describe('AddExpenseView: category rules and income', () => {
     });
     expect(has('manage-rules')).toBe(false);
     expect(alwaysUse()).toBeUndefined();
+  });
+});
+
+describe('AddExpenseView: choosing the date (T8)', () => {
+  // NOW is 12 Dec 2026, 14:00 IST. Synthetic only.
+  const pressable = (r: ReactTestRenderer.ReactTestRenderer, id: string) =>
+    r.root.find(
+      n =>
+        n.props.testID === id &&
+        typeof n.props.onPress === 'function' &&
+        n.props.accessibilityRole !== undefined,
+    );
+  const day = (r: ReactTestRenderer.ReactTestRenderer, label: string) =>
+    r.root.find(
+      n =>
+        n.props.accessibilityLabel === label &&
+        n.props.accessibilityRole === 'button' &&
+        typeof n.props.onPress === 'function',
+    );
+
+  it('defaults to today and stamps a new spend "now"', async () => {
+    const repo = fakeRepo();
+    const { r, type, press, saveButton } = await render(repo);
+    expect(
+      pressable(r, 'entry-date-today').props.accessibilityState.selected,
+    ).toBe(true);
+    await type('amount-input', '40');
+    await press(saveButton());
+    expect(repo.addExpense).toHaveBeenCalledWith(
+      expect.objectContaining({ occurredAt: NOW }),
+    );
+  });
+
+  it('back-dates a spend to yesterday at noon IST', async () => {
+    const repo = fakeRepo();
+    const { r, type, press, saveButton, text } = await render(repo);
+    expect(text()).toContain('Spent on');
+    await type('amount-input', '40');
+    await press(pressable(r, 'entry-date-yesterday'));
+    await press(saveButton());
+    expect(repo.addExpense).toHaveBeenCalledWith(
+      expect.objectContaining({ occurredAt: '2026-12-11T06:30:00.000Z' }),
+    );
+  });
+
+  it('dates income from the calendar, in a previous month', async () => {
+    const repo = fakeRepo();
+    const { r, type, press, chip, saveButton, text } = await render(repo);
+    await press(chip('Income'));
+    expect(text()).toContain('Received on');
+    await type('amount-input', '50000');
+    await press(chip('Salary'));
+    await press(pressable(r, 'entry-date-pick'));
+    await press(pressable(r, 'entry-date-calendar-previous'));
+    await press(day(r, 'Monday, 30 November 2026'));
+    await press(saveButton());
+    expect(repo.addIncome).toHaveBeenCalledWith({
+      amount: 50_000_00,
+      accountId: 'cash',
+      source: 'Salary',
+      occurredAt: '2026-11-30T06:30:00.000Z',
+    });
+  });
+
+  it('says so when the chosen day is no longer available, and saves nothing', async () => {
+    const repo = fakeRepo();
+    let now = NOW;
+    const { r, type, press, saveButton, has } = await render(repo, undefined, {
+      getNow: () => now,
+    });
+    await type('amount-input', '40');
+    // Pick the earliest allowed day: 1 Dec 2025.
+    await press(pressable(r, 'entry-date-pick'));
+    for (let i = 0; i < 12; i++) {
+      await press(pressable(r, 'entry-date-calendar-previous'));
+    }
+    await press(day(r, 'Monday, 1 December 2025'));
+    // The form stays open into January; December 2025 is now too far back.
+    now = '2027-01-01T06:00:00.000Z';
+    await press(saveButton());
+    expect(has('date-unavailable')).toBe(true);
+    expect(repo.addExpense).not.toHaveBeenCalled();
+
+    await press(pressable(r, 'entry-date-today'));
+    expect(has('date-unavailable')).toBe(false);
+    await press(saveButton());
+    expect(repo.addExpense).toHaveBeenCalledWith(
+      expect.objectContaining({ occurredAt: now }),
+    );
+  });
+
+  it('never offers a future day', async () => {
+    const { r, press } = await render(fakeRepo());
+    await press(pressable(r, 'entry-date-pick'));
+    expect(day(r, 'Sunday, 13 December 2026').props.disabled).toBe(true);
+    expect(day(r, 'Saturday, 12 December 2026').props.disabled).toBe(false);
+  });
+
+  describe('when editing', () => {
+    const SPEND = {
+      id: 'spend-1',
+      accountId: 'bank',
+      currency: 'INR' as const,
+      kind: 'expense' as const,
+      amount: 300_00,
+      categoryId: 'food' as const,
+      merchant: 'Test Cafe',
+      occurredAt: '2026-12-01T06:00:00Z',
+    };
+
+    it('shows the saved date', async () => {
+      const { r } = await render(fakeRepo(), SPEND);
+      const chip = pressable(r, 'entry-date-pick');
+      expect(chip.props.accessibilityState.selected).toBe(true);
+      expect(chip.props.accessibilityLabel).toBe(
+        'Tuesday, 1 December 2026. Pick another date',
+      );
+    });
+
+    it('moves a spend to another day', async () => {
+      const repo = fakeRepo();
+      const { r, press, saveButton } = await render(repo, SPEND);
+      await press(pressable(r, 'entry-date-today'));
+      await press(saveButton());
+      expect(repo.updateExpense).toHaveBeenCalledWith(
+        'spend-1',
+        expect.objectContaining({ occurredAt: NOW }),
+      );
+    });
+
+    it('keeps the saved time when the day is picked again', async () => {
+      const repo = fakeRepo();
+      const { r, press, saveButton } = await render(repo, SPEND);
+      await press(pressable(r, 'entry-date-pick'));
+      await press(day(r, 'Tuesday, 1 December 2026'));
+      await press(saveButton());
+      expect(repo.updateExpense).toHaveBeenCalledWith(
+        'spend-1',
+        expect.objectContaining({ occurredAt: SPEND.occurredAt }),
+      );
+    });
+
+    it('moves income to another day', async () => {
+      const repo = fakeRepo();
+      const salary = {
+        id: 'inc-1',
+        accountId: 'bank',
+        currency: 'INR' as const,
+        kind: 'income' as const,
+        amount: 50_000_00,
+        source: 'Test Employer',
+        occurredAt: NOW,
+      };
+      const { r, press, saveButton } = await render(repo, salary);
+      await press(pressable(r, 'entry-date-yesterday'));
+      await press(saveButton());
+      expect(repo.updateIncome).toHaveBeenCalledWith(
+        'inc-1',
+        expect.objectContaining({ occurredAt: '2026-12-11T06:30:00.000Z' }),
+      );
+    });
   });
 });

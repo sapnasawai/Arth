@@ -62,7 +62,12 @@ export function CaptureCard({
   // under the user's finger; the caption below follows the current rules.
   const [categoryId, setCategoryId] = useState(ruleCategory ?? defaultCategory);
   const alwaysUse = useAlwaysUse(capture.payee ?? '', categoryId, rules);
-  const [accountId, setAccountId] = useState(defaultAccountId);
+  const [chosenAccountId, setAccountId] = useState(defaultAccountId);
+  // Falls back to the default when the chosen account isn't in the list, e.g.
+  // the card appeared before the first account existed and the list reloaded.
+  const accountId = accounts.some(a => a.id === chosenAccountId)
+    ? chosenAccountId
+    : defaultAccountId;
   const amountLabel = formatInr(capture.amount, {
     showPaise: capture.amount % 100 !== 0,
   });

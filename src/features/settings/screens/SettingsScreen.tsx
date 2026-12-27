@@ -29,6 +29,7 @@ import {
   onCapturesChanged,
 } from '../../capture/captureService';
 import { useCaptureAccess } from '../../capture/hooks/useCaptureAccess';
+import { useOnboarding } from '../../onboarding/OnboardingProvider';
 import { APP_BUILD, APP_NAME, APP_VERSION } from '../appInfo';
 import { usePreferences } from '../hooks/usePreferences';
 
@@ -303,6 +304,7 @@ export function SettingsScreen({ navigation }: MainTabScreenProps<'Settings'>) {
   const [pending, setPending] = useState(0);
   const [lockEnabled, setLockEnabled] = useState(false);
   const { preferences, setTheme, setHideAmounts, reload } = usePreferences();
+  const { recheck: recheckFirstRun } = useOnboarding();
   useFocusEffect(
     useCallback(() => {
       appLock
@@ -355,6 +357,8 @@ export function SettingsScreen({ navigation }: MainTabScreenProps<'Settings'>) {
           // Preferences were deleted too: go back to the defaults on screen.
           reload();
           navigation.navigate('Home');
+          // No accounts left: the app goes back to first-run onboarding.
+          recheckFirstRun();
         })
       }
       lockEnabled={lockEnabled}

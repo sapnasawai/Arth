@@ -11,6 +11,7 @@ import {
   monthAbbr,
   recentMonthKeys,
 } from '../../../core/dates';
+import { looksLikeCardBillPayment } from '../../../core/transfers';
 import { formatPaiseForInput, parseRupeesInput } from '../../../core/money';
 import type { Account, MonthKey, RecurringBill } from '../../../core/types';
 import type { BillRepository } from '../../../data/repositories/billRepository';
@@ -40,6 +41,8 @@ interface MarkBillPaidViewProps {
   billId: string;
   onDone: () => void;
   getNow?: () => string;
+  /** For a bill that looks like a card bill: record it as a transfer instead (F1). */
+  onRecordAsTransfer?: () => void;
 }
 
 type Loaded = {
@@ -61,6 +64,7 @@ export function MarkBillPaidView({
   billId,
   onDone,
   getNow = systemNow,
+  onRecordAsTransfer,
 }: MarkBillPaidViewProps) {
   const { colors, spacing } = useAppTheme();
   const keyboardHeight = useKeyboardHeight();
@@ -143,6 +147,25 @@ export function MarkBillPaidView({
           {bill.name}
         </Text>
         <Text tone="textMuted">Expected {inr(bill.amount)} a month.</Text>
+        {looksLikeCardBillPayment(bill.name) ? (
+          <View style={{ gap: spacing.sm }} testID="card-bill-warning">
+            <Text variant="caption" tone="warning">
+              This looks like a credit card bill. What you bought on the card
+              already counts as spending, so recording the payment as a spend
+              counts it twice. Record it as a card payment (a transfer) instead.
+              That doesn't mark this bill paid, so you may want to delete this
+              bill.
+            </Text>
+            {onRecordAsTransfer ? (
+              <Button
+                label="Record as card payment (transfer)"
+                variant="secondary"
+                onPress={onRecordAsTransfer}
+                testID="record-as-transfer"
+              />
+            ) : null}
+          </View>
+        ) : null}
         {months.length > 1 ? (
           <View
             accessibilityRole="radiogroup"
@@ -290,6 +313,9 @@ export function MarkBillPaidScreen({
       repository={billRepository}
       billId={route.params.billId}
       onDone={() => navigation.goBack()}
+      onRecordAsTransfer={() =>
+        navigation.replace('Transfer', { payCard: true })
+      }
     />
   );
 }

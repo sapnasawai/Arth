@@ -72,6 +72,22 @@ describe('DashboardView', () => {
     await ReactTestRenderer.act(async () => renderer.unmount());
   });
 
+  it('shows card credit, not a due, when the only card is overpaid', async () => {
+    const data = buildMockDashboardData(NOW);
+    const overpaid: DashboardRepository = {
+      getDashboardData: async () => ({
+        ...data,
+        accounts: data.accounts.map(a =>
+          a.kind === 'credit_card' ? { ...a, balance: -750_00 } : a,
+        ),
+      }),
+    };
+    const { renderer } = await renderDashboard(overpaid);
+    expect(allText(renderer)).toContain('Card credit');
+    expect(allText(renderer)).not.toContain('Card due');
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+
   it('masks every amount when "Hide amounts" is on', async () => {
     const { renderer } = await renderDashboard(resolved);
     await ReactTestRenderer.act(async () => {
@@ -139,6 +155,31 @@ describe('DashboardView', () => {
         ?.props.onPress();
     });
     expect(onSeeAll).toHaveBeenCalledTimes(1);
+    await ReactTestRenderer.act(async () => renderer.unmount());
+  });
+
+  it('"Pay card bill" from the card-due figure', async () => {
+    const onPayCardBill = jest.fn();
+    let renderer!: ReactTestRenderer.ReactTestRenderer;
+    await ReactTestRenderer.act(async () => {
+      renderer = ReactTestRenderer.create(
+        <ThemeProvider scheme="light">
+          <DashboardView
+            repository={resolved}
+            getNow={getNow}
+            onSeeAllTransactions={jest.fn()}
+            onPayCardBill={onPayCardBill}
+          />
+        </ThemeProvider>,
+      );
+    });
+    const pay = byTestId(renderer, 'pay-card-bill');
+    expect(pay.props.accessibilityLabel).toMatch(
+      /^Card due ₹.+\. Pay card bill$/,
+    );
+    expect(allText(renderer)).toContain(' · Pay ›');
+    await ReactTestRenderer.act(async () => pay.props.onPress());
+    expect(onPayCardBill).toHaveBeenCalledTimes(1);
     await ReactTestRenderer.act(async () => renderer.unmount());
   });
 

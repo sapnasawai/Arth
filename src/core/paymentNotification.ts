@@ -83,8 +83,9 @@ const NOT_A_SPEND =
 // purpose. The native layer also drops chat notifications (ADR 0006).
 const FIRST_PERSON = /\b(I|I've|I'm|I'll|we|We)\b/;
 // Money moving between the user's own accounts or paying a card bill is not a
-// new spend; recording it as one double-counts (FINANCIAL_DOMAIN.md F1). Until a
-// `transfer` kind exists, such notifications are dropped, never captured.
+// new spend; recording it as one double-counts (FINANCIAL_DOMAIN.md F1). Such
+// notifications are dropped, never captured; the user logs them with "Move
+// money" (captures only ever become spends).
 const LIKELY_TRANSFER =
   /\b(credit ?card|card bill|card payment|self|own account|your account|a\/c|acct|wallet|add(ed)? money|top-?up|recharge of wallet|atm|withdraw(n|al)?)\b/i;
 // Plain, Western (1,000,000) or Indian (1,00,000) grouping, optional 1–2 decimals.

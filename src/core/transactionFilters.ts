@@ -1,4 +1,5 @@
 import { monthKeyOf } from './dates';
+import type { ListEntry } from './transactionsByDay';
 import {
   CATEGORY_IDS,
   type CategoryId,
@@ -31,7 +32,14 @@ export function isFiltered(filter: TransactionFilter): boolean {
   return filter.kind.kind !== 'all' || filter.month !== null;
 }
 
-function matchesKind(tx: Transaction, kind: KindFilter): boolean {
+function isSpend(
+  tx: ListEntry,
+): tx is Extract<Transaction, { kind: 'expense' | 'refund' }> {
+  return tx.kind === 'expense' || tx.kind === 'refund';
+}
+
+/** Transfers show only under "All": they are neither spends nor income (F1). */
+function matchesKind(tx: ListEntry, kind: KindFilter): boolean {
   switch (kind.kind) {
     case 'all':
       return true;
@@ -39,17 +47,17 @@ function matchesKind(tx: Transaction, kind: KindFilter): boolean {
       return tx.kind === 'income';
     case 'spends':
       return (
-        tx.kind !== 'income' &&
+        isSpend(tx) &&
         (kind.categoryId === null || tx.categoryId === kind.categoryId)
       );
   }
 }
 
-/** Keeps the transactions matching every part of the filter, in their order. */
-export function filterTransactions(
-  transactions: readonly Transaction[],
+/** Keeps the entries matching every part of the filter, in their order. */
+export function filterTransactions<T extends ListEntry>(
+  transactions: readonly T[],
   filter: TransactionFilter,
-): Transaction[] {
+): T[] {
   return transactions.filter(
     tx =>
       matchesKind(tx, filter.kind) &&
@@ -63,7 +71,7 @@ export function filterTransactions(
  * one transaction, newest first. Future-dated transactions don't add months.
  */
 export function filterableMonths(
-  transactions: readonly Transaction[],
+  transactions: readonly Pick<ListEntry, 'occurredAt'>[],
   nowIso: string,
 ): MonthKey[] {
   const current = monthKeyOf(nowIso);
@@ -80,11 +88,11 @@ export function filterableMonths(
 
 /** Categories that appear on at least one spend or refund, in the app's usual order. */
 export function spendCategoriesIn(
-  transactions: readonly Transaction[],
+  transactions: readonly ListEntry[],
 ): CategoryId[] {
   const used = new Set<CategoryId>();
   for (const tx of transactions) {
-    if (tx.kind !== 'income') {
+    if (isSpend(tx)) {
       used.add(tx.categoryId);
     }
   }

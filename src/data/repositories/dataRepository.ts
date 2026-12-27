@@ -1,9 +1,10 @@
 import { transactionsToCsv } from '../../core/exportCsv';
 import type { SqlDatabase } from '../db/SqlDatabase';
 import { rowToAccount, rowToTransaction } from './rows';
+import { readTransferListItems } from './transferRepository';
 
 export interface DataRepository {
-  /** Every transaction as CSV text, for the user to share or save. */
+  /** Every transaction and transfer as CSV text, for the user to share or save. */
   exportTransactionsCsv(
     categoryName: Parameters<typeof transactionsToCsv>[2],
   ): Promise<string>;
@@ -19,6 +20,7 @@ const DELETE_ORDER = [
   'bill_payments',
   'captured_spends',
   'transactions',
+  'transfers',
   'category_budgets',
   'recurring_bills',
   'accounts',
@@ -31,14 +33,16 @@ export function createDataRepository(
   return {
     async exportTransactionsCsv(categoryName) {
       const db = await getDb();
-      const [transactions, accounts] = await Promise.all([
+      const [transactions, accounts, transfers] = await Promise.all([
         db.execute('SELECT * FROM transactions ORDER BY occurred_at'),
         db.execute('SELECT * FROM accounts'),
+        readTransferListItems(db, 'ASC'),
       ]);
       return transactionsToCsv(
         transactions.rows.map(rowToTransaction),
         accounts.rows.map(rowToAccount),
         categoryName,
+        transfers,
       );
     },
 

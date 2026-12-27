@@ -1,24 +1,33 @@
 import { dayKeyOf } from './dates';
 import { sumPaise } from './money';
+import type { TransferListItem } from './transfers';
 import type { Paise, Transaction } from './types';
 
-export interface DayGroup {
+/**
+ * Anything the Transactions list shows. Transfers are listed for the record
+ * but count as neither spent nor received (F1).
+ */
+export type ListEntry = Transaction | TransferListItem;
+
+export interface DayGroup<T extends ListEntry = Transaction> {
   /** IST calendar day, `YYYY-MM-DD`. */
   dayKey: string;
-  /** Net spending that day: expenses minus refunds (never income). */
+  /** Net spending that day: expenses minus refunds (never income or transfers). */
   spent: Paise;
   /** Income received that day. */
   received: Paise;
   /** Newest first. */
-  transactions: Transaction[];
+  transactions: T[];
 }
 
-/** Groups transactions by IST day, newest day first, newest transaction first. */
-export function groupByDay(transactions: readonly Transaction[]): DayGroup[] {
+/** Groups entries by IST day, newest day first, newest entry first. */
+export function groupByDay<T extends ListEntry>(
+  transactions: readonly T[],
+): DayGroup<T>[] {
   const sorted = [...transactions].sort(
     (a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt),
   );
-  const groups = new Map<string, Transaction[]>();
+  const groups = new Map<string, T[]>();
   for (const tx of sorted) {
     const key = dayKeyOf(tx.occurredAt);
     const list = groups.get(key);
@@ -40,18 +49,28 @@ export function groupByDay(transactions: readonly Transaction[]): DayGroup[] {
   }));
 }
 
-/** Case-insensitive match on what the user sees as the transaction's name. */
-export function searchTransactions(
-  transactions: readonly Transaction[],
+function searchableText(entry: ListEntry): string {
+  switch (entry.kind) {
+    case 'income':
+      return entry.source;
+    case 'transfer':
+      // What the row shows: "Savings → Cash", plus the note.
+      return [entry.fromName, entry.toName, entry.note ?? ''].join('\n');
+    default:
+      return entry.merchant;
+  }
+}
+
+/** Case-insensitive match on what the user sees as the entry's name. */
+export function searchTransactions<T extends ListEntry>(
+  transactions: readonly T[],
   query: string,
-): Transaction[] {
+): T[] {
   const needle = query.trim().toLowerCase();
   if (needle === '') {
     return [...transactions];
   }
   return transactions.filter(tx =>
-    (tx.kind === 'income' ? tx.source : tx.merchant)
-      .toLowerCase()
-      .includes(needle),
+    searchableText(tx).toLowerCase().includes(needle),
   );
 }

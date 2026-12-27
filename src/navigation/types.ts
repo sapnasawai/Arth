@@ -35,6 +35,17 @@ export type RootStackParamList = {
   /** `hidden` carries Home's "Hide amounts" choice. */
   MonthlySummary: { hidden?: boolean } | undefined;
   CategoryRules: undefined;
+  /**
+   * Move money between own accounts. `transferId`: edit that transfer.
+   * `payCard`: "Pay card bill", preselecting the card that owes the most.
+   */
+  Transfer: { transferId?: string; payCard?: boolean } | undefined;
+  // First-run onboarding (shown instead of MainTabs; see features/onboarding).
+  OnboardingWelcome: undefined;
+  OnboardingAccount: undefined;
+  OnboardingBudget: undefined;
+  /** Android only: introduces automatic capture. */
+  OnboardingCapture: undefined;
 };
 
 export type RootStackScreenProps<T extends keyof RootStackParamList> =

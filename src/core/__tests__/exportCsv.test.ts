@@ -1,4 +1,5 @@
 import { csvCell, transactionsToCsv } from '../exportCsv';
+import type { TransferListItem } from '../transfers';
 import type { Account, Transaction } from '../types';
 
 // Synthetic data only.
@@ -76,5 +77,51 @@ describe('transactionsToCsv', () => {
     expect(transactionsToCsv([], [], label as never)).toBe(
       'Date (IST),Type,Amount (INR),Category,Description,Account\r\n',
     );
+  });
+});
+
+describe('transactionsToCsv with transfers', () => {
+  const card = (iso: string, amount: number, note: string | null) =>
+    ({
+      id: iso,
+      kind: 'transfer',
+      fromAccountId: 'bank',
+      toAccountId: 'card',
+      currency: 'INR',
+      amount,
+      occurredAt: iso,
+      note,
+      fromName: 'Test Savings ••0000',
+      toName: 'Test Card',
+    } satisfies TransferListItem);
+
+  it('interleaves transfers by date with type "transfer" and From → To', () => {
+    const spend: Transaction = {
+      id: 's',
+      accountId: 'bank',
+      currency: 'INR',
+      kind: 'expense',
+      amount: 20_00,
+      categoryId: 'food',
+      merchant: 'Test Chai',
+      occurredAt: '2026-12-10T06:00:00Z',
+    };
+    const csv = transactionsToCsv([spend], ACCOUNTS, label as never, [
+      card('2026-12-11T19:00:00Z', 12_000_05, 'Card bill'), // 00:30 IST 12 Dec
+      card('2026-12-01T06:00:00Z', 1, null),
+    ]);
+    expect(csv.trimEnd().split('\r\n')).toEqual([
+      'Date (IST),Type,Amount (INR),Category,Description,Account',
+      '2026-12-01,transfer,0.01,,,Test Savings ••0000 → Test Card',
+      '2026-12-10,expense,20.00,Food & dining,Test Chai,Test Savings ••0000',
+      '2026-12-12,transfer,12000.05,,Card bill,Test Savings ••0000 → Test Card',
+    ]);
+  });
+
+  it('guards a transfer note against CSV injection', () => {
+    const csv = transactionsToCsv([], [], label as never, [
+      card('2026-12-01T06:00:00Z', 100, '=HYPERLINK("x")'),
+    ]);
+    expect(csv).toContain(',"\'=HYPERLINK(""x"")",');
   });
 });

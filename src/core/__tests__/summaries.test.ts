@@ -60,11 +60,30 @@ describe('summariseBalances', () => {
     expect(summariseBalances(accounts)).toEqual({
       available: 1_02_500_00,
       creditCardDue: 15_000_00,
+      creditCardCredit: 0,
     });
   });
 
   it('returns zeros for no accounts', () => {
-    expect(summariseBalances([])).toEqual({ available: 0, creditCardDue: 0 });
+    expect(summariseBalances([])).toEqual({
+      available: 0,
+      creditCardDue: 0,
+      creditCardCredit: 0,
+    });
+  });
+
+  it('never lets a card in credit hide what another card owes', () => {
+    const accounts = [
+      account('a', 'credit_card', 2_000_00),
+      account('b', 'credit_card', -3_000_00), // overpaid: ₹3,000 credit
+      account('c', 'credit_card', 0),
+      account('d', 'bank', 10_000_00),
+    ];
+    expect(summariseBalances(accounts)).toEqual({
+      available: 10_000_00,
+      creditCardDue: 2_000_00,
+      creditCardCredit: 3_000_00,
+    });
   });
 });
 
