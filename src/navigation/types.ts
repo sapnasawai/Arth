@@ -21,6 +21,9 @@ export type RootStackParamList = {
   MainTabs: NavigatorScreenParams<MainTabParamList>;
   AddExpense: undefined;
   EditExpense: { transactionId: string };
+  Accounts: undefined;
+  /** No accountId: a new account. */
+  EditAccount: { accountId?: string };
   /** No category: the overall monthly budget. */
   EditBudget: { categoryId?: CategoryId };
   Bills: undefined;
