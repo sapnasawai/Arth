@@ -2,7 +2,7 @@
 
 > How money works in Arth **as implemented**, with the file that implements each rule. If the code and this file disagree, the code is the truth and this file is a bug. Update both in the same PR.
 >
-> Last checked against the code: 2026-12-27 (income entry and transaction filters; categorisation §3a)
+> Last checked against the code: 2026-12-27 (income entry and transaction filters; categorisation §3a; choosing the date §2a)
 
 ## 1. Money
 
@@ -18,6 +18,21 @@
 - Instants are stored as UTC ISO-8601 strings (`occurredAt`).
 - Days and months are **calendar days and months in Asia/Kolkata** (`src/core/dates.ts`). IST is UTC+05:30, so a spend at 00:30 IST on 1 April is stored as `2026-03-31T19:00:00Z` but belongs to **April**. Month-boundary tests are in `src/core/__tests__/dates.test.ts`.
 - Functions take `now` as an argument instead of reading the clock, so they're testable.
+
+## 2a. Choosing the date of a spend or income
+
+Added 2026-12-27 (T8). People log salary or a forgotten spend days later, so the Add and Edit forms have a date field (`DateField` + `MonthCalendar` in `src/ui`, rules in `src/core/dates.ts`).
+
+- **What can be chosen:** any IST calendar day from the **1st of the month 12 months back** up to **today**. On 27 Dec 2026 that is 1 Dec 2025 – 27 Dec 2026 (`earliestEntryDate`, `BACKDATE_LIMIT_MONTHS`). Whole months keep the calendar simple and are enough to catch up on a forgotten month; the limit stops a mistyped year from hiding an entry. **No future dates.**
+- **Default:** today for a new entry; the saved day when editing. One tap for **Today** or **Yesterday**; **Pick a date** opens a month calendar (future days and days before the limit are disabled; each day is read out like "Tuesday, 15 December 2026").
+- **The stored time** (`occurredAtForEntryDate`):
+  - **Today:** the moment of saving, as before.
+  - **A past day:** **12:00 noon IST** that day (`06:30Z`). The real time is unknown; noon is 5½+ hours from either midnight, so it can never slip into a neighbouring day or month, and it reads as a placeholder rather than an invented time.
+  - **Editing without changing the day** keeps the saved instant, time and all.
+- **Repository check** (`transactionRepository`, `entryOccurredAtProblem`): a new or changed `occurredAt` must be a valid instant, **no more than 5 minutes ahead** of now (clock-skew allowance, matching capture ingest) and **on or after the earliest day**. An edit that keeps the saved date is not re-checked, so an entry older than the limit can still have its amount or note corrected. `occurredAt` is optional on add and defaults to now.
+- **Effects:** the date decides which IST day group (Transactions), month (spent this month, budgets, safe-to-spend, summary, analytics) and trend bar an entry counts in. A spend back-dated into **last month** leaves this month's spent and safe-to-spend alone; one back-dated **within this month** counts in this month's spent like any other. **Balances don't depend on the date**: changing only the date moves no money.
+- **Bills:** moving a spend that paid a bill into another month unlinks it, so that month's bill is committed again (F2). **"Mark paid" with a new spend still dates the spend now**, even when it pays last month's bill late: the money moved today, so it counts in this month's spent, while the bill payment row records which month it settled (O6). The user can re-date that spend afterwards; moving it into last month unlinks it from last month's bill (its month changed), which is a known rough edge, not a silent miscount — the bill then shows unpaid again.
+- **Captured spends** are unaffected: they still take the payment time, capped at the moment of confirming.
 
 ## 3. Records
 
@@ -35,7 +50,7 @@
 - **Mis-logging hints:** the form always says that moving your own money between accounts isn't income (F1) and that money back for a purchase should be handled on the spend (F5). A source containing words like transfer, self, ATM, top-up or own account gets a soft warning, not a block (`incomeSourceHint`).
 - **Amount** follows the same rules as a spend: more than ₹0, at most ₹1 crore, at most 2 decimals (`parseRupeesInput`).
 - **It raises the balance** of the bank, cash or wallet account it was received in. **It can't go into a credit card**: a card's balance is an amount owed, and paying a card bill is a transfer (F1), not income. The repository rejects a card; the form only offers other accounts and, when the last-used account isn't valid, picks the first valid one.
-- Editing keeps the original date, as for spends. An income can't be turned into a spend (delete it and add the other kind).
+- Its date can be chosen when adding or editing, as for spends (§2a). An income can't be turned into a spend (delete it and add the other kind).
 - It never counts toward spent, budgets, the daily allowance or insights.
 
 **Recurring bills** have an amount and a due day (1–31).
