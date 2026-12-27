@@ -8,17 +8,28 @@ interface ChipProps {
   onPress: () => void;
   /** Optional colour dot, e.g. a category colour. */
   dotColor?: string;
+  /** Spoken instead of `label` when the visible text is abbreviated. */
+  accessibilityLabel?: string;
+  testID?: string;
 }
 
 /** A selectable pill. Screen readers announce it as a radio option in a group. */
-export function Chip({ label, selected, onPress, dotColor }: ChipProps) {
+export function Chip({
+  label,
+  selected,
+  onPress,
+  dotColor,
+  accessibilityLabel,
+  testID,
+}: ChipProps) {
   const { colors, radii, spacing } = useAppTheme();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="radio"
       accessibilityState={{ selected, checked: selected }}
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel ?? label}
+      testID={testID}
       hitSlop={4}
       style={[
         styles.chip,
