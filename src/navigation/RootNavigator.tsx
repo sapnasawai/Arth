@@ -11,6 +11,13 @@ import {
   AddExpenseScreen,
   EditExpenseScreen,
 } from '../features/transactions/screens/AddExpenseScreen';
+import { MonthlySummaryScreen } from '../features/insights/screens/MonthlySummaryScreen';
+import { AccountsScreen } from '../features/accounts/screens/AccountsScreen';
+import { EditAccountScreen } from '../features/accounts/screens/EditAccountScreen';
+import { BillsScreen } from '../features/bills/screens/BillsScreen';
+import { EditBillScreen } from '../features/bills/screens/EditBillScreen';
+import { MarkBillPaidScreen } from '../features/bills/screens/MarkBillPaidScreen';
+import { EditBudgetScreen } from '../features/budgets/screens/EditBudgetScreen';
 import { CaptureSetupScreen } from '../features/capture/screens/CaptureSetupScreen';
 import { ReviewCapturesScreen } from '../features/capture/screens/ReviewCapturesScreen';
 import { MainTabs } from './MainTabs';
@@ -58,6 +65,41 @@ export function RootNavigator() {
           name="EditExpense"
           component={EditExpenseScreen}
           options={{ presentation: 'modal', title: 'Edit spend' }}
+        />
+        <Stack.Screen
+          name="MonthlySummary"
+          component={MonthlySummaryScreen}
+          options={{ title: 'Monthly summary' }}
+        />
+        <Stack.Screen
+          name="Accounts"
+          component={AccountsScreen}
+          options={{ title: 'Accounts' }}
+        />
+        <Stack.Screen
+          name="EditAccount"
+          component={EditAccountScreen}
+          options={{ presentation: 'modal', title: 'Account' }}
+        />
+        <Stack.Screen
+          name="EditBudget"
+          component={EditBudgetScreen}
+          options={{ presentation: 'modal', title: 'Budget' }}
+        />
+        <Stack.Screen
+          name="Bills"
+          component={BillsScreen}
+          options={{ title: 'Bills' }}
+        />
+        <Stack.Screen
+          name="EditBill"
+          component={EditBillScreen}
+          options={{ presentation: 'modal', title: 'Bill' }}
+        />
+        <Stack.Screen
+          name="MarkBillPaid"
+          component={MarkBillPaidScreen}
+          options={{ presentation: 'modal', title: 'Mark paid' }}
         />
         <Stack.Screen
           name="CaptureSetup"

@@ -18,6 +18,7 @@ import { DailyAllowanceCard } from '../components/DailyAllowanceCard';
 import { IncomeExpenseCard } from '../components/IncomeExpenseCard';
 import { MonthlyOverviewCard } from '../components/MonthlyOverviewCard';
 import { RecentTransactionsCard } from '../components/RecentTransactionsCard';
+import { InsightsCard } from '../../insights/components/InsightsCard';
 import { useDashboard } from '../hooks/useDashboard';
 
 // Created once at module level so the hook's dependencies stay stable.
@@ -35,6 +36,9 @@ interface DashboardViewProps {
   repository: DashboardRepository;
   getNow?: () => string;
   onSeeAllTransactions: () => void;
+  onOpenSummary?: (hidden: boolean) => void;
+  onOpenAccounts?: () => void;
+  onSetBudget?: () => void;
   /** Bump to re-read data quietly (e.g. after returning from Add spend). */
   refreshKey?: number;
   /** Captured payments waiting for review (ADR 0006); 0 hides the prompt. */
@@ -47,6 +51,9 @@ export function DashboardView({
   repository,
   getNow,
   onSeeAllTransactions,
+  onOpenSummary = () => {},
+  onOpenAccounts,
+  onSetBudget = () => {},
   refreshKey = 0,
   pendingCaptures = 0,
   onReviewCaptures,
@@ -127,14 +134,23 @@ export function DashboardView({
         balances={model.balances}
         accountCount={model.accountCount}
         hidden={hidden}
+        onOpenAccounts={onOpenAccounts}
       />
       <DailyAllowanceCard
         allowance={model.allowance}
         budgetUsedFraction={model.budgetUsedFraction}
         upcomingBillsTotal={model.upcomingBillsTotal}
+        overdueBills={model.overdueBills}
         hidden={hidden}
+        hasBudget={model.monthlyBudget > 0}
+        onSetBudget={onSetBudget}
       />
       <IncomeExpenseCard totals={model.thisMonth} hidden={hidden} />
+      <InsightsCard
+        insights={model.insights}
+        hidden={hidden}
+        onOpenSummary={() => onOpenSummary(hidden)}
+      />
       <CategoryBreakdownCard categories={model.topCategories} hidden={hidden} />
       <MonthlyOverviewCard months={model.monthly} hidden={hidden} />
       <RecentTransactionsCard
@@ -181,6 +197,11 @@ export function DashboardScreen({ navigation }: MainTabScreenProps<'Home'>) {
     <DashboardView
       repository={localRepository}
       onSeeAllTransactions={() => navigation.navigate('Transactions')}
+      onOpenSummary={hidden =>
+        navigation.navigate('MonthlySummary', { hidden })
+      }
+      onOpenAccounts={() => navigation.navigate('Accounts')}
+      onSetBudget={() => navigation.navigate('Budgets')}
       refreshKey={refreshKey}
       pendingCaptures={pendingCaptures}
       onReviewCaptures={() => navigation.navigate('ReviewCaptures')}

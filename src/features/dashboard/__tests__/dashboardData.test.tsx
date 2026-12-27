@@ -77,7 +77,7 @@ describe('buildDashboardModel', () => {
     ],
     monthlyBudget: 40_000_00,
     recurringBills: [
-      // Due day 5 has passed by the 12th; day 20 is still upcoming.
+      // Day 5's bill was marked paid; day 20's is still to come.
       {
         id: 'b1',
         name: 'Past bill',
@@ -93,7 +93,22 @@ describe('buildDashboardModel', () => {
         categoryId: 'bills',
       },
     ],
+    billPayments: [
+      {
+        billId: 'b1',
+        month: '2026-12',
+        transactionId: 'paid-b1',
+        expected: 1_000_00,
+        actual: 1_000_00,
+      },
+    ],
   };
+
+  it('keeps an unpaid bill committed after its due day, and counts it overdue (F2)', () => {
+    const model = buildDashboardModel({ ...data, billPayments: [] }, NOW);
+    expect(model.upcomingBillsTotal).toBe(3_000_00);
+    expect(model.overdueBills).toBe(1);
+  });
 
   it('derives every dashboard number from the raw data', () => {
     const model = buildDashboardModel(data, NOW);
