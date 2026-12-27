@@ -49,5 +49,6 @@ ADRs written before these two sections were added cover risks and references ins
 | [0004](0004-encrypted-local-storage.md) | Encrypted on-device storage with op-sqlite (SQLCipher) | Accepted |
 | [0005](0005-automatic-capture-without-bank-links.md) | Capturing spends automatically, without bank links | Proposed |
 | [0006](0006-android-notification-capture.md) | Android notification capture: design | Accepted |
+| [0008](0008-react-native-svg.md) | react-native-svg for icons and the pocket arc | Proposed |
 
 The earlier proposals in `TECHNICAL_ARCHITECTURE.md` (D1–D11) become ADRs when each one is acted on.
