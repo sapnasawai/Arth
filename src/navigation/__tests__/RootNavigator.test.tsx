@@ -50,7 +50,7 @@ test('shows the four main tabs and starts on the Home dashboard', async () => {
   );
 });
 
-test('"+ Add" in the header opens the Add spend screen', async () => {
+test('the raised Add button in the tab bar opens the Add spend screen', async () => {
   const { root } = await renderApp();
   await waitForTestId(root, 'dashboard-ready');
 
@@ -84,4 +84,27 @@ test('pressing a tab shows that tab', async () => {
 
   // The real Transactions screen, loaded from the (test) database.
   await waitForTestId(root, 'transactions-ready');
+});
+
+test('the tab bar exposes tabs, their selected state and the Add button to screen readers', async () => {
+  const { root } = await renderApp();
+
+  const home = findPressable(root, 'tab-Home');
+  expect(home.props.accessibilityRole).toBe('tab');
+  expect(home.props.accessibilityLabel).toBe('Home, tab, 1 of 4');
+  expect(home.props.accessibilityState).toEqual({ selected: true });
+  expect(findPressable(root, 'tab-Settings').props.accessibilityState).toEqual({
+    selected: false,
+  });
+
+  const add = findPressable(root, 'add-spend');
+  expect(add.props.accessibilityRole).toBe('button');
+  expect(add.props.accessibilityLabel).toBe('Add spend or income');
+
+  await ReactTestRenderer.act(async () => {
+    findPressable(root, 'tab-Settings').props.onPress();
+  });
+  expect(findPressable(root, 'tab-Settings').props.accessibilityState).toEqual({
+    selected: true,
+  });
 });
