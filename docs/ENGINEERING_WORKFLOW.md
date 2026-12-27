@@ -55,7 +55,7 @@ Risk is decided by **which files a PR changes**, never by an AI's judgement (`sc
 | **High** | `src/core`, `src/data` (storage, migrations, keychain), app lock, native capture bridge, `android/`, `ios/`, `package*.json`, configs, `.github/`, `.claude/`, `scripts/`, `CLAUDE.md`, ADRs, security/financial/architecture docs, anything named "migration" | Risk gate fails until **the owner** reviews it and adds the `owner-approved` label. The owner merges. |
 | **Low** | UI screens and components, wording, tests, other docs | If labelled `auto-merge` and not a draft, the workflow turns on GitHub auto-merge. GitHub merges only once every required check passes. |
 
-- The gate runs from `pull_request_target`, so it is always the version on `main`. A PR can't weaken its own gate, and the gate never runs the PR's code.
+- The gate runs on `pull_request` and classifies with the copy of `scripts/riskPaths.js` from the **base commit** (main), never the PR's. A PR that edits the gate touches `.github/`, which counts as high risk. We first used `pull_request_target`, but GitHub blocks that event on public repositories by default (2026-12-27). Remaining limit: a PR could rewrite the workflow's steps. That shows in the diff, and only the owner can push same-repo branches.
 - Claude may add the `auto-merge` label. Claude never adds `owner-approved` and never runs a merge. The guard hook blocks both.
 - An empty file list counts as high risk (fails closed).
 
