@@ -25,7 +25,7 @@ function fakeRepo(initial: FirstRunFacts) {
   return { repo, set: (next: FirstRunFacts) => (facts = next) };
 }
 
-async function mount(repository: OnboardingRepository) {
+async function mount(repository: OnboardingRepository, timeoutMs?: number) {
   let latest!: OnboardingContextValue;
   function Probe() {
     latest = useOnboarding();
@@ -34,7 +34,7 @@ async function mount(repository: OnboardingRepository) {
   let r!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
     r = ReactTestRenderer.create(
-      <OnboardingProvider repository={repository}>
+      <OnboardingProvider repository={repository} timeoutMs={timeoutMs}>
         <Probe />
       </OnboardingProvider>,
     );
@@ -99,5 +99,29 @@ describe('OnboardingProvider', () => {
     set({ accountCount: 0, onboardingDone: false }); // "Delete all data"
     await ReactTestRenderer.act(() => current().recheck());
     expect(current().status).toBe('onboarding');
+  });
+
+  it('opens the main app if the start-up read hangs, ignoring a late answer', async () => {
+    let answer!: (facts: FirstRunFacts) => void;
+    const { current } = await mount(
+      {
+        getFirstRunFacts: jest.fn(
+          () => new Promise<FirstRunFacts>(resolve => (answer = resolve)),
+        ),
+        markOnboardingDone: jest.fn(),
+      },
+      20,
+    );
+    expect(current().status).toBe('checking');
+    await ReactTestRenderer.act(
+      () => new Promise<void>(resolve => setTimeout(resolve, 40)),
+    );
+    expect(current().status).toBe('main');
+
+    // The database finally answers "fresh install": don't yank the screen.
+    await ReactTestRenderer.act(async () =>
+      answer({ accountCount: 0, onboardingDone: false }),
+    );
+    expect(current().status).toBe('main');
   });
 });

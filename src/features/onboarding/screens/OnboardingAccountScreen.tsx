@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import type { AccountRepository } from '../../../data/repositories/accountRepository';
 import type { RootStackScreenProps } from '../../../navigation/types';
 import { Button, Screen, Text, useAppTheme } from '../../../ui';
@@ -21,16 +21,48 @@ export function OnboardingAccountView({
   onContinue,
 }: OnboardingAccountViewProps) {
   const { colors, spacing } = useAppTheme();
-  const [added, setAdded] = useState(0);
-  // Back from the budget step returns here: show what was done rather than a
-  // blank form, so it isn't easy to add the same account twice by accident.
-  const [adding, setAdding] = useState(true);
+  // How many accounts exist, read from storage, so that coming back to this
+  // step any way at all (Back, Android back to Welcome and "Get started"
+  // again, a relock) shows what was done instead of a blank form that would
+  // invite adding the same account twice. `undefined` while reading.
+  const [count, setCount] = useState<number | undefined>(undefined);
+  const [adding, setAdding] = useState(false);
+
+  useEffect(() => {
+    let current = true;
+    repository
+      .listAccounts()
+      .then(list => {
+        if (current) {
+          setCount(list.length);
+          setAdding(list.length === 0);
+        }
+      })
+      .catch(() => {
+        // Can't tell: offer the form; the repository still validates.
+        if (current) {
+          setCount(0);
+          setAdding(true);
+        }
+      });
+    return () => {
+      current = false;
+    };
+  }, [repository]);
+
+  if (count === undefined) {
+    return (
+      <View style={[styles.center, { backgroundColor: colors.background }]}>
+        <ActivityIndicator color={colors.accent} />
+      </View>
+    );
+  }
 
   if (!adding) {
     return (
       <Screen testID="onboarding-account-added">
         <Text variant="title" accessibilityRole="header">
-          {added === 1 ? 'Account added' : `${added} accounts added`}
+          {count === 1 ? 'Account added' : `${count} accounts added`}
         </Text>
         <Text tone="textMuted">
           You can add more, rename them or correct a balance any time in
@@ -66,7 +98,7 @@ export function OnboardingAccountView({
         }}
       >
         <Text variant="heading" accessibilityRole="header">
-          {added === 0 ? 'Add your first account' : 'Add another account'}
+          {count === 0 ? 'Add your first account' : 'Add another account'}
         </Text>
         <Text tone="textMuted">
           Where your money is: a bank account, cash, a wallet or a credit card.
@@ -76,13 +108,13 @@ export function OnboardingAccountView({
       <View style={styles.flex}>
         <EditAccountView
           // A fresh form each time "Add another account" is chosen.
-          key={added}
+          key={count}
           repository={repository}
           onDone={() => {
-            setAdded(n => n + 1);
+            setCount(count + 1);
             setAdding(false);
             // First account: move straight on, so the happy path is one tap.
-            if (added === 0) {
+            if (count === 0) {
               onContinue();
             }
           }}
@@ -105,4 +137,5 @@ export function OnboardingAccountScreen({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 });

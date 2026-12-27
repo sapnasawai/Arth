@@ -9,12 +9,15 @@ interface WelcomeViewProps {
 
 const PROMISES: { title: string; body: string }[] = [
   {
-    title: 'Stays on this phone',
-    body: 'Everything you enter is stored on this phone only, encrypted. Arth has no server.',
+    title: 'Private to this phone',
+    // Not "stored only on this phone": an iOS backup can hold a copy of the
+    // encrypted file, though it can't be read without this phone's key.
+    body: 'Everything you enter is encrypted and can only be read on this phone. Arth has no server.',
   },
   {
     title: 'No sign-up',
-    body: 'No account, email or phone number needed. Lock the app with your screen lock in Settings.',
+    // Neutral: app lock survives "Delete all data", so it may already be on.
+    body: "No account, email or phone number needed. App lock in Settings uses your phone's own screen lock.",
   },
   {
     title: 'No bank logins',

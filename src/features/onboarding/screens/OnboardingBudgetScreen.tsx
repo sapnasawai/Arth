@@ -4,6 +4,7 @@ import type { RootStackScreenProps } from '../../../navigation/types';
 import { Text, useAppTheme } from '../../../ui';
 import { budgetRepository } from '../../budgets/screens/BudgetsScreen';
 import { EditBudgetView } from '../../budgets/screens/EditBudgetScreen';
+import { useRefocusKey } from '../../categories/hooks/useRefocusKey';
 import { isCaptureSupported } from '../../capture/api/notificationCapture';
 import { useOnboarding } from '../OnboardingProvider';
 
@@ -14,6 +15,11 @@ interface OnboardingBudgetViewProps {
   >;
   /** After saving, or skipping: either way, the next step. */
   onNext: () => void;
+  /**
+   * Bump to remount the form, e.g. on returning from the capture step: the
+   * budget form stays "saving" after a save, since it expects to close.
+   */
+  refreshKey?: number;
 }
 
 /**
@@ -23,6 +29,7 @@ interface OnboardingBudgetViewProps {
 export function OnboardingBudgetView({
   repository,
   onNext,
+  refreshKey = 0,
 }: OnboardingBudgetViewProps) {
   const { colors, spacing } = useAppTheme();
   return (
@@ -56,7 +63,11 @@ export function OnboardingBudgetView({
         </Pressable>
       </View>
       <View style={styles.flex}>
-        <EditBudgetView repository={repository} onDone={onNext} />
+        <EditBudgetView
+          key={refreshKey}
+          repository={repository}
+          onDone={onNext}
+        />
       </View>
     </View>
   );
@@ -66,9 +77,11 @@ export function OnboardingBudgetScreen({
   navigation,
 }: RootStackScreenProps<'OnboardingBudget'>) {
   const { finish } = useOnboarding();
+  const refreshKey = useRefocusKey();
   return (
     <OnboardingBudgetView
       repository={budgetRepository}
+      refreshKey={refreshKey}
       onNext={() =>
         // Automatic capture exists only on Android (ADR 0006).
         isCaptureSupported()

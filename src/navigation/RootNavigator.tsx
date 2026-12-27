@@ -33,6 +33,7 @@ import { WelcomeScreen } from '../features/onboarding/screens/WelcomeScreen';
 import { OnboardingAccountScreen } from '../features/onboarding/screens/OnboardingAccountScreen';
 import { OnboardingBudgetScreen } from '../features/onboarding/screens/OnboardingBudgetScreen';
 import { OnboardingCaptureScreen } from '../features/onboarding/screens/OnboardingCaptureScreen';
+import { screensToCloseOnLock } from './lockStack';
 import { MainTabs } from './MainTabs';
 import type { RootStackParamList } from './types';
 
@@ -41,13 +42,20 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 export const navigationRef = createNavigationContainerRef<RootStackParamList>();
 
 /**
- * Closes every screen above the tabs. Used when the app locks: on iOS, native
- * modal screens are presented above the whole React tree and would otherwise
- * stay visible and usable over the lock screen.
+ * Closes every screen above the tabs (or above the current onboarding step).
+ * Used when the app locks: on iOS, native modal screens are presented above
+ * the whole React tree and would otherwise stay visible and usable over the
+ * lock screen.
  */
 export function closeScreensAboveTabs(): void {
-  if (navigationRef.isReady() && navigationRef.canGoBack()) {
-    navigationRef.dispatch(StackActions.popToTop());
+  if (!navigationRef.isReady()) {
+    return;
+  }
+  // Typed as always present, but undefined until a navigator has mounted.
+  const routes = navigationRef.getRootState()?.routes ?? [];
+  const count = screensToCloseOnLock(routes.map(route => route.name));
+  if (count > 0) {
+    navigationRef.dispatch(StackActions.pop(count));
   }
 }
 
