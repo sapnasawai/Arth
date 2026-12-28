@@ -47,8 +47,7 @@ describe('DashboardView for a brand-new user', () => {
     expect(text).toContain('Add your first account');
     expect(text).not.toContain('Across 0 accounts');
     expect(text).toContain('Set a monthly budget');
-    expect(text).toContain('Log your first spend with “+ Add”');
-    expect(text).toContain('Your spending per month will build up here');
+    expect(text).toContain('Tap + below to log your first spend');
     expect(text).not.toMatch(/NaN|Infinity|undefined|−₹0|-₹0/);
     expect(text).not.toContain('average');
 

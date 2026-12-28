@@ -4,27 +4,32 @@ import { formatInr } from '../../../core/money';
 import type { Transaction } from '../../../core/types';
 import {
   AmountText,
+  INCOME_ICON,
   ListRow,
-  Monogram,
   Text,
-  categoryColor,
+  categoryIcon,
   categoryLabel,
-  incomeColor,
+  type IconName,
 } from '../../../ui';
 
-function describe(tx: Transaction) {
+function describe(tx: Transaction): {
+  title: string;
+  kindLabel: string;
+  icon: IconName;
+  inflow: boolean;
+} {
   if (tx.kind === 'income') {
     return {
       title: tx.source,
       kindLabel: 'Income',
-      color: incomeColor(),
+      icon: INCOME_ICON,
       inflow: true,
     };
   }
   return {
     title: tx.merchant,
     kindLabel: tx.kind === 'refund' ? 'Refund' : categoryLabel(tx.categoryId),
-    color: categoryColor(tx.categoryId),
+    icon: categoryIcon(tx.categoryId),
     inflow: tx.kind === 'refund',
   };
 }
@@ -38,14 +43,14 @@ interface TransactionRowProps {
   onPress?: () => void;
 }
 
-/** One transaction: marker, name, category (and date), signed amount. */
+/** One transaction: category icon tile, name, category (and date), signed amount. */
 export function TransactionRow({
   transaction: tx,
   hidden = false,
   showDate = true,
   onPress,
 }: TransactionRowProps) {
-  const { title, kindLabel, color, inflow } = describe(tx);
+  const { title, kindLabel, icon, inflow } = describe(tx);
   const date = formatShortDate(tx.occurredAt);
   // A spend saved without a note is named after its category; don't repeat it.
   const parts = [
@@ -62,7 +67,7 @@ export function TransactionRow({
       title={title}
       subtitle={parts.join(' · ') || undefined}
       accessibilityLabel={[title, ...parts, spoken].join(', ')}
-      leading={<Monogram label={title} color={color} />}
+      icon={icon}
       trailing={
         inflow && !hidden ? (
           // "+" as well as the colour, so money in doesn't rely on colour alone.

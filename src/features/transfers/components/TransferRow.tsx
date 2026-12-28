@@ -1,8 +1,7 @@
-import { StyleSheet, View } from 'react-native';
 import { formatShortDate } from '../../../core/dates';
 import { formatInr } from '../../../core/money';
 import type { TransferListItem } from '../../../core/transfers';
-import { AmountText, ListRow, Text, useAppTheme } from '../../../ui';
+import { AmountText, ListRow } from '../../../ui';
 
 interface TransferRowProps {
   transfer: TransferListItem;
@@ -22,7 +21,6 @@ export function TransferRow({
   showDate = true,
   onPress,
 }: TransferRowProps) {
-  const { colors } = useAppTheme();
   const title = `${t.fromName} → ${t.toName}`;
   const parts = [
     'Transfer',
@@ -41,37 +39,12 @@ export function TransferRow({
         spoken,
       ].join(', ')}
       testID={`transfer-row-${t.id}`}
-      leading={
-        <View
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-          style={[
-            styles.marker,
-            {
-              backgroundColor: colors.surfaceMuted,
-              borderColor: colors.border,
-            },
-          ]}
-        >
-          <Text variant="label" tone="textMuted">
-            ⇄
-          </Text>
-        </View>
-      }
+      // Neutral on purpose: not money in or out.
+      icon="transfer"
+      iconTone="neutral"
       trailing={
         <AmountText paise={t.amount} hidden={hidden} tone="textMuted" />
       }
     />
   );
 }
-
-const styles = StyleSheet.create({
-  marker: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});

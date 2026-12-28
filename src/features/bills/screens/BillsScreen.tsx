@@ -1,12 +1,6 @@
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  Pressable,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
 import {
   billsThisMonth,
   committedBillsTotal,
@@ -20,9 +14,12 @@ import type {
 import type { RootStackScreenProps } from '../../../navigation/types';
 import {
   Button,
-  Card,
+  ICON_TILE_SIZE,
+  ListRow,
+  ListSection,
   Screen,
   Text,
+  categoryIcon,
   categoryLabel,
   useAppTheme,
 } from '../../../ui';
@@ -69,57 +66,69 @@ export function BillsView({
             )} held back from safe-to-spend for bills not marked paid.`
           : 'All bills are paid this month.'}
       </Text>
-      {rows.map(row => {
-        const { bill } = row;
-        const status = billStatusText(row, today);
-        return (
-          <Card
-            key={bill.id}
-            style={{ gap: spacing.sm }}
-            testID={`bill-${bill.id}`}
-          >
-            <Pressable
-              onPress={() => onEdit(bill.id)}
-              accessibilityRole="button"
-              accessibilityLabel={`${bill.name}, ${inr(
-                bill.amount,
-              )}, due on the ${ordinal(row.dueDay)}, ${categoryLabel(
-                bill.categoryId,
-              )}. ${status}. Edit bill`}
-            >
-              <View style={styles.header}>
-                <Text variant="heading" style={styles.flex} numberOfLines={1}>
-                  {bill.name}
-                </Text>
-                <Text tabular>{inr(bill.amount)}</Text>
+      {rows.length > 0 ? (
+        <ListSection title="This month" separatorInset="leading">
+          {rows.map(row => {
+            const { bill } = row;
+            const status = billStatusText(row, today);
+            return (
+              <View key={bill.id} testID={`bill-${bill.id}`}>
+                <ListRow
+                  icon={categoryIcon(bill.categoryId)}
+                  title={bill.name}
+                  subtitle={`Due on the ${ordinal(
+                    row.dueDay,
+                  )} · ${categoryLabel(bill.categoryId)}`}
+                  wrap
+                  onPress={() => onEdit(bill.id)}
+                  accessibilityLabel={`${bill.name}, ${inr(
+                    bill.amount,
+                  )}, due on the ${ordinal(row.dueDay)}, ${categoryLabel(
+                    bill.categoryId,
+                  )}. ${status}. Edit bill`}
+                  trailing={
+                    <Text tabular style={styles.amount}>
+                      {inr(bill.amount)}
+                    </Text>
+                  }
+                >
+                  <Text variant="label" tone={STATUS_TONE[row.status]}>
+                    {status}
+                  </Text>
+                </ListRow>
+                {/* Under the text column, so the action lines up with the
+                    bill it belongs to. */}
+                <View
+                  style={{
+                    paddingLeft: spacing.lg + ICON_TILE_SIZE + spacing.md,
+                    paddingRight: spacing.lg,
+                    paddingBottom: spacing.md,
+                  }}
+                >
+                  {row.status === 'paid' ? (
+                    <Button
+                      compact
+                      label="Mark unpaid"
+                      variant="secondary"
+                      onPress={() => onUnmark(row)}
+                      accessibilityLabel={`Mark ${bill.name} unpaid`}
+                      testID={`unmark-${bill.id}`}
+                    />
+                  ) : (
+                    <Button
+                      compact
+                      label="Mark paid"
+                      onPress={() => onMarkPaid(bill.id)}
+                      accessibilityLabel={`Mark ${bill.name} paid`}
+                      testID={`mark-paid-${bill.id}`}
+                    />
+                  )}
+                </View>
               </View>
-              <Text variant="caption" tone="textMuted">
-                Due on the {ordinal(row.dueDay)} ·{' '}
-                {categoryLabel(bill.categoryId)}
-              </Text>
-            </Pressable>
-            <Text variant="label" tone={STATUS_TONE[row.status]}>
-              {status}
-            </Text>
-            {row.status === 'paid' ? (
-              <Button
-                label="Mark unpaid"
-                variant="secondary"
-                onPress={() => onUnmark(row)}
-                accessibilityLabel={`Mark ${bill.name} unpaid`}
-                testID={`unmark-${bill.id}`}
-              />
-            ) : (
-              <Button
-                label="Mark paid"
-                onPress={() => onMarkPaid(bill.id)}
-                accessibilityLabel={`Mark ${bill.name} paid`}
-                testID={`mark-paid-${bill.id}`}
-              />
-            )}
-          </Card>
-        );
-      })}
+            );
+          })}
+        </ListSection>
+      ) : null}
       <Button
         label="Add a bill"
         variant="secondary"
@@ -201,6 +210,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: 24,
   },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  flex: { flex: 1 },
+  amount: { flexShrink: 1, maxWidth: '45%', textAlign: 'right' },
 });

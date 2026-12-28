@@ -167,7 +167,7 @@ describe('BudgetsView', () => {
       />,
     );
     expect(text()).toContain('₹2,000 refunded');
-    expect(text()).not.toContain('-₹');
+    expect(text()).not.toMatch(/[-−]₹/);
   });
 
   it('asks for a budget when none is set', async () => {

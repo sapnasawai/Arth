@@ -207,7 +207,7 @@ describe('MonthlySummaryView', () => {
     expect(shopping.props.accessibilityLabel).toBe(
       'Shopping, net refund, ₹300 refunded',
     );
-    expect(text()).not.toContain('-₹');
+    expect(text()).not.toMatch(/[-−]₹/);
   });
 
   it('describes the daily strip and the six-month trend in words', async () => {

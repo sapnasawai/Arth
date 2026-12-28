@@ -98,6 +98,17 @@ describe('SettingsView — automatic capture', () => {
 });
 
 describe('SettingsView — your data', () => {
+  it('shows Delete all data as a destructive action', async () => {
+    const { r } = await mount(capture);
+    const label = r.root.find(
+      n =>
+        typeof n.type !== 'string' &&
+        n.props.children === 'Delete all data' &&
+        n.props.tone !== undefined,
+    );
+    expect(label.props.tone).toBe('negative');
+  });
+
   it('offers export and delete-all on every platform', async () => {
     const { pressId, handlers } = await mount({
       supported: false,
@@ -108,6 +119,20 @@ describe('SettingsView — your data', () => {
     expect(handlers.onExport).toHaveBeenCalled();
     await pressId('delete-all-data');
     expect(handlers.onDeleteAll).toHaveBeenCalled();
+  });
+
+  it('describes where data lives without claiming backup exclusion', async () => {
+    // Backup exclusion is Android-only so far (SECURITY_BASELINE), so the
+    // footer mustn't promise it on iOS.
+    const { r } = await mount(capture);
+    const footers = r.root.findAll(
+      n =>
+        typeof n.props.children === 'string' &&
+        n.props.children.startsWith('Everything you enter'),
+    );
+    expect(footers[0].props.children).toBe(
+      'Everything you enter stays on this phone, in an encrypted database that only this phone can read. Arth has no account, server or analytics.',
+    );
   });
 });
 
@@ -122,6 +147,13 @@ describe('SettingsView — app lock', () => {
       true,
     );
     expect(on.has('lock-on')).toBe(true);
+    const row = on.r.root.find(
+      n =>
+        n.props.testID === 'toggle-lock' &&
+        typeof n.props.onPress === 'function',
+    );
+    expect(row.props.accessibilityRole).toBe('switch');
+    expect(row.props.accessibilityState.checked).toBe(true);
   });
 });
 
@@ -139,7 +171,7 @@ describe('SettingsView — layout', () => {
       )
       .map(n => n.props.children);
     expect([...new Set(headers)]).toEqual([
-      'App lock',
+      'Security',
       'Appearance',
       'Automatic capture',
       'Money',
@@ -213,15 +245,28 @@ describe('SettingsView — appearance', () => {
 });
 
 describe('SettingsView — hide amounts on Home', () => {
-  it('reflects and changes the preference', async () => {
+  it('is one switch row that reflects and changes the preference', async () => {
     const { r, handlers } = await mount(capture, false, { hideAmounts: true });
-    const toggle = r.root.find(
+    const row = r.root.find(
       n =>
         n.props.testID === 'hide-amounts-default' &&
+        typeof n.props.onPress === 'function',
+    );
+    expect(row.props.accessibilityRole).toBe('switch');
+    expect(row.props.accessibilityState.checked).toBe(true);
+    await ReactTestRenderer.act(async () => row.props.onPress());
+    expect(handlers.onChangeHideAmounts).toHaveBeenCalledWith(false);
+  });
+
+  it('also changes from the switch itself', async () => {
+    const { r, handlers } = await mount(capture, false, { hideAmounts: false });
+    const control = r.root.find(
+      n =>
+        n.props.testID === 'hide-amounts-default-switch' &&
         typeof n.props.onValueChange === 'function',
     );
-    expect(toggle.props.value).toBe(true);
-    await ReactTestRenderer.act(async () => toggle.props.onValueChange(false));
-    expect(handlers.onChangeHideAmounts).toHaveBeenCalledWith(false);
+    expect(control.props.value).toBe(false);
+    await ReactTestRenderer.act(async () => control.props.onValueChange(true));
+    expect(handlers.onChangeHideAmounts).toHaveBeenCalledWith(true);
   });
 });

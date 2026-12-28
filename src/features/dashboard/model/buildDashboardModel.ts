@@ -1,20 +1,16 @@
-import {
-  calculateDailyAllowance,
-  type DailyAllowance,
-} from '../../../core/dailyAllowance';
-import { monthKeyOf, recentMonthKeys } from '../../../core/dates';
+import { monthKeyOf, toIstDate } from '../../../core/dates';
 import { sumPaise } from '../../../core/money';
 import {
-  categoryBreakdown,
   monthlyTotals,
   recentTransactions,
-  spendByMonth,
   summariseBalances,
   type BalanceSummary,
-  type CategorySpend,
   type MonthlyTotals,
-  type MonthSpend,
 } from '../../../core/summaries';
+import {
+  calculateTodayPocket,
+  type TodayPocket,
+} from '../../../core/todayPocket';
 import { billsThisMonth, unpaidBills } from '../../../core/bills';
 import { generateInsights, type Insight } from '../../../core/insights';
 import {
@@ -36,11 +32,8 @@ export interface DashboardModel {
   upcomingBillsTotal: Paise;
   /** Unpaid bills past their due day. */
   overdueBills: number;
-  allowance: DailyAllowance;
-  /** Budget used so far, including bills still due; may exceed 1. */
-  budgetUsedFraction: number;
-  topCategories: CategorySpend[];
-  monthly: MonthSpend[];
+  /** Home's signature: today's allowance, spent today and what's left. */
+  pocket: TodayPocket;
   recent: Transaction[];
   insights: Insight[];
 }
@@ -57,9 +50,39 @@ export function unpaidBillsFor(
   return unpaidBills(billsThisMonth(bills, payments, now));
 }
 
-const TOP_CATEGORIES = 5;
 const RECENT_COUNT = 5;
-const MONTHS_SHOWN = 6;
+
+const WEEKDAYS = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+] as const;
+const MONTHS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+] as const;
+
+/** Home's title, the IST date: "Tuesday, 1 Dec". Hand-written so it's identical everywhere. */
+export function homeDateTitle(now: string): string {
+  const { year, month, day } = toIstDate(now);
+  const weekday =
+    WEEKDAYS[new Date(Date.UTC(year, month - 1, day)).getUTCDay()];
+  return `${weekday}, ${day} ${MONTHS[month - 1]}`;
+}
 
 /**
  * Turns raw data into everything the dashboard shows. Pure: same input, same
@@ -76,7 +99,6 @@ export function buildDashboardModel(
   const upcomingBills = unpaidBills(billRows);
   const upcomingBillsTotal = sumPaise(upcomingBills.map(bill => bill.amount));
 
-  const committed = thisMonth.expenses + upcomingBillsTotal;
   return {
     balances: summariseBalances(data.accounts),
     accountCount: data.accounts.length,
@@ -85,22 +107,15 @@ export function buildDashboardModel(
     upcomingBills,
     upcomingBillsTotal,
     overdueBills: billRows.filter(r => r.status === 'overdue').length,
-    allowance: calculateDailyAllowance({
+    pocket: calculateTodayPocket({
       monthlyBudget: data.monthlyBudget,
-      spentThisMonth: thisMonth.expenses,
+      transactions: data.transactions,
       upcomingBills: upcomingBillsTotal,
+      billPaymentTransactionIds: new Set(
+        data.billPayments.map(payment => payment.transactionId),
+      ),
       now,
     }),
-    budgetUsedFraction:
-      data.monthlyBudget > 0 ? committed / data.monthlyBudget : 1,
-    topCategories: categoryBreakdown(data.transactions, month).slice(
-      0,
-      TOP_CATEGORIES,
-    ),
-    monthly: spendByMonth(
-      data.transactions,
-      recentMonthKeys(now, MONTHS_SHOWN),
-    ),
     recent: recentTransactions(data.transactions, RECENT_COUNT),
     // Category names stand in for a merchant when a spend has no note.
     insights: generateInsights(data.transactions, now, {

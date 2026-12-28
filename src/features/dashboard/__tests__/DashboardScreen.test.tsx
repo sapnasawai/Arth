@@ -57,16 +57,21 @@ describe('DashboardView', () => {
     const text = allText(renderer);
 
     for (const heading of [
-      'Good afternoon',
-      'Total available balance',
-      'Safe to spend today',
-      'Income this month',
-      'Spending by category',
-      'Monthly spending',
+      'Saturday, 12 Dec',
+      'Left today',
+      'Refills at midnight',
+      'Spent this month',
+      'Balance',
       'Recent transactions',
     ]) {
       expect(text).toContain(heading);
     }
+    // Charts moved to the monthly summary; Home stays on today.
+    expect(text).not.toContain('Spending by category');
+    expect(text).not.toContain('Monthly spending');
+    // One way to the summary, not two links one under the other.
+    expect(text).toContain('Monthly summary ›');
+    expect(text).not.toContain('See analytics');
     // Mock balances: ₹1,12,480 + ₹3,200 + ₹1,850.
     expect(text).toContain('₹1,17,530');
     await ReactTestRenderer.act(async () => renderer.unmount());
@@ -111,7 +116,7 @@ describe('DashboardView', () => {
     await ReactTestRenderer.act(async () => {
       byTestId(renderer, 'dashboard-retry').props.onPress();
     });
-    expect(allText(renderer)).toContain('Safe to spend today');
+    expect(allText(renderer)).toContain('Left today');
     await ReactTestRenderer.act(async () => renderer.unmount());
   });
 
@@ -177,13 +182,13 @@ describe('DashboardView', () => {
     expect(pay.props.accessibilityLabel).toMatch(
       /^Card due ₹.+\. Pay card bill$/,
     );
-    expect(allText(renderer)).toContain(' · Pay ›');
+    expect(allText(renderer)).toContain('Pay ›');
     await ReactTestRenderer.act(async () => pay.props.onPress());
     expect(onPayCardBill).toHaveBeenCalledTimes(1);
     await ReactTestRenderer.act(async () => renderer.unmount());
   });
 
-  it('opens analytics from the category and monthly cards', async () => {
+  it('opens the monthly summary (analytics) from the insights link', async () => {
     const onOpenSummary = jest.fn();
     let renderer!: ReactTestRenderer.ReactTestRenderer;
     await ReactTestRenderer.act(async () => {
@@ -198,25 +203,25 @@ describe('DashboardView', () => {
         </ThemeProvider>,
       );
     });
-    for (const label of [
-      'Open spending by category details',
-      'Open monthly spending details',
-    ]) {
-      await ReactTestRenderer.act(async () =>
-        renderer.root
-          .find(
-            n =>
-              n.props.accessibilityLabel === label &&
-              typeof n.props.onPress === 'function',
-          )
-          .props.onPress(),
-      );
-    }
-    expect(onOpenSummary).toHaveBeenCalledTimes(2);
+    await ReactTestRenderer.act(async () =>
+      byTestId(renderer, 'open-summary').props.onPress(),
+    );
+    expect(onOpenSummary).toHaveBeenCalledTimes(1);
     expect(onOpenSummary).toHaveBeenCalledWith(false);
     await ReactTestRenderer.act(async () => renderer.unmount());
   });
 });
+
+/** The style a Pressable actually renders with (its own `style` may be a function). */
+function hostStyle(renderer: ReactTestRenderer.ReactTestRenderer, id: string) {
+  const host = renderer.root.find(
+    n =>
+      n.props.testID === id &&
+      typeof n.type === 'string' &&
+      typeof n.props.style !== 'function',
+  );
+  return StyleSheet.flatten(host.props.style);
+}
 
 function allTextOf(node: ReactTestRenderer.ReactTestInstance): string {
   return node
@@ -233,9 +238,15 @@ describe('DashboardView — no monthly budget yet', () => {
     };
     const { renderer } = await renderDashboard(noBudget);
     const text = allText(renderer);
-    expect(text).toContain('Set a monthly budget');
+    expect(text).toContain(
+      "Set a monthly budget to see what's safe to spend today",
+    );
     expect(text).not.toContain('Monthly budget used up');
     expect(text).not.toContain('Over by');
+    expect(
+      renderer.root.findAll(n => n.props.testID === 'pocket-arc'),
+    ).toHaveLength(0);
+    await ReactTestRenderer.act(async () => renderer.unmount());
   });
 });
 
@@ -324,14 +335,15 @@ describe('DashboardView — re-masking when the app goes to the background', () 
 });
 
 describe('DashboardView — layout and wording', () => {
-  it('lets the greeting fill the header and the amounts toggle shrink', async () => {
+  it('lets the date fill the header and the amounts pill shrink, at ≥ 44pt', async () => {
     const { renderer } = await renderDashboard(resolved);
-    const greeting = renderer.root.find(
-      n => n.type === Text && n.props.testID === 'greeting',
+    const title = renderer.root.find(
+      n => n.type === Text && n.props.testID === 'home-date',
     );
-    expect(StyleSheet.flatten(greeting.props.style).flex).toBe(1);
-    const toggle = byTestId(renderer, 'toggle-amounts');
-    expect(StyleSheet.flatten(toggle.props.style).flexShrink).toBe(1);
+    expect(StyleSheet.flatten(title.props.style).flex).toBe(1);
+    const toggle = hostStyle(renderer, 'toggle-amounts');
+    expect(toggle.flexShrink).toBe(1);
+    expect(toggle.minHeight).toBeGreaterThanOrEqual(44);
     await ReactTestRenderer.act(async () => renderer.unmount());
   });
 
@@ -340,8 +352,15 @@ describe('DashboardView — layout and wording', () => {
     const basis = renderer.root.find(
       n => n.type === Text && n.props.testID === 'balance-basis',
     );
-    expect(allTextOf(basis)).toBe(
-      "Estimated from your starting balances and what you've logged",
+    expect(allTextOf(basis)).toBe("Estimated from what you've logged");
+    const tile = renderer.root.find(
+      n =>
+        n.props.testID === 'open-accounts' &&
+        typeof n.props.accessibilityLabel === 'string',
+    );
+    // Screen readers hear "estimated" too.
+    expect(tile.props.accessibilityLabel).toBe(
+      'Balance, estimated, ₹1,17,530 across 4 accounts',
     );
     // The number itself is unchanged.
     expect(allText(renderer)).toContain('₹1,17,530');
@@ -350,12 +369,7 @@ describe('DashboardView — layout and wording', () => {
 
   it('keeps headline amounts on one line, shrinking at large font sizes', async () => {
     const { renderer } = await renderDashboard(resolved);
-    for (const id of [
-      'balance-amount',
-      'allowance-amount',
-      'income-amount',
-      'spent-amount',
-    ]) {
+    for (const id of ['balance-amount', 'allowance-amount', 'spent-amount']) {
       const amount = renderer.root.find(
         n => n.type === Text && n.props.testID === id,
       );
@@ -410,6 +424,7 @@ describe('RecentTransactionsCard — opening the editor', () => {
             hidden={false}
             onSeeAll={jest.fn()}
             onEditTransaction={onEditTransaction}
+            now="2026-12-12T08:30:00Z"
           />
         </ThemeProvider>,
       );

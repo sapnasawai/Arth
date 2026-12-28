@@ -7,37 +7,27 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import { istHour } from '../../../core/dates';
 import type { MainTabScreenProps } from '../../../navigation/types';
-import { Screen, Text, useAppTheme } from '../../../ui';
+import { Button, Screen, Text, useAppTheme } from '../../../ui';
 import type { DashboardRepository } from '../api/DashboardRepository';
 import { getAppDatabase } from '../../../data/db/appDatabase';
 import { createLocalDashboardRepository } from '../../../data/repositories/localDashboardRepository';
-import { BalanceCard } from '../components/BalanceCard';
 import { CaptureReviewPrompt } from '../components/CaptureReviewPrompt';
 import {
   captureRepository,
   onCapturesChanged,
 } from '../../capture/captureService';
-import { CategoryBreakdownCard } from '../components/CategoryBreakdownCard';
-import { DailyAllowanceCard } from '../components/DailyAllowanceCard';
-import { IncomeExpenseCard } from '../components/IncomeExpenseCard';
-import { MonthlyOverviewCard } from '../components/MonthlyOverviewCard';
+import { BillsHeldBack } from '../components/BillsHeldBack';
+import { MonthTiles } from '../components/MonthTiles';
+import { PocketCard } from '../components/PocketCard';
 import { RecentTransactionsCard } from '../components/RecentTransactionsCard';
 import { InsightsCard } from '../../insights/components/InsightsCard';
 import { useDashboard } from '../hooks/useDashboard';
+import { homeDateTitle } from '../model/buildDashboardModel';
 import { usePreferences } from '../../settings/hooks/usePreferences';
 
 // Created once at module level so the hook's dependencies stay stable.
 const localRepository = createLocalDashboardRepository(getAppDatabase);
-
-function greeting(now: string): string {
-  const hour = istHour(now);
-  if (hour >= 5 && hour < 12) {
-    return 'Good morning';
-  }
-  return hour < 17 && hour >= 12 ? 'Good afternoon' : 'Good evening';
-}
 
 interface DashboardViewProps {
   repository: DashboardRepository;
@@ -50,6 +40,8 @@ interface DashboardViewProps {
   /** No accounts yet: Home's balance card offers to add one. */
   onAddAccount?: () => void;
   onOpenSummary?: (hidden: boolean) => void;
+  /** The bills-held-back line opens Bills. */
+  onOpenBills?: () => void;
   /** Opens the editor for a spend or income (refunds have no editor yet, F5). */
   onEditTransaction?: (transactionId: string) => void;
   /** Bump to re-read data quietly (e.g. after returning from Add spend). */
@@ -71,6 +63,7 @@ export function DashboardView({
   onPayCardBill,
   onAddAccount,
   onOpenSummary = () => {},
+  onOpenBills,
   onEditTransaction,
   refreshKey = 0,
   pendingCaptures = 0,
@@ -104,7 +97,7 @@ export function DashboardView({
     });
     return () => subscription.remove();
   }, [hideAmountsByDefault]);
-  const { colors, spacing } = useAppTheme();
+  const { colors, radii, spacing } = useAppTheme();
 
   if (state.status === 'loading') {
     return (
@@ -129,45 +122,53 @@ export function DashboardView({
           { backgroundColor: colors.background, gap: spacing.md },
         ]}
       >
-        <Text variant="heading">Couldn't load your dashboard</Text>
-        <Pressable
-          onPress={reload}
-          accessibilityRole="button"
-          testID="dashboard-retry"
-        >
-          <Text tone="accent" variant="label">
-            Try again
-          </Text>
-        </Pressable>
+        <Text variant="heading" style={styles.centred}>
+          Couldn't load your dashboard
+        </Text>
+        <Text tone="textMuted" style={styles.centred}>
+          Your data is still on this phone. Try loading it again.
+        </Text>
+        <Button label="Try again" onPress={reload} testID="dashboard-retry" />
       </View>
     );
   }
 
   const { model, now } = state;
   return (
-    <Screen testID="dashboard-ready">
+    <Screen
+      testID="dashboard-ready"
+      // Clear the tab bar's raised Add button when scrolled to the end.
+      contentContainerStyle={{ paddingBottom: spacing.xxl }}
+    >
       <View style={[styles.header, { gap: spacing.md }]}>
-        {/* The greeting fills the row and the toggle may shrink, rather than
+        {/* The date fills the row and the toggle may shrink, rather than
             both shrink-wrapping: on Android a label sized exactly to its text
             can lose its last word (see SectionHeader). */}
         <Text
           variant="title"
           accessibilityRole="header"
-          style={styles.greeting}
-          testID="greeting"
+          style={styles.title}
+          testID="home-date"
         >
-          {greeting(now)}
+          {homeDateTitle(now)}
         </Text>
         <Pressable
           onPress={() => setHidden(h => !h)}
           accessibilityRole="switch"
           accessibilityState={{ checked: hidden }}
           accessibilityLabel="Hide amounts"
-          hitSlop={8}
           testID="toggle-amounts"
-          style={styles.headerAction}
+          style={({ pressed }) => [
+            styles.pill,
+            {
+              backgroundColor: colors.surfaceMuted,
+              borderRadius: radii.pill,
+              paddingHorizontal: spacing.lg,
+              opacity: pressed ? 0.85 : 1,
+            },
+          ]}
         >
-          <Text variant="label" tone="accent" style={styles.headerActionLabel}>
+          <Text variant="label" tone="accent" style={styles.pillLabel}>
             {hidden ? 'Show amounts' : 'Hide amounts'}
           </Text>
         </Pressable>
@@ -178,7 +179,14 @@ export function DashboardView({
           onPress={onReviewCaptures}
         />
       ) : null}
-      <BalanceCard
+      <PocketCard
+        pocket={model.pocket}
+        hidden={hidden}
+        onSetBudget={onSetBudget}
+      />
+      <MonthTiles
+        spentThisMonth={model.thisMonth.expenses}
+        monthlyBudget={model.monthlyBudget}
         balances={model.balances}
         accountCount={model.accountCount}
         hidden={hidden}
@@ -186,36 +194,26 @@ export function DashboardView({
         onPayCardBill={onPayCardBill}
         onAddAccount={onAddAccount}
       />
-      <DailyAllowanceCard
-        allowance={model.allowance}
-        budgetUsedFraction={model.budgetUsedFraction}
-        upcomingBillsTotal={model.upcomingBillsTotal}
-        overdueBills={model.overdueBills}
+      <BillsHeldBack
+        count={model.upcomingBills.length}
+        total={model.upcomingBillsTotal}
+        overdue={model.overdueBills}
         hidden={hidden}
-        hasBudget={model.monthlyBudget > 0}
-        onSetBudget={onSetBudget}
+        onOpenBills={onOpenBills}
       />
-      <IncomeExpenseCard totals={model.thisMonth} hidden={hidden} />
+      {/* Charts and the category breakdown live in the monthly summary
+          (the insights card's link), keeping Home on today. */}
       <InsightsCard
         insights={model.insights}
         hidden={hidden}
         onOpenSummary={() => onOpenSummary(hidden)}
-      />
-      <CategoryBreakdownCard
-        categories={model.topCategories}
-        hidden={hidden}
-        onOpenDetails={() => onOpenSummary(hidden)}
-      />
-      <MonthlyOverviewCard
-        months={model.monthly}
-        hidden={hidden}
-        onOpenDetails={() => onOpenSummary(hidden)}
       />
       <RecentTransactionsCard
         transactions={model.recent}
         hidden={hidden}
         onSeeAll={onSeeAllTransactions}
         onEditTransaction={onEditTransaction}
+        now={now}
       />
     </Screen>
   );
@@ -264,6 +262,7 @@ export function DashboardScreen({ navigation }: MainTabScreenProps<'Home'>) {
       onOpenSummary={hidden =>
         navigation.navigate('MonthlySummary', { hidden })
       }
+      onOpenBills={() => navigation.navigate('Bills')}
       refreshKey={refreshKey}
       pendingCaptures={pendingCaptures}
       onReviewCaptures={() => navigation.navigate('ReviewCaptures')}
@@ -288,7 +287,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  greeting: { flex: 1 },
-  headerAction: { flexShrink: 1, maxWidth: '50%' },
-  headerActionLabel: { textAlign: 'right' },
+  title: { flex: 1 },
+  centred: { textAlign: 'center' },
+  pill: {
+    flexShrink: 1,
+    maxWidth: '50%',
+    minHeight: 44,
+    justifyContent: 'center',
+  },
+  pillLabel: { textAlign: 'center' },
 });

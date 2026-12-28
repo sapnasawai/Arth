@@ -1,4 +1,5 @@
 import type { AccountKind } from '../../core/types';
+import type { IconName } from '../../ui';
 
 export const KIND_LABEL: Record<AccountKind, string> = {
   bank: 'Bank account',
@@ -13,4 +14,12 @@ export const BALANCE_LABEL: Record<AccountKind, string> = {
   cash: 'Cash in hand',
   wallet: 'Wallet balance',
   credit_card: 'Amount owed',
+};
+
+/** The icon tile for each kind of account, beside its name in lists. */
+export const KIND_ICON: Record<AccountKind, IconName> = {
+  bank: 'bank',
+  cash: 'cash',
+  wallet: 'wallet',
+  credit_card: 'credit-card',
 };

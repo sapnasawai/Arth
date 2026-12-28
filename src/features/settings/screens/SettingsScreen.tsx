@@ -1,19 +1,17 @@
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Share, View } from 'react-native';
+import { Alert, Share } from 'react-native';
 import { getAppDatabase } from '../../../data/db/appDatabase';
 import { createDataRepository } from '../../../data/repositories/dataRepository';
 import type { ThemePreference } from '../../../data/repositories/preferencesRepository';
 import { appLock } from '../../../data/security/appLock';
 import type { MainTabScreenProps } from '../../../navigation/types';
 import {
-  Button,
-  Card,
   ListRow,
+  ListSection,
+  ListSectionItem,
   Screen,
-  SectionHeader,
   SegmentedControl,
-  SwitchRow,
   Text,
   type SegmentOption,
   categoryLabel,
@@ -40,8 +38,6 @@ const THEME_OPTIONS: readonly SegmentOption<ThemePreference>[] = [
   { value: 'light', label: 'Light' },
   { value: 'dark', label: 'Dark' },
 ];
-
-const chevron = <Text tone="accent">›</Text>;
 
 interface SettingsViewProps {
   capture: { supported: boolean; granted: boolean; pending: number };
@@ -80,159 +76,187 @@ export function SettingsView({
 }: SettingsViewProps) {
   const { spacing } = useAppTheme();
   return (
-    <Screen testID="settings">
-      <SectionHeader title="App lock" />
-      <Card style={{ gap: spacing.md }}>
-        <Text tone="textMuted" testID={lockEnabled ? 'lock-on' : 'lock-off'}>
-          {lockEnabled
-            ? 'On. Arth asks for Face ID, your fingerprint or your phone PIN when you open it, and after 30 seconds away.'
-            : 'Off. Ask for Face ID, your fingerprint or your phone PIN whenever Arth opens.'}
-        </Text>
-        <Button
-          label={lockEnabled ? 'Turn off app lock' : 'Turn on app lock'}
-          variant={lockEnabled ? 'secondary' : 'primary'}
-          onPress={onToggleLock}
+    <Screen testID="settings" contentContainerStyle={{ gap: spacing.xl }}>
+      <ListSection
+        title="Security"
+        footer={
+          lockEnabled
+            ? 'Arth asks for Face ID, your fingerprint or your phone PIN when you open it, and after 30 seconds away.'
+            : 'Turn on to ask for Face ID, your fingerprint or your phone PIN whenever Arth opens.'
+        }
+        footerTestID={lockEnabled ? 'lock-on' : 'lock-off'}
+      >
+        <ListRow
+          icon="lock"
+          title="App lock"
+          subtitle="Face ID, fingerprint or phone PIN"
+          wrap
+          // The switch shows the saved state; the enable/disable flow (with
+          // its own prompts and alerts) decides whether it actually changes.
+          toggle={{ value: lockEnabled, onValueChange: () => onToggleLock() }}
           testID="toggle-lock"
         />
-      </Card>
+      </ListSection>
 
-      <SectionHeader title="Appearance" />
-      <Card style={{ gap: spacing.md }}>
-        <Text tone="textMuted">
-          System follows your phone's light or dark setting.
-        </Text>
-        <SegmentedControl
-          options={THEME_OPTIONS}
-          value={theme}
-          onChange={onChangeTheme}
-          accessibilityLabel="Theme"
-          testID="theme"
-        />
-      </Card>
+      <ListSection
+        title="Appearance"
+        footer="System follows your phone's light or dark setting."
+      >
+        <ListSectionItem style={{ gap: spacing.sm }}>
+          <Text>Theme</Text>
+          <SegmentedControl
+            options={THEME_OPTIONS}
+            value={theme}
+            onChange={onChangeTheme}
+            accessibilityLabel="Theme"
+            testID="theme"
+          />
+        </ListSectionItem>
+      </ListSection>
 
-      <SectionHeader title="Automatic capture" />
-      <Card style={{ gap: spacing.md }}>
-        {!capture.supported ? (
-          <Text tone="textMuted" testID="capture-unsupported">
-            Automatic capture uses Android's notification access, which iPhone
-            doesn't offer. Use + Add on Home to log a spend in a few taps.
-          </Text>
-        ) : capture.granted ? (
-          <View style={{ gap: spacing.md }} testID="capture-on">
-            <Text>
-              On. Payments from Google Pay, PhonePe, Paytm and BHIM are
-              suggested for you to confirm.
-            </Text>
-            <ListRow
-              title="Review captured payments"
-              subtitle={
-                capture.pending === 0
-                  ? 'Nothing waiting'
-                  : `${capture.pending} waiting`
-              }
-              onPress={onReviewCaptures}
-              accessibilityLabel={`Review captured payments, ${capture.pending} waiting`}
-              trailing={chevron}
-            />
-            <Button
-              label="Turn off in Android settings"
-              variant="secondary"
-              onPress={onOpenAccessSettings}
-              testID="capture-turn-off"
-            />
-          </View>
-        ) : (
-          <View style={{ gap: spacing.md }} testID="capture-off">
-            <Text>
-              Off. Arth can suggest spends from your UPI payment notifications,
-              on this phone only.
-            </Text>
-            <Button
-              label="Set up automatic capture"
-              onPress={onSetUpCapture}
-              testID="capture-set-up"
-            />
-          </View>
-        )}
-      </Card>
+      {!capture.supported ? (
+        <ListSection
+          title="Automatic capture"
+          footer="Automatic capture uses Android's notification access, which iPhone doesn't offer. Use + Add on Home to log a spend in a few taps."
+          footerTestID="capture-unsupported"
+        >
+          <ListRow
+            icon="bell"
+            iconTone="neutral"
+            title="Automatic capture"
+            value="Android only"
+            wrap
+          />
+        </ListSection>
+      ) : capture.granted ? (
+        <ListSection
+          title="Automatic capture"
+          footer="On. Payments from Google Pay, PhonePe, Paytm and BHIM are suggested for you to confirm."
+          testID="capture-on"
+        >
+          <ListRow
+            icon="bell"
+            title="Review captured payments"
+            subtitle={
+              capture.pending === 0
+                ? 'Nothing waiting'
+                : `${capture.pending} waiting`
+            }
+            wrap
+            chevron
+            onPress={onReviewCaptures}
+            accessibilityLabel={`Review captured payments, ${capture.pending} waiting`}
+          />
+          <ListRow
+            title="Turn off in Android settings"
+            subtitle="Opens notification access"
+            wrap
+            chevron
+            onPress={onOpenAccessSettings}
+            testID="capture-turn-off"
+          />
+        </ListSection>
+      ) : (
+        <ListSection
+          title="Automatic capture"
+          footer="Off. Arth can suggest spends from your UPI payment notifications, on this phone only."
+          testID="capture-off"
+        >
+          <ListRow
+            icon="bell"
+            title="Set up automatic capture"
+            subtitle="Suggest spends from UPI payment alerts"
+            wrap
+            chevron
+            onPress={onSetUpCapture}
+            testID="capture-set-up"
+          />
+        </ListSection>
+      )}
 
-      <SectionHeader title="Money" />
-      <Card>
+      <ListSection title="Money">
         <ListRow
+          icon="wallet"
           title="Accounts"
           subtitle="Bank, cash, wallet and card balances"
+          wrap
+          chevron
           onPress={onOpenAccounts}
           accessibilityLabel="Accounts"
-          trailing={chevron}
           testID="open-accounts"
         />
         <ListRow
+          icon="receipt"
           title="Bills"
           subtitle="Rent, subscriptions and other monthly bills"
+          wrap
+          chevron
           onPress={onOpenBills}
           accessibilityLabel="Bills"
-          trailing={chevron}
           testID="open-bills"
         />
         <ListRow
+          icon="tag"
           title="Category rules"
           subtitle="Merchants Arth files under a category for you"
+          wrap
+          chevron
           onPress={onOpenCategoryRules}
           accessibilityLabel="Category rules"
-          trailing={chevron}
           testID="open-category-rules"
         />
-      </Card>
+      </ListSection>
 
-      <SectionHeader title="Your data" />
-      <Card style={{ gap: spacing.md }}>
-        <Text tone="textMuted">
-          Take a copy of your transactions, or remove everything from this
-          phone.
-        </Text>
-        <Button
-          label="Export transactions (CSV)"
-          variant="secondary"
+      <ListSection
+        title="Your data"
+        footer="Deleting removes every account, spend, budget, bill and captured payment from this phone. It can't be undone."
+      >
+        <ListRow
+          icon="download"
+          title="Export transactions (CSV)"
+          subtitle="Share or save a copy"
+          wrap
           onPress={onExport}
           testID="export-data"
         />
-        <Button
-          label="Delete all data"
-          variant="danger"
+        <ListRow
+          icon="trash-2"
+          iconTone="negative"
+          title="Delete all data"
+          destructive
+          wrap
           onPress={onDeleteAll}
           testID="delete-all-data"
         />
-      </Card>
+      </ListSection>
 
-      <SectionHeader title="Privacy" />
-      <Card style={{ gap: spacing.md }}>
-        <SwitchRow
-          label="Hide amounts on Home"
-          description="Home hides amounts each time you open or return to Arth. Tap Show amounts to see them."
-          value={hideAmounts}
-          onValueChange={onChangeHideAmounts}
+      <ListSection
+        title="Privacy"
+        footer="Everything you enter stays on this phone, in an encrypted database that only this phone can read. Arth has no account, server or analytics."
+      >
+        <ListRow
+          icon="eye-off"
+          title="Hide amounts on Home"
+          subtitle="Hidden each time you open or return to Arth. Tap Show amounts to see them."
+          wrap
+          toggle={{ value: hideAmounts, onValueChange: onChangeHideAmounts }}
           testID="hide-amounts-default"
         />
-        <Text tone="textMuted">
-          Everything you enter stays on this phone, in an encrypted database.
-          Arth has no account, server or analytics, and your data is excluded
-          from backups and phone-to-phone transfer.
-        </Text>
-      </Card>
+      </ListSection>
 
-      <SectionHeader title="About" />
-      <Card style={{ gap: spacing.sm }}>
+      <ListSection
+        title="About"
+        footer="Arth is built with open-source software. Each library's licence is included with its source code."
+      >
         <ListRow
+          icon="info"
+          iconTone="neutral"
           title={APP_NAME}
-          subtitle={`Version ${APP_VERSION} (${APP_BUILD})`}
+          value={`Version ${APP_VERSION} (${APP_BUILD})`}
           accessibilityLabel={`${APP_NAME}, version ${APP_VERSION}, build ${APP_BUILD}`}
           testID="about-version"
         />
-        <Text variant="caption" tone="textMuted">
-          Arth is built with open-source software. Each library's licence is
-          included with its source code.
-        </Text>
-      </Card>
+      </ListSection>
     </Screen>
   );
 }

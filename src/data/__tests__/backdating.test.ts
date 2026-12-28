@@ -355,12 +355,14 @@ describe('where a back-dated entry counts', () => {
     );
     // 100 today + 250 on the 2nd; November's 1,000 and income don't count.
     expect(dashboard.thisMonth).toEqual({ expenses: 350_00, income: 0 });
-    // (31,000 − 350) ÷ 5 days left (27–31 Dec).
-    expect(dashboard.allowance).toMatchObject({
-      status: 'on_track',
-      perDay: 6_130_00,
+    // Today's pocket: (31,000 − 250 before today) ÷ 5 days left (27–31 Dec),
+    // and today's 100 comes out of it.
+    expect(dashboard.pocket).toMatchObject({
+      status: 'open',
+      allowance: 6_150_00,
+      spentToday: 100_00,
+      left: 6_050_00,
     });
-    expect(dashboard.topCategories.map(c => c.categoryId)).toEqual(['food']);
   });
 
   it('counts in last month’s budget, summary and analytics', async () => {
