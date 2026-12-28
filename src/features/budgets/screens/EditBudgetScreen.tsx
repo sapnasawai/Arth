@@ -1,5 +1,12 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, TextInput, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import {
   formatInr,
   formatPaiseForInput,
@@ -10,10 +17,11 @@ import type { BudgetRepository } from '../../../data/repositories/budgetReposito
 import type { RootStackScreenProps } from '../../../navigation/types';
 import {
   Button,
+  FormFooter,
   Text,
   categoryLabel,
+  useAnnounce,
   useAppTheme,
-  useKeyboardHeight,
 } from '../../../ui';
 import { budgetRepository } from './BudgetsScreen';
 
@@ -34,32 +42,48 @@ export function EditBudgetView({
   onDone,
 }: EditBudgetViewProps) {
   const { colors, spacing, typography } = useAppTheme();
-  const keyboardHeight = useKeyboardHeight();
   const [current, setCurrent] = useState<Paise | null | undefined>(undefined);
   const [amountText, setAmountText] = useState('');
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
+  // Without the current value we can't safely offer Save or Remove (it could
+  // silently overwrite a limit we never showed), so a load failure gets its
+  // own state with a retry.
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
 
   useEffect(() => {
     repository
       .getBudgetData()
       .then(data => {
+        setLoadFailed(false);
         const existing = categoryId
           ? data.categoryLimits[categoryId] ?? null
           : data.monthlyBudget;
         setCurrent(existing);
         setAmountText(existing === null ? '' : formatPaiseForInput(existing));
       })
-      .catch(() => {
-        setCurrent(null);
-        setFailed(true);
-      });
-  }, [repository, categoryId]);
+      .catch(() => setLoadFailed(true));
+  }, [repository, categoryId, loadAttempt]);
 
   const amount = parseRupeesInput(amountText);
   const subject = categoryId
     ? `${categoryLabel(categoryId)} limit`
     : 'Monthly budget';
+  const amountError =
+    amountText !== '' && amount === null
+      ? 'Enter an amount up to ₹1 crore, with at most 2 decimals.'
+      : null;
+  const saveError = failed ? "Couldn't save. Please try again." : null;
+  const loadError = loadFailed
+    ? categoryId
+      ? "Couldn't load this limit."
+      : "Couldn't load your budget."
+    : null;
+  // iOS has no live regions; Android reads accessibilityLiveRegion.
+  useAnnounce(amountError);
+  useAnnounce(saveError);
+  useAnnounce(loadError);
 
   async function save(value: Paise | null) {
     setSaving(true);
@@ -77,17 +101,71 @@ export function EditBudgetView({
     }
   }
 
+  function confirmRemove() {
+    const noun = categoryId ? 'limit' : 'budget';
+    Alert.alert(
+      categoryId ? `Remove the ${subject}?` : 'Remove your monthly budget?',
+      categoryId
+        ? 'This category will have no limit until you set one again.'
+        : 'Safe to spend today needs a monthly budget. You can set one again any time.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: `Remove ${noun}`,
+          style: 'destructive',
+          onPress: () => {
+            save(null);
+          },
+        },
+      ],
+    );
+  }
+
+  if (loadError) {
+    return (
+      <View
+        style={[
+          styles.center,
+          {
+            backgroundColor: colors.background,
+            padding: spacing.lg,
+            gap: spacing.md,
+          },
+        ]}
+        testID="budget-load-error"
+      >
+        <Text tone="negative" accessibilityLiveRegion="polite">
+          {loadError}
+        </Text>
+        <Button
+          label="Try again"
+          variant="secondary"
+          onPress={() => {
+            setLoadFailed(false);
+            setLoadAttempt(n => n + 1);
+          }}
+          testID="retry-load-budget"
+        />
+      </View>
+    );
+  }
+
   if (current === undefined) {
     return (
       <View style={[styles.center, { backgroundColor: colors.background }]}>
-        <ActivityIndicator color={colors.accent} />
+        <ActivityIndicator color={colors.accent} accessibilityLabel="Loading" />
       </View>
     );
   }
 
   return (
     <View style={[styles.flex, { backgroundColor: colors.background }]}>
-      <View style={[styles.flex, { padding: spacing.lg, gap: spacing.md }]}>
+      <ScrollView
+        style={styles.flex}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }}
+      >
         <Text variant="heading" accessibilityRole="header">
           {subject}
         </Text>
@@ -96,8 +174,14 @@ export function EditBudgetView({
             ? 'A monthly limit for this category. Arth shows how much is left and warns you near it.'
             : 'How much you want to spend in a month, bills included. Safe to spend today is based on this.'}
         </Text>
-        <View style={styles.amountRow}>
-          <Text variant="display" tone="textMuted">
+        <View style={[styles.amountRow, { gap: spacing.sm }]}>
+          {/* Decorative: the input's label already says "in rupees". */}
+          <Text
+            variant="display"
+            tone="textMuted"
+            accessibilityElementsHidden
+            importantForAccessibility="no"
+          >
             ₹
           </Text>
           <TextInput
@@ -110,29 +194,26 @@ export function EditBudgetView({
             maxLength={14}
             accessibilityLabel={`${subject} in rupees`}
             testID="budget-amount-input"
+            maxFontSizeMultiplier={1.5}
             style={[typography.display, styles.amount, { color: colors.text }]}
           />
         </View>
-        {amountText !== '' && amount === null ? (
-          <Text variant="caption" tone="negative">
-            Enter an amount up to ₹1 crore, with at most 2 decimals.
+        {amountError ? (
+          <Text
+            variant="caption"
+            tone="negative"
+            accessibilityLiveRegion="polite"
+          >
+            {amountError}
           </Text>
         ) : null}
-        {failed ? (
+        {saveError ? (
           <Text tone="negative" accessibilityLiveRegion="polite">
-            Couldn't save. Please try again.
+            {saveError}
           </Text>
         ) : null}
-      </View>
-      <View
-        style={{
-          padding: spacing.lg,
-          gap: spacing.sm,
-          marginBottom: keyboardHeight,
-          borderTopWidth: StyleSheet.hairlineWidth,
-          borderTopColor: colors.border,
-        }}
-      >
+      </ScrollView>
+      <FormFooter>
         <Button
           label={
             amount === null
@@ -147,12 +228,12 @@ export function EditBudgetView({
           <Button
             label={categoryId ? 'Remove limit' : 'Remove budget'}
             variant="danger"
-            onPress={() => save(null)}
+            onPress={confirmRemove}
             disabled={saving}
             testID="remove-budget"
           />
         ) : null}
-      </View>
+      </FormFooter>
     </View>
   );
 }
@@ -173,6 +254,6 @@ export function EditBudgetScreen({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  amountRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  amountRow: { flexDirection: 'row', alignItems: 'center' },
   amount: { flex: 1, padding: 0 },
 });

@@ -330,6 +330,30 @@ describe('TransferView', () => {
     expect(single.has('transfer-needs-accounts')).toBe(true);
   });
 
+  it('offers to add an account when there are fewer than two', async () => {
+    const onAddAccount = jest.fn();
+    const ui = await mount(
+      <TransferView
+        repository={fakeRepo([ACCOUNTS[0]])}
+        onDone={jest.fn()}
+        onAddAccount={onAddAccount}
+      />,
+    );
+    await ui.act(() => ui.byTestId('transfer-add-account').props.onPress());
+    expect(onAddAccount).toHaveBeenCalled();
+  });
+
+  it('retries when the accounts fail to load', async () => {
+    const repo = fakeRepo();
+    repo.listAccounts.mockRejectedValueOnce(new Error('db'));
+    const ui = await mount(
+      <TransferView repository={repo} onDone={jest.fn()} />,
+    );
+    expect(ui.text()).toContain("Couldn't load your accounts");
+    await ui.act(() => ui.byTestId('retry-transfer-load').props.onPress());
+    expect(ui.has('save-transfer')).toBe(true);
+  });
+
   it('shows an error and stays open when saving fails', async () => {
     const repo = fakeRepo();
     repo.addTransfer.mockRejectedValueOnce(new Error('disk full'));
