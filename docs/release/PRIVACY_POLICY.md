@@ -22,7 +22,7 @@ Arth never asks for bank logins, card numbers, UPI PINs or OTPs, and you should 
 
 ## Optional: reading payment notifications (Android only)
 
-If — and only if — you turn on **automatic capture** and grant Android's *notification access*, Arth reads notifications from **Google Pay, PhonePe, Paytm and BHIM** only, to spot payments you made. Notifications from every other app are ignored without being read or stored.
+If — and only if — you turn on **automatic capture** and grant Android's _notification access_, Arth reads notifications from **Google Pay, PhonePe, Paytm and BHIM** only, to spot payments you made. Notifications from every other app are ignored without being read or stored.
 
 - A detected payment is shown to you in a review list. **It is not added to your spending until you confirm it.**
 - The notification text is parsed on your phone. Only the fields needed for the spend (amount, merchant name, time) are kept, in an encrypted on-device queue, until you confirm or dismiss them. Nothing is sent anywhere.

@@ -50,11 +50,11 @@ Arth is a tracker. It does not move money, lend, or connect to your bank.
 
 Based on Play's definition — "collect" means transmitting off the device (`PUBLISHING_READINESS.md` P5):
 
-| Question | Answer |
-|---|---|
-| Does your app collect or share any required user data types? | **No** |
-| Is all data encrypted in transit? | Not applicable (nothing is transmitted) |
-| Can users request data deletion? | Yes — in-app "Delete all data" and uninstall |
+| Question                                                     | Answer                                       |
+| ------------------------------------------------------------ | -------------------------------------------- |
+| Does your app collect or share any required user data types? | **No**                                       |
+| Is all data encrypted in transit?                            | Not applicable (nothing is transmitted)      |
+| Can users request data deletion?                             | Yes — in-app "Delete all data" and uninstall |
 
 Conditions this relies on (re-check before every release): no network SDKs, `INTERNET` removed from release builds, database excluded from backup and device transfer (`data_extraction_rules.xml`), no crash reporter.
 
