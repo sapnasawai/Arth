@@ -9,8 +9,8 @@ interface MonogramProps {
 }
 
 /**
- * A coloured circle with an initial — stands in for icons until an icon set
- * (which needs react-native-svg) is added. Decorative, so hidden from screen readers.
+ * A coloured circle with an initial, used as a category marker. Decorative, so
+ * hidden from screen readers. (For symbols, use Icon from src/ui/icons.)
  */
 export function Monogram({ label, color, size = 36 }: MonogramProps) {
   return (

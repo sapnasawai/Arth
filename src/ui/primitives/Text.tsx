@@ -10,6 +10,7 @@ export type TextTone = keyof Pick<
   | 'positive'
   | 'negative'
   | 'warning'
+  | 'highlight'
   | 'onAccent'
 >;
 

@@ -34,7 +34,7 @@ Once #25–#31 are on `main`, the coordinator retargets #33 to `main`. After tha
 | ID  | Task                                | Why                                                                                  |
 | --- | ----------------------------------- | ------------------------------------------------------------------------------------ |
 | T7  | Transfers between own accounts (F1) | Money-logic change: needs the owner's go-ahead on the design                         |
-| —   | Charts with `react-native-svg`      | Needs a dependency review. The View-based charts in T4 avoid the dependency for now. |
+| —   | Charts with `react-native-svg`      | react-native-svg is now installed (ADR 0008, icons + pocket arc). Moving charts from Views to SVG is still open. |
 | —   | App lock on a real iPhone           | Needs the owner's phone                                                              |
 | A3  | Claude review in GitHub Actions     | Needs an Anthropic API key (cost). Local reviewers are used meanwhile.               |
 | —   | CSV import                          | Deferred by the owner (2026-12-19)                                                   |

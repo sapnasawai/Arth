@@ -1,8 +1,12 @@
-// The Arth design system. Screens import UI only from here (see CLAUDE.md).
+// The Arth design system ("Pocket" direction: docs/TECHNICAL_ARCHITECTURE.md D2).
+// Screens import UI only from here (see CLAUDE.md).
 export { ThemeProvider, useAppTheme } from './theme/ThemeProvider';
 export { chartPalette } from './theme/tokens';
 export { categoryColor, categoryLabel, incomeColor } from './categoryMeta';
 export { Button } from './primitives/Button';
+export { Icon, type IconProps, type IconSize } from './icons/Icon';
+export type { IconName } from './icons/iconPaths';
+export { PocketArc } from './primitives/PocketArc';
 export { Chip } from './primitives/Chip';
 export { DateField } from './primitives/DateField';
 export { MonthCalendar } from './primitives/MonthCalendar';

@@ -64,7 +64,9 @@
 
 > **Update 2026-12-12:** Paper is deferred to Phase 3, when forms arrive — see [ADR 0003](adr/0003-defer-react-native-paper-to-phase-3.md). Until then `src/ui` uses React Native primitives and design tokens.
 
-Supporting libraries: React Navigation, react-native-reanimated + worklets and gesture-handler are installed ([ADR 0001](adr/0001-navigation-animation-gesture-libraries.md)). react-native-svg is added when icons or charts are built. Charts decided in Phase 8.
+Supporting libraries: React Navigation, react-native-reanimated + worklets and gesture-handler are installed ([ADR 0001](adr/0001-navigation-animation-gesture-libraries.md)). react-native-svg draws icons and the pocket arc ([ADR 0008](adr/0008-react-native-svg.md)). Charts decided in Phase 8.
+
+**Visual direction — "Pocket" (2026-12-27):** warm, friendly everyday money. Greenish-warm neutrals, one **jade** accent for actions and selection, a **marigold** highlight used rarely, and status colours (positive/negative/warning) for status only. Rounded, concentric radius scale (`sm 10 · md 16 · lg 24 · xl 28 · pill`). Signature: the **PocketArc** — a 270° arc showing what's left of today's allowance, draining as you spend and refilling at midnight; over the limit it empties and says so in words. Motion is calm (eased, no bounce near money) and respects Reduce Motion. Icons are one family (Lucide path data, ISC) drawn by our `Icon` component: outline by default, heavier stroke when selected. The bottom bar carries a raised jade **Add** button in the centre. Every text colour role is contrast-tested (WCAG AA, both themes) in `src/ui/theme/__tests__/contrast.test.ts`.
 
 ### D3 — Mobile app architecture
 
