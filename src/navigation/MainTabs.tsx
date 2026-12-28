@@ -8,13 +8,6 @@ import type { MainTabParamList } from './types';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
-const TAB_ORDER: (keyof MainTabParamList)[] = [
-  'Home',
-  'Transactions',
-  'Budgets',
-  'Settings',
-];
-
 // Our own tab bar (icons + a raised Add button in the centre), so logging a
 // spend is one tap away on every tab.
 const renderTabBar = (props: Parameters<typeof PocketTabBar>[0]) => (
@@ -26,11 +19,9 @@ export function MainTabs() {
     <Tab.Navigator
       tabBar={renderTabBar}
       screenOptions={({ route }) => ({
-        // The Add button sits between the tabs, so say the tab position
-        // explicitly: "Home, tab, 1 of 4" (it isn't one of the tabs).
-        tabBarAccessibilityLabel: `${route.name}, tab, ${
-          TAB_ORDER.indexOf(route.name) + 1
-        } of ${TAB_ORDER.length}`,
+        // Just the title: the tab bar's tablist/tab roles give the position,
+        // so adding "tab, 1 of 4" here made screen readers say it twice.
+        tabBarAccessibilityLabel: route.name,
         tabBarButtonTestID: `tab-${route.name}`,
       })}
     >

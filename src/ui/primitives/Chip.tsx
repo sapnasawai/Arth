@@ -14,6 +14,11 @@ interface ChipProps {
   icon?: IconName;
   /** Spoken instead of `label` when the visible text is abbreviated. */
   accessibilityLabel?: string;
+  /**
+   * Set when the chip opens something (e.g. a calendar) instead of being one
+   * option of a group: it's then announced as a button that expands.
+   */
+  expanded?: boolean;
   testID?: string;
 }
 
@@ -25,14 +30,18 @@ export function Chip({
   dotColor,
   icon,
   accessibilityLabel,
+  expanded,
   testID,
 }: ChipProps) {
+  const opens = expanded !== undefined;
   const { colors, radii, spacing } = useAppTheme();
   return (
     <Pressable
       onPress={onPress}
-      accessibilityRole="radio"
-      accessibilityState={{ selected, checked: selected }}
+      accessibilityRole={opens ? 'button' : 'radio'}
+      accessibilityState={
+        opens ? { selected, expanded } : { selected, checked: selected }
+      }
       accessibilityLabel={accessibilityLabel ?? label}
       testID={testID}
       hitSlop={4}

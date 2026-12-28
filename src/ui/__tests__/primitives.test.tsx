@@ -13,7 +13,6 @@ import {
   ListRow,
   SectionHeader,
   SegmentedControl,
-  SwitchRow,
   ThemeProvider,
   Toggle,
   useAppTheme,
@@ -174,6 +173,8 @@ describe('label layout (Android text clipping)', () => {
       n => n.props.accessibilityLabel === 'Details ›' && n.props.onPress,
     );
     expect(StyleSheet.flatten(action.props.style).flexShrink).toBe(1);
+    // A 44pt target on its own, not only through hitSlop.
+    expect(StyleSheet.flatten(action.props.style).minHeight).toBe(44);
   });
 
   it('gives list row text the space between leading and trailing', async () => {
@@ -228,6 +229,11 @@ describe('SegmentedControl', () => {
       false,
       true,
     ]);
+    for (const radio of radios) {
+      expect(
+        StyleSheet.flatten(radio.props.style).minHeight,
+      ).toBeGreaterThanOrEqual(48);
+    }
     await ReactTestRenderer.act(async () => radios[0].props.onPress());
     expect(onChange).toHaveBeenCalledWith('a');
   });
@@ -289,11 +295,14 @@ describe('switch colours (contrast)', () => {
     ['light', lightColors],
     ['dark', darkColors],
   ] as const)(
-    'gives SwitchRow and Toggle a visible off track and thumb (%s)',
+    'gives toggle rows and Toggle a visible off track and thumb (%s)',
     async (scheme, colors) => {
       const r = await render(
         <ThemeProvider scheme={scheme}>
-          <SwitchRow label="Row" value={false} onValueChange={jest.fn()} />
+          <ListRow
+            title="Row"
+            toggle={{ value: false, onValueChange: jest.fn() }}
+          />
           <Toggle label="Toggle" value={false} onValueChange={jest.fn()} />
         </ThemeProvider>,
       );
@@ -353,6 +362,11 @@ describe('BarChart', () => {
     expect(bg('a')).toBe(lightColors.accent);
     expect(bg('b')).toBe(lightColors.surfaceMuted);
     expect(r.root.findAllByType(RNText)).toHaveLength(0);
+    // One summary for screen readers, announced as an image.
+    const chart = r.root.find(
+      n => n.props.accessibilityLabel === 'Test chart' && n.type === View,
+    );
+    expect(chart.props.accessibilityRole).toBe('image');
   });
   it('outlines ordinary bars so they stay visible on a dark card', async () => {
     const r = await render(

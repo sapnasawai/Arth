@@ -199,8 +199,34 @@ describe('Home — today’s pocket', () => {
     expect(arc(r).props.accessibilityLabel).toBe(
       'Left to spend today, amount hidden',
     );
-    // The proportion still shows: it isn't an amount.
-    expect(arc(r).props.accessibilityValue).toMatchObject({ now: 62 });
+    // The visible arc keeps its shape, but screen readers get no "62% left":
+    // with the allowance known from elsewhere, the share gives the amount away.
+    expect(arc(r).props.accessibilityValue).toBeUndefined();
+  });
+
+  // A nested AmountText's own label is ignored inside a parent Text (or an
+  // accessible tile), so each parent must say its sentence itself.
+  const labels = (r: ReactTestRenderer.ReactTestRenderer) =>
+    r.root
+      .findAll(n => typeof n.props.accessibilityLabel === 'string')
+      .map(n => n.props.accessibilityLabel as string);
+
+  it('gives sentences with nested amounts a spoken label', async () => {
+    const r = await render(data());
+    const all = labels(r);
+    expect(all).toContain("You've spent ₹245 today");
+    expect(all).toContain('of ₹645');
+    expect(all).toContain('Spent this month, ₹245, of ₹12,900 budget');
+  });
+
+  it('never reads the mask’s bullets when amounts are hidden', async () => {
+    const r = await render(data(), { hideAmountsByDefault: true });
+    const all = labels(r);
+    expect(all).toContain("You've spent amount hidden today");
+    expect(all).toContain(
+      'Spent this month, amount hidden, of amount hidden budget',
+    );
+    expect(all.join('\n')).not.toMatch(/₹\s?\d|•/);
   });
 
   it('says the monthly budget is used up instead of drawing a pocket', async () => {
@@ -212,6 +238,19 @@ describe('Home — today’s pocket', () => {
     const text = textOf(r);
     expect(text).toContain('Monthly budget used up');
     expect(text).toContain('Over by ₹100');
+    expect(
+      r.root.find(
+        n => n.props.accessibilityLabel === 'Over by ₹100' && n.type === Text,
+      ),
+    ).toBeTruthy();
+    expect(
+      r.root.find(
+        n =>
+          n.type === Text &&
+          n.props.accessibilityRole === 'header' &&
+          deepText(n) === 'Monthly budget used up',
+      ),
+    ).toBeTruthy();
     expect(r.root.findAll(n => n.props.testID === 'pocket-arc')).toHaveLength(
       0,
     );

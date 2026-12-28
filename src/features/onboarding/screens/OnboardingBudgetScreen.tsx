@@ -56,6 +56,7 @@ export function OnboardingBudgetView({
           accessibilityLabel="Skip the budget for now"
           hitSlop={8}
           testID="onboarding-budget-skip"
+          style={styles.skip}
         >
           <Text variant="label" tone="accent">
             Skip for now
@@ -95,4 +96,6 @@ export function OnboardingBudgetScreen({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center' },
+  // A 44pt target on its own; hitSlop doesn't count toward the size.
+  skip: { minHeight: 44, justifyContent: 'center' },
 });
