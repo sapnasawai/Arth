@@ -13,7 +13,7 @@ export function TextField({ style, ...rest }: TextInputProps) {
         {
           color: colors.text,
           backgroundColor: colors.surface,
-          borderColor: colors.border,
+          borderColor: colors.borderStrong,
           borderRadius: radii.md,
           paddingHorizontal: spacing.md,
           paddingVertical: spacing.md,

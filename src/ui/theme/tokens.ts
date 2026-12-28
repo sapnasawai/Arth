@@ -25,6 +25,8 @@ export interface ColorTokens {
   surfaceMuted: string;
   /** Control and input outlines. */
   border: string;
+  /** Outline of a control (text field, unselected chip): ≥ 3:1 on background and surface (WCAG 1.4.11). */
+  borderStrong: string;
   /** Hairline dividers between rows. */
   separator: string;
   /** Unfilled part of progress bars and the pocket arc. */
@@ -49,6 +51,7 @@ export const lightColors: ColorTokens = {
   surfaceRaised: '#FFFFFF',
   surfaceMuted: '#E8EFEB',
   border: '#D5DFD9',
+  borderStrong: '#748A7E',
   separator: '#E3EAE6',
   track: '#DCE6E0',
   text: '#17201B',
@@ -70,6 +73,7 @@ export const darkColors: ColorTokens = {
   surfaceRaised: '#1C2622',
   surfaceMuted: '#1E2925',
   border: '#2C3934',
+  borderStrong: '#6F8178',
   separator: '#25312C',
   track: '#24302B',
   text: '#EDF3EF',

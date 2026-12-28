@@ -13,6 +13,8 @@ export { DateField } from './primitives/DateField';
 export { MonthCalendar } from './primitives/MonthCalendar';
 export { TextField } from './primitives/TextField';
 export { useKeyboardHeight } from './useKeyboardHeight';
+export { announce, useAnnounce } from './useAnnounce';
+export { FormFooter } from './primitives/FormFooter';
 export type { ColorTokens, TextVariant, Theme } from './theme/tokens';
 export { AmountText } from './primitives/AmountText';
 export { BarChart, type BarDatum } from './primitives/BarChart';

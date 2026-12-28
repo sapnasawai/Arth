@@ -45,7 +45,7 @@ export function Chip({
           // Selected is a solid jade pill, so the choice reads at a glance
           // (and not by colour alone: radio state is announced too).
           backgroundColor: selected ? colors.accent : colors.surface,
-          borderColor: selected ? colors.accent : colors.border,
+          borderColor: selected ? colors.accent : colors.borderStrong,
         },
       ]}
     >
