@@ -53,7 +53,7 @@ export function OnboardingAccountView({
   if (count === undefined) {
     return (
       <View style={[styles.center, { backgroundColor: colors.background }]}>
-        <ActivityIndicator color={colors.accent} />
+        <ActivityIndicator color={colors.accent} accessibilityLabel="Loading" />
       </View>
     );
   }

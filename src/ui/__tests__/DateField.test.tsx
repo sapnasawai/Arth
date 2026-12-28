@@ -66,7 +66,11 @@ describe('DateField', () => {
     expect(node('date-yesterday').props.accessibilityState.selected).toBe(
       false,
     );
-    expect(node('date-pick').props.accessibilityLabel).toBe('Pick a date');
+    const pick = node('date-pick');
+    expect(pick.props.accessibilityLabel).toBe('Pick a date');
+    // It opens the calendar, so it's a button that says so, not a radio.
+    expect(pick.props.accessibilityRole).toBe('button');
+    expect(pick.props.accessibilityState.expanded).toBe(false);
     expect(has('date-calendar')).toBe(false);
   });
 
@@ -78,9 +82,10 @@ describe('DateField', () => {
   });
 
   it('opens a calendar on the selected month, with full spoken day names', async () => {
-    const { press, has, title, day } = await render();
+    const { press, has, title, day, node } = await render();
     await press('date-pick');
     expect(has('date-calendar')).toBe(true);
+    expect(node('date-pick').props.accessibilityState.expanded).toBe(true);
     expect(title()).toBe('December 2026');
     const fifteenth = day('Tuesday, 15 December 2026');
     expect(fifteenth.props.accessibilityRole).toBe('button');

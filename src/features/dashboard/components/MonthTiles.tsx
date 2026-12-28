@@ -47,6 +47,16 @@ export function MonthTiles({
   const stacked = fontScale >= STACK_FONT_SCALE;
   const addAccount = onAddAccount ?? onOpenAccounts;
 
+  const amount = (paise: Paise) =>
+    hidden ? 'amount hidden' : formatInr(paise);
+  // Nested AmountText labels are ignored inside a parent Text or an
+  // accessible tile, so each parent says its own sentence (never the mask).
+  const spentLabel = `Spent this month, ${
+    spentThisMonth < 0
+      ? `${amount(-spentThisMonth)} refunded`
+      : amount(spentThisMonth)
+  }${monthlyBudget > 0 ? `, of ${amount(monthlyBudget)} budget` : ''}`;
+
   const balanceTile =
     accountCount === 0 ? (
       // A new user: "₹0" here would look like a real balance. Ask instead.
@@ -70,9 +80,9 @@ export function MonthTiles({
       <Tile
         onPress={onOpenAccounts}
         // F4: say it's an estimate to screen readers as well as on screen.
-        accessibilityLabel={`Balance, estimated, ${
-          hidden ? 'amount hidden' : formatInr(balances.available)
-        } across ${accounts(accountCount)}${
+        accessibilityLabel={`Balance, estimated, ${amount(
+          balances.available,
+        )} across ${accounts(accountCount)}${
           onOpenAccounts ? '. Manage accounts' : ''
         }`}
         testID="open-accounts"
@@ -102,13 +112,22 @@ export function MonthTiles({
         style={[stacked ? styles.column : styles.row, { gap: spacing.md }]}
         testID="month-tiles"
       >
-        <Tile stacked={stacked} testID="spent-tile">
+        <Tile
+          stacked={stacked}
+          accessibilityLabel={spentLabel}
+          testID="spent-tile"
+        >
           <Text variant="label" tone="textMuted">
             Spent this month
           </Text>
           {spentThisMonth < 0 ? (
             // Refunds outweigh spending: say so, rather than "−₹500 spent".
-            <Text variant="title" {...FIT_ONE_LINE} testID="spent-refunded">
+            <Text
+              variant="title"
+              {...FIT_ONE_LINE}
+              accessibilityLabel={`${amount(-spentThisMonth)} refunded`}
+              testID="spent-refunded"
+            >
               <AmountText
                 paise={-spentThisMonth}
                 hidden={hidden}
@@ -126,7 +145,11 @@ export function MonthTiles({
             />
           )}
           {monthlyBudget > 0 ? (
-            <Text variant="caption" tone="textMuted">
+            <Text
+              variant="caption"
+              tone="textMuted"
+              accessibilityLabel={`of ${amount(monthlyBudget)} budget`}
+            >
               of{' '}
               <AmountText
                 paise={monthlyBudget}
@@ -146,9 +169,9 @@ export function MonthTiles({
           disabled={!onPayCardBill}
           accessibilityRole="button"
           // Says what the tap does, and nothing extra when inert.
-          accessibilityLabel={`Card due ${
-            hidden ? 'amount hidden' : formatInr(balances.creditCardDue)
-          }${onPayCardBill ? '. Pay card bill' : ''}`}
+          accessibilityLabel={`Card due ${amount(balances.creditCardDue)}${
+            onPayCardBill ? '. Pay card bill' : ''
+          }`}
           testID="pay-card-bill"
           style={({ pressed }) => [
             styles.dueRow,
@@ -164,7 +187,11 @@ export function MonthTiles({
           ]}
         >
           <Icon name="credit-card" size={20} tone="textMuted" />
-          <Text variant="body" style={styles.grow}>
+          <Text
+            variant="body"
+            style={styles.grow}
+            accessibilityLabel={`Card due ${amount(balances.creditCardDue)}`}
+          >
             Card due{' '}
             <AmountText
               paise={balances.creditCardDue}
@@ -181,7 +208,14 @@ export function MonthTiles({
         </Pressable>
       ) : balances.creditCardCredit > 0 ? (
         // Only when nothing is owed: a credit never offsets another card's due.
-        <Text variant="caption" tone="textMuted" testID="card-credit">
+        <Text
+          variant="caption"
+          tone="textMuted"
+          accessibilityLabel={`Card credit ${amount(
+            balances.creditCardCredit,
+          )}`}
+          testID="card-credit"
+        >
           Card credit{' '}
           <AmountText
             paise={balances.creditCardCredit}

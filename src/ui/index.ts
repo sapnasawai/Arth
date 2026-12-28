@@ -36,7 +36,6 @@ export {
   IconTile,
   type IconTileTone,
 } from './primitives/IconTile';
-export { Monogram } from './primitives/Monogram';
 export { ProgressBar } from './primitives/ProgressBar';
 export { Screen } from './primitives/Screen';
 export { SectionHeader } from './primitives/SectionHeader';
@@ -45,5 +44,4 @@ export {
   SegmentedControl,
   type SegmentOption,
 } from './primitives/SegmentedControl';
-export { SwitchRow } from './primitives/SwitchRow';
 export { Toggle } from './primitives/Toggle';

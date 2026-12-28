@@ -22,6 +22,8 @@ interface PocketCardProps {
 }
 
 const MAX_ARC = 240;
+/** Text inside the fixed-size arc can't grow forever; the arc's label carries the full figures. */
+const ARC_TEXT_MAX_SCALE = 1.6;
 
 /** One line, shrunk to fit at large font sizes; the full amount stays in the accessibility label. */
 const FIT_ONE_LINE = {
@@ -68,10 +70,20 @@ export function PocketCard({ pocket, hidden, onSetBudget }: PocketCardProps) {
   if (pocket.status === 'month_used_up') {
     return (
       <Card style={[cardStyle, styles.start]} testID="pocket-used-up">
-        <Text variant="label" tone="negative">
+        <Text variant="label" tone="negative" accessibilityRole="header">
           Monthly budget used up
         </Text>
-        <Text variant="title" tone="negative">
+        <Text
+          variant="title"
+          tone="negative"
+          // A nested AmountText's own label is ignored inside a parent Text,
+          // so the parent says the whole line (and never reads the mask).
+          accessibilityLabel={
+            pocket.overBy > 0
+              ? `Over by ${hidden ? 'amount hidden' : formatInr(pocket.overBy)}`
+              : 'Nothing left to spend'
+          }
+        >
           {pocket.overBy > 0 ? 'Over by ' : 'Nothing left to spend'}
           {pocket.overBy > 0 ? (
             <AmountText
@@ -105,12 +117,18 @@ export function PocketCard({ pocket, hidden, onSetBudget }: PocketCardProps) {
     <Card style={cardStyle} testID="pocket-card">
       <PocketArc
         fraction={pocket.fraction}
+        hidden={hidden}
         accessibilityLabel={arcLabel}
         overLimitCaption={overCaption}
         size={arcSize}
         testID="pocket-arc"
       >
-        <Text variant="label" tone="textMuted" style={styles.centred}>
+        <Text
+          variant="label"
+          tone="textMuted"
+          style={styles.centred}
+          maxFontSizeMultiplier={ARC_TEXT_MAX_SCALE}
+        >
           Left today
         </Text>
         <AmountText
@@ -118,6 +136,7 @@ export function PocketCard({ pocket, hidden, onSetBudget }: PocketCardProps) {
           hidden={hidden}
           variant="amount"
           style={styles.centred}
+          maxFontSizeMultiplier={ARC_TEXT_MAX_SCALE}
           {...FIT_ONE_LINE}
           testID="allowance-amount"
         />
@@ -128,6 +147,10 @@ export function PocketCard({ pocket, hidden, onSetBudget }: PocketCardProps) {
           numberOfLines={1}
           adjustsFontSizeToFit
           minimumFontScale={0.7}
+          maxFontSizeMultiplier={ARC_TEXT_MAX_SCALE}
+          accessibilityLabel={`of ${
+            hidden ? 'amount hidden' : formatInr(ofAllowance)
+          }`}
         >
           of{' '}
           <AmountText
@@ -168,6 +191,9 @@ function SpentToday({
       variant="label"
       tone="highlight"
       style={styles.strong}
+      accessibilityLabel={`You've spent ${
+        hidden ? 'amount hidden' : formatInr(spent)
+      } today`}
       testID="spent-today"
     >
       You've spent{' '}

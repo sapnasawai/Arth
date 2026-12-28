@@ -125,7 +125,7 @@ describe('chartPalette', () => {
       for (const [, surface] of surfaces) {
         expect(contrastRatio(color, surface)).toBeGreaterThanOrEqual(GRAPHIC);
       }
-      // Monogram draws a white initial on category colours.
+      // White glyphs or initials may be drawn on category colours.
       expect(contrastRatio(color, '#FFFFFF')).toBeGreaterThanOrEqual(TEXT);
     },
   );

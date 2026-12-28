@@ -101,6 +101,12 @@ describe('DashboardView', () => {
     const text = allText(renderer);
 
     expect(text).toContain('Show amounts');
+    // The spoken name matches the visible text (WCAG 2.5.3).
+    const toggle = renderer.root.find(
+      n => n.props.testID === 'toggle-amounts' && n.props.onPress,
+    );
+    expect(toggle.props.accessibilityRole).toBe('button');
+    expect(toggle.props.accessibilityLabel).toBe('Show amounts');
     expect(text).not.toMatch(/₹\d/);
     await ReactTestRenderer.act(async () => renderer.unmount());
   });

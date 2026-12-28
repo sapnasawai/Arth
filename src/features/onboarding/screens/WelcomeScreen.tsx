@@ -47,8 +47,12 @@ export function WelcomeView({ onStart }: WelcomeViewProps) {
       </Text>
       <Card style={{ gap: spacing.md }}>
         {PROMISES.map(item => (
-          <View key={item.title} accessible style={{ gap: spacing.xs }}>
-            <Text variant="label">{item.title}</Text>
+          // Not grouped into one stop: each title is a heading, so screen
+          // reader users can jump between them.
+          <View key={item.title} style={{ gap: spacing.xs }}>
+            <Text variant="label" accessibilityRole="header">
+              {item.title}
+            </Text>
             <Text tone="textMuted">{item.body}</Text>
           </View>
         ))}

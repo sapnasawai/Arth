@@ -67,6 +67,11 @@ interface PocketArcProps {
   /** Replaces the caption when over the limit, so the state is said in words, not only by an empty arc. */
   overLimitCaption?: string;
   size?: number;
+  /**
+   * Privacy mode: the share left would leak how much is left, so screen
+   * readers get no percentage (the visible arc is already the only cue).
+   */
+  hidden?: boolean;
   /** The centre content, usually the remaining amount. */
   children?: ReactNode;
   testID?: string;
@@ -82,6 +87,7 @@ export function PocketArc({
   caption,
   overLimitCaption = 'Over today’s limit',
   size = 240,
+  hidden = false,
   children,
   testID,
 }: PocketArcProps) {
@@ -119,6 +125,8 @@ export function PocketArc({
       accessibilityValue={
         overLimit
           ? { text: overLimitCaption }
+          : hidden
+          ? undefined
           : { min: 0, max: 100, now: percent, text: `${percent}% left` }
       }
       testID={testID}

@@ -84,6 +84,9 @@ export function DateField({
               : 'Pick a date'
           }
           selected={isOther}
+          // Opens the calendar rather than choosing a day itself: a button
+          // that says whether the calendar is showing.
+          expanded={open}
           onPress={() => setOpen(!open)}
           testID={id('pick')}
         />

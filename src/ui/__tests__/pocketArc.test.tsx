@@ -67,7 +67,7 @@ describe('pocketArcPath', () => {
 });
 
 describe('PocketArc', () => {
-  async function render(fraction: number) {
+  async function render(fraction: number, hidden = false) {
     let r!: ReactTestRenderer.ReactTestRenderer;
     await ReactTestRenderer.act(async () => {
       r = ReactTestRenderer.create(
@@ -76,6 +76,7 @@ describe('PocketArc', () => {
             fraction={fraction}
             accessibilityLabel="Left to spend today"
             caption="left today"
+            hidden={hidden}
             testID="pocket"
           >
             <RNText>₹420</RNText>
@@ -115,6 +116,16 @@ describe('PocketArc', () => {
     const r = await render(-0.3);
     expect(caption(r)).toBe('Over today’s limit');
     expect(root(r).props.accessibilityValue).toEqual({
+      text: 'Over today’s limit',
+    });
+  });
+
+  it('reports no percentage while amounts are hidden', async () => {
+    const r = await render(0.42, true);
+    expect(root(r).props.accessibilityValue).toBeUndefined();
+    // Over the limit is a state, not an amount, so it's still said.
+    const over = await render(-0.3, true);
+    expect(root(over).props.accessibilityValue).toEqual({
       text: 'Over today’s limit',
     });
   });
