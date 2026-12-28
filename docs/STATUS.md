@@ -2,30 +2,30 @@
 
 > The one place for **what is true right now**: what's built, what's in flight, what's undecided, what's known to be wrong. Read it at the start of every session; update it at the end (the `/handover` skill does this). Stable rules live in `CLAUDE.md`; decisions in `docs/adr/`.
 >
-> Last updated: 2026-12-27
+> Last updated: 2026-12-29
 
 ## 1. Where the product is
 
-- **The MVP is on `main` (PRs #1–#36, merged 2026-12-27):** everything in `PRODUCT_BRIEF.md` §5 except CSV import, which is deferred.
-  - Quick-add, a transactions list with search and filters, edit and delete.
-  - **Income** entry, kept out of spend and budgets.
-  - Budgets, overall and per category.
-  - Recurring bills with the F2/F3 fixes.
-  - Accounts.
-  - Daily safe-to-spend.
-  - Monthly summary, insights and **analytics**: category, day-by-day and 6-month charts.
-  - **Category rules** learned from corrections (migration 5).
-  - Android notification capture with a review list.
-  - Settings: theme, hide amounts, capture, accounts, bills and rules links, export to CSV, delete all data, About.
-  - **App lock** (biometric or PIN).
-  - `FLAG_SECURE` in release builds.
-- **Engineering system** (#32): CI runs typecheck, lint, format check, tests, an **Android build** and a **secret scan**. A **risk gate** decides from the changed files whether a PR needs the owner's `owner-approved` label. Low-risk PRs labelled `auto-merge` merge themselves after every required check passes. `main` requires all four checks, admins included. See `ENGINEERING_WORKFLOW.md` §4.
-- **In progress** (parallel agents, one worktree each; see `TASKS.md`):
-  - first-run onboarding (release builds start with no accounts);
-  - transfers (F1, migration 6, ADR 0007 proposed);
-  - back-dating spends and income;
-  - a low-risk UI polish PR.
-- **Platforms:** each feature was verified on the Android emulator. iOS was verified for most screens. The iOS simulator can't scroll for our tooling and doesn't enforce Face ID, so **analytics below the fold and app lock still need a real iPhone**.
+- **On `main` (PRs #1–#45, all merged by 2026-12-29):** the whole MVP in `PRODUCT_BRIEF.md` §5 except CSV import (deferred).
+  - Quick-add with back-dating, a transactions list with search and filters, edit and delete.
+  - Income, kept out of spend and budgets. **Transfers** between your own accounts (F1, migration 6).
+  - Budgets, overall and per category. Recurring bills (F2/F3 fixed). Accounts.
+  - **Today's pocket** (`src/core/todayPocket.ts`, `FINANCIAL_DOMAIN.md` §4a): a daily allowance fixed for the IST day.
+  - Monthly summary, insights and analytics charts. Category rules learned from corrections (migration 5).
+  - Android notification capture with a review list. App lock (biometric or PIN). `FLAG_SECURE` in release builds.
+  - First-run onboarding. Settings: theme, hide amounts, capture, accounts, bills, rules, export to CSV, delete all data.
+  - **Pocket design system** (ADR 0008, proposed): jade/marigold tokens, Lucide icons via `react-native-svg`, the Pocket arc, a raised Add tab button, grouped lists on every screen.
+- **Engineering system** (#32): CI runs typecheck, lint, format check, tests, an Android build and a secret scan. A risk gate decides from the changed files whether a PR needs `owner-approved`. See `ENGINEERING_WORKFLOW.md` §4.
+- **Open for review (2026-12-29):**
+  - **#46: accessibility and UI release pass.** It covers all 68 audit findings that apply, including the three release blockers: the bottom safe area, the keyboard covering Save on Android 11+, and invisible input borders.
+  - **Release assets PR:**
+    - the Pocket-arc app icon (adaptive and monochrome on Android, 1024 px on iOS);
+    - jade launch screens;
+    - `INTERNET` removed from release builds;
+    - a privacy policy and Play listing drafts in `docs/release/`.
+- **Platforms:**
+  - Android is verified on the Android 15 emulator, including dark mode at 2× font.
+  - The iOS simulator can't scroll for our tooling and doesn't enforce Face ID, so **app lock and analytics below the fold still need a real iPhone**.
 - **No** backend, cloud resources, real users or real data.
 
 ## 2. Waiting on the owner
@@ -89,38 +89,40 @@ All five were resolved by the owner on 2026-12-19. The document changes are in t
 
 Details and reasoning are in `FINANCIAL_DOMAIN.md` §5.
 
-| #   | Issue                                                                                  | Effect                              | Status                                                                                                   |
-| --- | -------------------------------------------------------------------------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| F1  | No transfer between your own accounts (ATM withdrawal, wallet top-up, card bill).      | Spend or income is counted twice    | **In progress** (`feat/transfers`). Meanwhile the income form warns against logging transfers as income. |
-| F2  | Bills dropped out on their due day whether or not they were paid.                      | Safe-to-spend overstated            | **Fixed** (#27)                                                                                          |
-| F3  | A bill due on day 29–31 never came due in shorter months.                              | Stayed "upcoming"                   | **Fixed** (#27)                                                                                          |
-| F4  | "Total available balance" is a typed-in start plus logged entries, not a bank balance. | Users may trust it as real          | Wording fix in the polish PR                                                                             |
-| F5  | A refund lowers spending in the month it arrives. A month can show negative net spend. | Month comparisons are skewed        | Design choice, shown as "refunded" everywhere. Still to confirm with the owner.                          |
-| —   | Real notification formats are assumed (O14).                                           | Capture may miss real notifications | Waiting on the owner                                                                                     |
-| —   | App lock unverified on a real iPhone.                                                  | iOS lock behaviour unknown          | Needs the owner's phone                                                                                  |
+| #   | Issue                                                                                  | Effect                              | Status                                                                          |
+| --- | -------------------------------------------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------- |
+| F1  | No transfer between your own accounts (ATM withdrawal, wallet top-up, card bill).      | Spend or income is counted twice    | **Fixed**: transfers between own accounts (migration 6, ADR 0007 proposed)      |
+| F2  | Bills dropped out on their due day whether or not they were paid.                      | Safe-to-spend overstated            | **Fixed** (#27)                                                                 |
+| F3  | A bill due on day 29–31 never came due in shorter months.                              | Stayed "upcoming"                   | **Fixed** (#27)                                                                 |
+| F4  | "Total available balance" is a typed-in start plus logged entries, not a bank balance. | Users may trust it as real          | **Fixed**: Home shows "Balance · Estimated from what you've logged"             |
+| F5  | A refund lowers spending in the month it arrives. A month can show negative net spend. | Month comparisons are skewed        | Design choice, shown as "refunded" everywhere. Still to confirm with the owner. |
+| —   | Real notification formats are assumed (O14).                                           | Capture may miss real notifications | Waiting on the owner                                                            |
+| —   | App lock unverified on a real iPhone.                                                  | iOS lock behaviour unknown          | Needs the owner's phone                                                         |
 
 ## 6. Next steps (proposed)
 
-1. Merge the current wave: onboarding, transfers, back-dating, polish. Transfers needs `owner-approved` after review, because it changes money logic and adds migration 6.
-2. **Release readiness** for Play internal testing:
-   - release signing, set up by the owner;
-   - a privacy policy and Play listing text for notification access and biometrics;
-   - a release-build check of `FLAG_SECURE` and first-run onboarding;
-   - an app icon and splash screen.
-3. Real-iPhone checks for app lock and analytics.
-4. O14: the owner's notification format templates, so the parser can be trusted.
-5. Later (roadmap Phase 4+): backend, sign-in, sync. Not started; local-first stays the default.
+1. **Owner:** review and merge #46, then the release-assets PR. Both need `owner-approved`: they touch `src/ui`, `android/`, `ios/` and `scripts/`.
+2. **Owner:** set up Play release signing (upload key + Play App Signing). Claude never handles the keystore. Then follow the internal-testing checklist in `docs/release/PLAY_LISTING.md`.
+3. **Owner:** fill in the `‹…›` placeholders in `docs/release/PRIVACY_POLICY.md` (developer name, contact) and host it at a public URL. Get it reviewed for DPDP (R1).
+4. Real-iPhone checks: app lock, analytics, VoiceOver announcements.
+5. O14: the owner's notification format templates, so the parser can be trusted.
+6. Follow-ups:
+   - the Budgets per-day figure versus the Home pocket;
+   - iOS `NSURLIsExcludedFromBackup`;
+   - accept or revise ADRs 0007 and 0008;
+   - restore the emulator storage threshold.
+7. Later (Phase 4+): backend, sign-in, sync. Local-first stays the default.
 
 ## 7. Last session handover
 
-**2026-12-27: overnight frontend run, then everything merged.**
+**2026-12-29: release readiness.**
 
-- PRs #25–#36 merged in order. #26 shows as merged because #27, which contained it, was merged first.
-- Post-merge settings applied:
-  - required checks: Type-check/lint/test, Android build, Secret scan, Risk gate;
-  - "Allow auto-merge" on;
-  - an `auto-merge` label.
-  - **The owner still needs to create the `owner-approved` label.** The guard hook stops Claude from touching it.
-- Merged worktrees, the temporary `integration/frontend` branch and fully merged local branches were removed.
-- **Left alone:** the owner's checkout `Arth` (old branch, uncommitted iOS files), and `Arth-post-merge` (another session's uncommitted `STATUS.md` edit, now superseded by this file).
-- The next wave is running in the worktrees `Arth-onboarding`, `Arth-transfers`, `Arth-backdating` and `Arth-polish`.
+- #43 (Pocket foundation), #45 (Pocket screens) and #44 (Pocket Home) were merged by the owner. Eight merged worktrees and their local branches were removed.
+- A read-only audit found 68 accessibility and UI issues. Three agents fixed them in parallel worktrees (`fix/a11y-a/b/c`), merged into `fix/a11y-release-pass` → **#46**.
+- Found on the device and fixed:
+  - Android 15 doesn't resize edge-to-edge windows for the keyboard, so the Save button was hidden.
+  - `useKeyboardHeight` now measures from the keyboard's top edge.
+- Release assets are on `chore/release-assets`. The icon is drawn by `scripts/generate-icons.swift` (CoreGraphics, no dependency); the Desktop has a copy of the icon.
+- Worktrees still present:
+  - owner/other sessions: `Arth` and `Arth-post-merge` (untouched);
+  - this session: `Arth-capture` (agent-device runs), `Arth-release` (#46), `Arth-a11y-a/b/c` (merged into #46; remove after merge), `Arth-assets`, `Arth-docs`.
