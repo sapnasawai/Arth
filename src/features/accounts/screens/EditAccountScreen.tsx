@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -6,6 +6,7 @@ import {
   ScrollView,
   StyleSheet,
   View,
+  TextInput,
 } from 'react-native';
 import { formatPaiseForInput, parseRupeesInput } from '../../../core/money';
 import {
@@ -96,6 +97,7 @@ export function EditAccountView({
     accountId ? undefined : null,
   );
   const [name, setName] = useState('');
+  const balanceRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [kind, setKind] = useState<AccountKind>('bank');
   const [balanceText, setBalanceText] = useState('');
   const [saving, setSaving] = useState(false);
@@ -221,6 +223,9 @@ export function EditAccountView({
             maxLength={40}
             accessibilityLabel="Account nickname"
             testID="account-name"
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => balanceRef.current?.focus()}
           />
           <Text
             variant="caption"
@@ -257,6 +262,7 @@ export function EditAccountView({
             maxLength={14}
             accessibilityLabel={`${BALANCE_LABEL[kind]} in rupees`}
             testID="account-balance"
+            ref={balanceRef}
           />
         </View>
         {balance === null ? (

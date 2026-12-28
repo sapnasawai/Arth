@@ -20,6 +20,7 @@ export function CaptureReviewPrompt({
       accessibilityRole="button"
       accessibilityLabel={`${label}. Not counted until you add them.`}
       testID="capture-review-prompt"
+      style={({ pressed }) => pressed && { opacity: 0.7 }}
     >
       <Card style={{ gap: spacing.xs }}>
         <Text variant="heading">{label}</Text>

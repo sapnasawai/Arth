@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
   Alert,
   ScrollView,
   StyleSheet,
   View,
+  TextInput,
 } from 'react-native';
 import { formatPaiseForInput, parseRupeesInput } from '../../../core/money';
 import { CATEGORY_IDS, type CategoryId } from '../../../core/types';
@@ -51,6 +52,8 @@ export function EditBillView({
   const { colors, spacing } = useAppTheme();
   const [loaded, setLoaded] = useState(billId === undefined);
   const [name, setName] = useState('');
+  const amountRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const dueDayRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [amountText, setAmountText] = useState('');
   const [dueDayText, setDueDayText] = useState('');
   const [categoryId, setCategoryId] = useState<CategoryId>('bills');
@@ -161,6 +164,9 @@ export function EditBillView({
             maxLength={60}
             accessibilityLabel="Bill name"
             testID="bill-name"
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => amountRef.current?.focus()}
           />
         </View>
         <View style={{ gap: spacing.xs }}>
@@ -175,6 +181,10 @@ export function EditBillView({
             maxLength={14}
             accessibilityLabel="Expected amount in rupees"
             testID="bill-amount"
+            ref={amountRef}
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => dueDayRef.current?.focus()}
           />
           {amountError ? (
             <Text
@@ -198,6 +208,7 @@ export function EditBillView({
             maxLength={2}
             accessibilityLabel="Due day of the month, 1 to 31"
             testID="bill-due-day"
+            ref={dueDayRef}
           />
           {dueDayError ? (
             <Text

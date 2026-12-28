@@ -1,4 +1,4 @@
-import { Pressable, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import type { Insight } from '../../../core/insights';
 import { Card, Text, useAppTheme } from '../../../ui';
 import { insightText } from '../insightText';
@@ -18,15 +18,24 @@ export function InsightsCard({
   const { spacing } = useAppTheme();
   return (
     <Card style={{ gap: spacing.sm }} testID="insights-card">
-      <Text variant="heading">This month</Text>
+      <Text variant="heading" accessibilityRole="header">
+        This month
+      </Text>
       {insights.length === 0 ? (
         <Text tone="textMuted">
           Log a few more spends and Arth will point out patterns here.
         </Text>
       ) : (
         insights.map(insight => (
-          <View key={insight.kind} accessible>
-            <Text>• {insightText(insight, hidden)}</Text>
+          <View key={insight.kind} style={[styles.row, { gap: spacing.sm }]}>
+            {/* Visual bullet only; a screen reader would say "bullet". */}
+            <Text
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
+              •
+            </Text>
+            <Text style={styles.flex}>{insightText(insight, hidden)}</Text>
           </View>
         ))
       )}
@@ -37,7 +46,7 @@ export function InsightsCard({
         onPress={onOpenSummary}
         accessibilityRole="button"
         accessibilityLabel="Open monthly summary"
-        hitSlop={8}
+        style={styles.link}
         testID="open-summary"
       >
         <Text variant="label" tone="accent">
@@ -47,3 +56,10 @@ export function InsightsCard({
     </Card>
   );
 }
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row' },
+  flex: { flex: 1 },
+  // 44pt target; the text alone is ~18pt tall.
+  link: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
+});

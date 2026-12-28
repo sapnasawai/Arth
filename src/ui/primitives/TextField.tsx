@@ -1,8 +1,14 @@
+import type { ComponentRef, Ref } from 'react';
 import { StyleSheet, TextInput, type TextInputProps } from 'react-native';
 import { useAppTheme } from '../theme/ThemeProvider';
 
+interface TextFieldProps extends TextInputProps {
+  /** Lets a form move focus to this field (returnKeyType="next" chains). */
+  ref?: Ref<ComponentRef<typeof TextInput>>;
+}
+
 /** Single-line text input styled with the theme. */
-export function TextField({ style, ...rest }: TextInputProps) {
+export function TextField({ style, ...rest }: TextFieldProps) {
   const { colors, radii, spacing, typography } = useAppTheme();
   return (
     <TextInput

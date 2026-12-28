@@ -92,7 +92,7 @@ export const darkColors: ColorTokens = {
  * Categorical colours for charts and category markers. Same in both themes:
  * earthy mid-tones that sit beside jade and marigold. Each keeps ≥ 3:1 against
  * both themes' surfaces (so marks stay visible) and white text at ≥ 4.5:1 (for
- * Monogram). Always pair a colour with a text label.
+ * white glyphs on a filled tile). Always pair a colour with a text label.
  */
 export const chartPalette = [
   '#B5532E', // terracotta

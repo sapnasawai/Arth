@@ -991,7 +991,9 @@ describe('AddExpenseView: choosing the date (T8)', () => {
     const { r, press } = await render(fakeRepo());
     await press(pressable(r, 'entry-date-pick'));
     expect(day(r, 'Sunday, 13 December 2026').props.disabled).toBe(true);
-    expect(day(r, 'Saturday, 12 December 2026').props.disabled).toBe(false);
+    expect(day(r, 'Saturday, 12 December 2026, today').props.disabled).toBe(
+      false,
+    );
   });
 
   describe('when editing', () => {

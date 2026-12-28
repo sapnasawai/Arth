@@ -87,7 +87,7 @@ describe('DateField', () => {
     expect(has('date-calendar')).toBe(true);
     expect(node('date-pick').props.accessibilityState.expanded).toBe(true);
     expect(title()).toBe('December 2026');
-    const fifteenth = day('Tuesday, 15 December 2026');
+    const fifteenth = day('Tuesday, 15 December 2026, today');
     expect(fifteenth.props.accessibilityRole).toBe('button');
     expect(fifteenth.props.accessibilityState).toEqual({
       selected: true,
@@ -147,7 +147,7 @@ describe('DateField', () => {
     const { press, day } = await render(TODAY, 'dark');
     await press('date-pick');
     const style = StyleSheet.flatten(
-      day('Tuesday, 15 December 2026').props.style,
+      day('Tuesday, 15 December 2026, today').props.style,
     );
     expect(style.backgroundColor).toBe(darkColors.accent);
   });
