@@ -21,12 +21,14 @@ import type { RootStackScreenProps } from '../../../navigation/types';
 import {
   BarChart,
   Card,
+  Button,
   HorizontalBar,
   Screen,
   SectionHeader,
   Text,
   categoryColor,
   categoryLabel,
+  useAnnounce,
   useAppTheme,
 } from '../../../ui';
 import { insightText } from '../insightText';
@@ -62,11 +64,21 @@ export function MonthlySummaryView({
   const current = monthKeyOf(now);
   const first = earliestMonth(transactions) ?? current;
   const [selected, setSelected] = useState<MonthKey>(current);
+  // Set only by the arrows, so VoiceOver hears the new month after a tap but
+  // nothing on first render (Android reads the title's live region).
+  const [steppedTo, setSteppedTo] = useState<string | null>(null);
+  useAnnounce(steppedTo);
   // If the device clock moves back while the screen is open, the selected
   // month could be "in the future"; show the current month instead.
   const month = selected > current ? current : selected;
   const canGoBack = month > first;
   const canGoForward = month < current;
+  const row = [styles.row, { gap: spacing.sm }];
+  function step(by: number) {
+    const next = shiftMonth(month, by);
+    setSelected(next);
+    setSteppedTo(monthName(next));
+  }
 
   const a = monthAnalytics(transactions, month, now);
   const insights = a.isCurrent
@@ -160,7 +172,7 @@ export function MonthlySummaryView({
         styles.step,
         {
           borderRadius: radii.pill,
-          borderColor: colors.border,
+          borderColor: colors.borderStrong,
           backgroundColor: colors.surface,
         },
         !enabled && styles.disabled,
@@ -179,12 +191,13 @@ export function MonthlySummaryView({
           'Previous month',
           '‹',
           canGoBack,
-          () => setSelected(shiftMonth(month, -1)),
+          () => step(-1),
           'month-previous',
         )}
         <Text
           variant="title"
           accessibilityRole="header"
+          accessibilityLiveRegion="polite"
           style={[styles.flex, styles.centerText]}
           testID="month-title"
         >
@@ -194,7 +207,7 @@ export function MonthlySummaryView({
           'Next month',
           '›',
           canGoForward,
-          () => setSelected(shiftMonth(month, 1)),
+          () => step(1),
           'month-next',
         )}
       </View>
@@ -208,19 +221,19 @@ export function MonthlySummaryView({
             just their spends, and "income − spent" with no income would read
             as overspending every month. */}
         {a.income > 0 ? (
-          <View style={styles.row}>
+          <View style={row}>
             <Text style={styles.flex}>Income</Text>
             <Text tabular tone="positive">
               {inr(a.income)}
             </Text>
           </View>
         ) : null}
-        <View style={styles.row}>
+        <View style={row}>
           <Text style={styles.flex}>Spent</Text>
           <Text tabular>{net(a.spent)}</Text>
         </View>
         {a.income > 0 ? (
-          <View style={styles.row}>
+          <View style={row}>
             <Text variant="label" style={styles.flex}>
               {a.leftOver >= 0 ? 'Left over' : 'Spent more than came in'}
             </Text>
@@ -244,9 +257,17 @@ export function MonthlySummaryView({
 
       {insights.length > 0 ? (
         <Card style={{ gap: spacing.sm }}>
-          <Text variant="heading">Worth knowing</Text>
+          <Text variant="heading" accessibilityRole="header">
+            Worth knowing
+          </Text>
           {insights.map(insight => (
-            <Text key={insight.kind}>• {insightText(insight, hidden)}</Text>
+            <View key={insight.kind} style={[row, styles.top]}>
+              {/* Visual bullet only; screen readers would say "bullet". */}
+              <Text accessibilityElementsHidden importantForAccessibility="no">
+                •
+              </Text>
+              <Text style={styles.flex}>{insightText(insight, hidden)}</Text>
+            </View>
           ))}
         </Card>
       ) : null}
@@ -266,7 +287,7 @@ export function MonthlySummaryView({
               testID={`category-${c.categoryId}`}
               style={{ paddingVertical: spacing.sm, gap: spacing.xs }}
             >
-              <View style={styles.row}>
+              <View style={row}>
                 <View
                   style={[
                     styles.dot,
@@ -309,7 +330,7 @@ export function MonthlySummaryView({
           testID="daily-chart"
         />
         <View
-          style={styles.row}
+          style={row}
           importantForAccessibility="no-hide-descendants"
           accessibilityElementsHidden
         >
@@ -349,7 +370,7 @@ export function MonthlySummaryView({
             }: spent ${net(t.spent)}${
               t.income > 0 ? `, income ${inr(t.income)}` : ''
             }`}
-            style={styles.row}
+            style={row}
           >
             <Text
               variant="label"
@@ -381,22 +402,41 @@ export function MonthlySummaryView({
 export function MonthlySummaryScreen({
   route,
 }: RootStackScreenProps<'MonthlySummary'>) {
-  const { colors } = useAppTheme();
+  const { colors, spacing } = useAppTheme();
   const [transactions, setTransactions] = useState<Transaction[] | null>(null);
   const [failed, setFailed] = useState(false);
-  useFocusEffect(
-    useCallback(() => {
-      repository
-        .getDashboardData()
-        .then(data => setTransactions(data.transactions))
-        .catch(() => setFailed(true));
-    }, []),
-  );
+  const load = useCallback(() => {
+    setFailed(false);
+    repository
+      .getDashboardData()
+      .then(data => setTransactions(data.transactions))
+      .catch(() => setFailed(true));
+  }, []);
+  useFocusEffect(load);
   if (!transactions) {
     return (
-      <View style={[styles.loading, { backgroundColor: colors.background }]}>
+      <View
+        style={[
+          styles.loading,
+          {
+            backgroundColor: colors.background,
+            padding: spacing.xl,
+            gap: spacing.md,
+          },
+        ]}
+      >
         {failed ? (
-          <Text variant="heading">Couldn't load your summary</Text>
+          <>
+            <Text variant="heading" accessibilityRole="header">
+              Couldn't load your summary
+            </Text>
+            <Button
+              label="Try again"
+              variant="secondary"
+              onPress={load}
+              testID="summary-retry"
+            />
+          </>
         ) : (
           <ActivityIndicator
             color={colors.accent}
@@ -420,9 +460,9 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 24,
   },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  row: { flexDirection: 'row', alignItems: 'center' },
+  top: { alignItems: 'flex-start' },
   flex: { flex: 1 },
   centerText: { textAlign: 'center' },
   dot: { width: 10, height: 10, borderRadius: 5 },

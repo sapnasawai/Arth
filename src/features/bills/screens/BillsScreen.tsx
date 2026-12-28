@@ -143,7 +143,7 @@ export function BillsScreen({
   navigation,
   repository = billRepository,
 }: RootStackScreenProps<'Bills'> & { repository?: BillRepository }) {
-  const { colors } = useAppTheme();
+  const { colors, spacing } = useAppTheme();
   const [data, setData] = useState<BillsData | null>(null);
   const [failed, setFailed] = useState(false);
   const [now, setNow] = useState(() => new Date().toISOString());
@@ -162,9 +162,28 @@ export function BillsScreen({
 
   if (!data) {
     return (
-      <View style={[styles.center, { backgroundColor: colors.background }]}>
+      <View
+        style={[
+          styles.center,
+          {
+            backgroundColor: colors.background,
+            padding: spacing.xl,
+            gap: spacing.md,
+          },
+        ]}
+      >
         {failed ? (
-          <Text variant="heading">Couldn't load your bills</Text>
+          <>
+            <Text variant="heading" accessibilityRole="header">
+              Couldn't load your bills
+            </Text>
+            <Button
+              label="Try again"
+              variant="secondary"
+              onPress={load}
+              testID="bills-retry"
+            />
+          </>
         ) : (
           <ActivityIndicator
             color={colors.accent}
@@ -191,9 +210,13 @@ export function BillsScreen({
             {
               text: 'Mark unpaid',
               onPress: () => {
+                // The list is already on screen, so a failure flag alone would
+                // show nothing; tell the user directly.
                 repository
                   .unmarkPaid(row.bill.id)
-                  .then(load, () => setFailed(true));
+                  .then(load, () =>
+                    Alert.alert("Couldn't update the bill. Please try again."),
+                  );
               },
             },
           ],
@@ -208,7 +231,6 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 24,
   },
   amount: { flexShrink: 1, maxWidth: '45%', textAlign: 'right' },
 });

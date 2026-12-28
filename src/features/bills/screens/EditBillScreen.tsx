@@ -13,12 +13,13 @@ import type { RootStackScreenProps } from '../../../navigation/types';
 import {
   Button,
   Chip,
+  FormFooter,
   Text,
   TextField,
   categoryIcon,
   categoryLabel,
+  useAnnounce,
   useAppTheme,
-  useKeyboardHeight,
 } from '../../../ui';
 import { billRepository } from '../billsService';
 import { inr } from '../billText';
@@ -48,7 +49,6 @@ export function EditBillView({
   onDone,
 }: EditBillViewProps) {
   const { colors, spacing } = useAppTheme();
-  const keyboardHeight = useKeyboardHeight();
   const [loaded, setLoaded] = useState(billId === undefined);
   const [name, setName] = useState('');
   const [amountText, setAmountText] = useState('');
@@ -83,6 +83,18 @@ export function EditBillView({
   const dueDay = parseDueDay(dueDayText);
   const canSave =
     name.trim() !== '' && amount !== null && dueDay !== null && !saving;
+  const amountError =
+    amountText !== '' && amount === null
+      ? 'Enter an amount up to ₹1 crore, with at most 2 decimals.'
+      : null;
+  const dueDayError =
+    dueDayText !== '' && dueDay === null
+      ? 'Enter a day from 1 to 31. In shorter months, a later day becomes the last day.'
+      : null;
+  const saveError = failed ? "Couldn't save. Please try again." : null;
+  useAnnounce(amountError);
+  useAnnounce(dueDayError);
+  useAnnounce(saveError);
 
   async function run(action: () => Promise<unknown>) {
     setSaving(true);
@@ -127,7 +139,7 @@ export function EditBillView({
   if (!loaded) {
     return (
       <View style={[styles.center, { backgroundColor: colors.background }]}>
-        <ActivityIndicator color={colors.accent} />
+        <ActivityIndicator color={colors.accent} accessibilityLabel="Loading" />
       </View>
     );
   }
@@ -138,43 +150,65 @@ export function EditBillView({
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }}
       >
-        <TextField
-          value={name}
-          onChangeText={setName}
-          placeholder="Name, e.g. Rent"
-          maxLength={60}
-          accessibilityLabel="Bill name"
-          testID="bill-name"
-        />
-        <TextField
-          value={amountText}
-          onChangeText={setAmountText}
-          placeholder="Expected amount (₹)"
-          keyboardType="decimal-pad"
-          maxLength={14}
-          accessibilityLabel="Expected amount in rupees"
-          testID="bill-amount"
-        />
-        {amountText !== '' && amount === null ? (
-          <Text variant="caption" tone="negative">
-            Enter an amount up to ₹1 crore, with at most 2 decimals.
+        <View style={{ gap: spacing.xs }}>
+          <Text variant="label" tone="textMuted">
+            Name
           </Text>
-        ) : null}
-        <TextField
-          value={dueDayText}
-          onChangeText={setDueDayText}
-          placeholder="Due day of the month (1–31)"
-          keyboardType="number-pad"
-          maxLength={2}
-          accessibilityLabel="Due day of the month, 1 to 31"
-          testID="bill-due-day"
-        />
-        {dueDayText !== '' && dueDay === null ? (
-          <Text variant="caption" tone="negative">
-            Enter a day from 1 to 31. In shorter months, a later day becomes the
-            last day.
+          <TextField
+            value={name}
+            onChangeText={setName}
+            placeholder="e.g. Rent"
+            maxLength={60}
+            accessibilityLabel="Bill name"
+            testID="bill-name"
+          />
+        </View>
+        <View style={{ gap: spacing.xs }}>
+          <Text variant="label" tone="textMuted">
+            Expected amount (₹)
           </Text>
-        ) : null}
+          <TextField
+            value={amountText}
+            onChangeText={setAmountText}
+            placeholder="0"
+            keyboardType="decimal-pad"
+            maxLength={14}
+            accessibilityLabel="Expected amount in rupees"
+            testID="bill-amount"
+          />
+          {amountError ? (
+            <Text
+              variant="caption"
+              tone="negative"
+              accessibilityLiveRegion="polite"
+            >
+              {amountError}
+            </Text>
+          ) : null}
+        </View>
+        <View style={{ gap: spacing.xs }}>
+          <Text variant="label" tone="textMuted">
+            Due day of the month (1–31)
+          </Text>
+          <TextField
+            value={dueDayText}
+            onChangeText={setDueDayText}
+            placeholder="e.g. 5"
+            keyboardType="number-pad"
+            maxLength={2}
+            accessibilityLabel="Due day of the month, 1 to 31"
+            testID="bill-due-day"
+          />
+          {dueDayError ? (
+            <Text
+              variant="caption"
+              tone="negative"
+              accessibilityLiveRegion="polite"
+            >
+              {dueDayError}
+            </Text>
+          ) : null}
+        </View>
         <View
           accessibilityRole="radiogroup"
           accessibilityLabel="Category"
@@ -197,19 +231,11 @@ export function EditBillView({
         </View>
         {failed ? (
           <Text tone="negative" accessibilityLiveRegion="polite">
-            Couldn't save. Please try again.
+            {saveError}
           </Text>
         ) : null}
       </ScrollView>
-      <View
-        style={{
-          padding: spacing.lg,
-          gap: spacing.sm,
-          marginBottom: keyboardHeight,
-          borderTopWidth: StyleSheet.hairlineWidth,
-          borderTopColor: colors.border,
-        }}
-      >
+      <FormFooter>
         <Button
           label={amount === null ? 'Save bill' : `Save bill · ${inr(amount)}`}
           onPress={save}
@@ -225,7 +251,7 @@ export function EditBillView({
             testID="delete-bill"
           />
         ) : null}
-      </View>
+      </FormFooter>
     </View>
   );
 }

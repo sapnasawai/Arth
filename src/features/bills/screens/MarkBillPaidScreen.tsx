@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -21,12 +22,14 @@ import {
   Button,
   Card,
   Chip,
+  FormFooter,
   SectionHeader,
   Text,
   TextField,
+  useAnnounce,
   useAppTheme,
-  useKeyboardHeight,
 } from '../../../ui';
+import { NeedsAccountPrompt } from '../../onboarding/components/NeedsAccountPrompt';
 import { billRepository } from '../billsService';
 import { inr } from '../billText';
 
@@ -43,6 +46,8 @@ interface MarkBillPaidViewProps {
   getNow?: () => string;
   /** For a bill that looks like a card bill: record it as a transfer instead (F1). */
   onRecordAsTransfer?: () => void;
+  /** No account yet: go and add one (recording a payment needs one). */
+  onAddAccount?: () => void;
 }
 
 type Loaded = {
@@ -65,9 +70,9 @@ export function MarkBillPaidView({
   onDone,
   getNow = systemNow,
   onRecordAsTransfer,
+  onAddAccount,
 }: MarkBillPaidViewProps) {
   const { colors, spacing } = useAppTheme();
-  const keyboardHeight = useKeyboardHeight();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [amountText, setAmountText] = useState('');
   const [accountId, setAccountId] = useState('');
@@ -110,6 +115,14 @@ export function MarkBillPaidView({
   }, [repository, billId, getNow]);
 
   const amount = parseRupeesInput(amountText);
+  const amountError =
+    amountText !== '' && amount === null
+      ? 'Enter an amount up to ₹1 crore, with at most 2 decimals.'
+      : null;
+  const saveError =
+    failed && loaded ? "Couldn't save. Please try again." : null;
+  useAnnounce(amountError);
+  useAnnounce(saveError);
 
   async function run(action: () => Promise<void>) {
     setSaving(true);
@@ -125,11 +138,21 @@ export function MarkBillPaidView({
 
   if (!loaded) {
     return (
-      <View style={[styles.center, { backgroundColor: colors.background }]}>
+      <View
+        style={[
+          styles.center,
+          { backgroundColor: colors.background, padding: spacing.xl },
+        ]}
+      >
         {failed ? (
-          <Text variant="heading">This bill is no longer available</Text>
+          <Text variant="heading" accessibilityRole="header">
+            This bill is no longer available
+          </Text>
         ) : (
-          <ActivityIndicator color={colors.accent} />
+          <ActivityIndicator
+            color={colors.accent}
+            accessibilityLabel="Loading"
+          />
         )}
       </View>
     );
@@ -137,6 +160,24 @@ export function MarkBillPaidView({
 
   const { bill, accounts, candidates, months } = loaded;
   const differs = amount !== null && amount !== bill.amount;
+  const hasAccount = accounts.length > 0;
+
+  function confirmLink(tx: Expense) {
+    Alert.alert(
+      `Use ${tx.merchant} for ${bill.name}?`,
+      `The ${inr(tx.amount)} spend on ${formatShortDate(
+        tx.occurredAt,
+      )} marks ${monthAbbr(month)}'s bill paid and counts once.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Mark paid',
+          onPress: () =>
+            run(() => repository.markPaidWithExisting(billId, tx.id, month)),
+        },
+      ],
+    );
+  }
   return (
     <View style={[styles.flex, { backgroundColor: colors.background }]}>
       <ScrollView
@@ -201,19 +242,16 @@ export function MarkBillPaidView({
             {candidates.map(tx => (
               <Pressable
                 key={tx.id}
-                onPress={() =>
-                  run(() =>
-                    repository.markPaidWithExisting(billId, tx.id, month),
-                  )
-                }
+                onPress={() => confirmLink(tx)}
                 disabled={saving}
+                style={({ pressed }) => pressed && styles.pressed}
                 accessibilityRole="button"
                 accessibilityLabel={`Use ${tx.merchant}, ${inr(
                   tx.amount,
                 )} on ${formatShortDate(tx.occurredAt)}`}
                 testID={`link-${tx.id}`}
               >
-                <Card style={styles.candidate}>
+                <Card style={[styles.candidate, { gap: spacing.sm }]}>
                   <Text style={styles.flex} numberOfLines={1}>
                     {tx.merchant} · {formatShortDate(tx.occurredAt)}
                   </Text>
@@ -225,26 +263,46 @@ export function MarkBillPaidView({
           </>
         ) : null}
 
-        <TextField
-          value={amountText}
-          onChangeText={setAmountText}
-          placeholder="Amount paid (₹)"
-          keyboardType="decimal-pad"
-          maxLength={14}
-          accessibilityLabel="Amount paid in rupees"
-          testID="paid-amount"
-        />
-        {amountText !== '' && amount === null ? (
-          <Text variant="caption" tone="negative">
-            Enter an amount up to ₹1 crore, with at most 2 decimals.
-          </Text>
-        ) : differs ? (
-          <Text variant="caption" tone="textMuted">
-            {inr(Math.abs(amount - bill.amount))}{' '}
-            {amount < bill.amount ? 'less' : 'more'} than expected. The bill
-            will still count as paid.
-          </Text>
-        ) : null}
+        {hasAccount ? (
+          <View style={{ gap: spacing.xs }}>
+            <Text variant="label" tone="textMuted">
+              Amount paid (₹)
+            </Text>
+            <TextField
+              value={amountText}
+              onChangeText={setAmountText}
+              placeholder="0"
+              keyboardType="decimal-pad"
+              maxLength={14}
+              accessibilityLabel="Amount paid in rupees"
+              testID="paid-amount"
+            />
+            {amountError ? (
+              <Text
+                variant="caption"
+                tone="negative"
+                accessibilityLiveRegion="polite"
+              >
+                {amountError}
+              </Text>
+            ) : differs ? (
+              <Text variant="caption" tone="textMuted">
+                {inr(Math.abs(amount - bill.amount))}{' '}
+                {amount < bill.amount ? 'less' : 'more'} than expected. The bill
+                will still count as paid.
+              </Text>
+            ) : null}
+          </View>
+        ) : (
+          // Linking a logged spend above still works; only a new payment
+          // needs an account to come out of.
+          <NeedsAccountPrompt
+            subject="A bill payment"
+            onAddAccount={onAddAccount}
+            testID="bill-needs-account"
+            style={{ paddingVertical: spacing.lg }}
+          />
+        )}
         {accounts.length > 1 ? (
           <View
             accessibilityRole="radiogroup"
@@ -268,38 +326,33 @@ export function MarkBillPaidView({
         ) : null}
         {failed ? (
           <Text tone="negative" accessibilityLiveRegion="polite">
-            Couldn't save. Please try again.
+            {saveError}
           </Text>
         ) : null}
       </ScrollView>
-      <View
-        style={{
-          padding: spacing.lg,
-          marginBottom: keyboardHeight,
-          borderTopWidth: StyleSheet.hairlineWidth,
-          borderTopColor: colors.border,
-        }}
-      >
-        <Button
-          label={
-            amount === null
-              ? 'Record payment'
-              : `Record payment · ${inr(amount)}`
-          }
-          onPress={() =>
-            amount !== null &&
-            run(() =>
-              repository.markPaidWithNewSpend(billId, {
-                amount,
-                accountId,
-                month,
-              }),
-            )
-          }
-          disabled={amount === null || accountId === '' || saving}
-          testID="record-payment"
-        />
-      </View>
+      {hasAccount ? (
+        <FormFooter>
+          <Button
+            label={
+              amount === null
+                ? 'Record payment'
+                : `Record payment · ${inr(amount)}`
+            }
+            onPress={() =>
+              amount !== null &&
+              run(() =>
+                repository.markPaidWithNewSpend(billId, {
+                  amount,
+                  accountId,
+                  month,
+                }),
+              )
+            }
+            disabled={amount === null || accountId === '' || saving}
+            testID="record-payment"
+          />
+        </FormFooter>
+      ) : null}
     </View>
   );
 }
@@ -316,6 +369,7 @@ export function MarkBillPaidScreen({
       onRecordAsTransfer={() =>
         navigation.replace('Transfer', { payCard: true })
       }
+      onAddAccount={() => navigation.replace('EditAccount', {})}
     />
   );
 }
@@ -326,8 +380,8 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 24,
   },
   wrap: { flexDirection: 'row', flexWrap: 'wrap' },
-  candidate: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  candidate: { flexDirection: 'row', alignItems: 'center' },
+  pressed: { opacity: 0.7 },
 });

@@ -3,7 +3,7 @@
  */
 
 import ReactTestRenderer from 'react-test-renderer';
-import { Text } from 'react-native';
+import { Alert, Text, type AlertButton } from 'react-native';
 import type { BillsData } from '../../../data/repositories/billRepository';
 import type { Expense } from '../../../data/repositories/transactionRepository';
 import { ThemeProvider } from '../../../ui';
@@ -284,13 +284,45 @@ describe('MarkBillPaidView', () => {
       />,
     );
     expect(text()).toContain('Already logged it?');
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     await act(() => byTestId('link-e1').props.onPress());
+    // Asks first: a stray tap on a card shouldn't mark the bill paid.
+    expect(repository.markPaidWithExisting).not.toHaveBeenCalled();
+    const buttons = alert.mock.calls[0][2] as AlertButton[];
+    const confirm = buttons.find(b => b.text === 'Mark paid');
+    await act(() => confirm?.onPress?.());
+    alert.mockRestore();
     expect(repository.markPaidWithExisting).toHaveBeenCalledWith(
       'rent',
       'e1',
       '2026-12',
     );
     expect(onDone).toHaveBeenCalled();
+  });
+
+  it('explains that a new payment needs an account when there is none', async () => {
+    const onAddAccount = jest.fn();
+    const repository = {
+      ...repo([logged]),
+      getBillsData: jest.fn(async () => ({ ...DATA, accounts: [] })),
+    };
+    const { r, byTestId, act, text } = await mount(
+      <MarkBillPaidView
+        repository={repository}
+        billId="rent"
+        onDone={jest.fn()}
+        getNow={() => NOW}
+        onAddAccount={onAddAccount}
+      />,
+    );
+    expect(text()).toContain('Add an account first');
+    expect(
+      r.root.findAll(n => n.props.testID === 'record-payment'),
+    ).toHaveLength(0);
+    // Linking a spend already logged still works without an account.
+    expect(byTestId('link-e1')).toBeTruthy();
+    await act(() => byTestId('add-account-first').props.onPress());
+    expect(onAddAccount).toHaveBeenCalled();
   });
 
   it("asks which month when last month's bill was never marked, and sends the choice", async () => {

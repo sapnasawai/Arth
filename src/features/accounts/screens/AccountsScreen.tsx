@@ -94,25 +94,43 @@ export function AccountsView({
 export function AccountsScreen({
   navigation,
 }: RootStackScreenProps<'Accounts'>) {
-  const { colors } = useAppTheme();
+  const { colors, spacing } = useAppTheme();
   const [accounts, setAccounts] = useState<AccountWithUsage[] | null>(null);
   const [failed, setFailed] = useState(false);
-  useFocusEffect(
-    useCallback(() => {
-      accountRepository
-        .listAccounts()
-        .then(list => {
-          setAccounts(list);
-          setFailed(false);
-        })
-        .catch(() => setFailed(true));
-    }, []),
-  );
+  const load = useCallback(() => {
+    accountRepository
+      .listAccounts()
+      .then(list => {
+        setAccounts(list);
+        setFailed(false);
+      })
+      .catch(() => setFailed(true));
+  }, []);
+  useFocusEffect(load);
   if (!accounts) {
     return (
-      <View style={[styles.center, { backgroundColor: colors.background }]}>
+      <View
+        style={[
+          styles.center,
+          {
+            backgroundColor: colors.background,
+            padding: spacing.xl,
+            gap: spacing.md,
+          },
+        ]}
+      >
         {failed ? (
-          <Text variant="heading">Couldn't load your accounts</Text>
+          <>
+            <Text variant="heading" accessibilityRole="header">
+              Couldn't load your accounts
+            </Text>
+            <Button
+              label="Try again"
+              variant="secondary"
+              onPress={load}
+              testID="accounts-retry"
+            />
+          </>
         ) : (
           <ActivityIndicator
             color={colors.accent}
@@ -137,7 +155,6 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 24,
   },
   // Shrinks and wraps at large text rather than pushing the name out.
   amount: { flexShrink: 1, maxWidth: '45%', textAlign: 'right' },

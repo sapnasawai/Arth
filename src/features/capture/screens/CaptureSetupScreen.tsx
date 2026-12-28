@@ -66,8 +66,12 @@ export function CaptureSetupView({
       </Text>
       <Card style={{ gap: spacing.md }}>
         {SECTIONS.map(section => (
-          <View key={section.title} accessible style={{ gap: spacing.xs }}>
-            <Text variant="label">{section.title}</Text>
+          // Not grouped: each title is its own heading, so screen-reader
+          // users can jump between the sections.
+          <View key={section.title} style={{ gap: spacing.xs }}>
+            <Text variant="label" accessibilityRole="header">
+              {section.title}
+            </Text>
             <Text tone="textMuted">{section.body}</Text>
           </View>
         ))}

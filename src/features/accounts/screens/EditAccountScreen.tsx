@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Platform,
   ScrollView,
   StyleSheet,
   View,
@@ -21,10 +22,11 @@ import type { RootStackScreenProps } from '../../../navigation/types';
 import {
   Button,
   Chip,
+  FormFooter,
   Text,
   TextField,
+  useAnnounce,
   useAppTheme,
-  useKeyboardHeight,
 } from '../../../ui';
 import { BALANCE_LABEL, KIND_ICON, KIND_LABEL } from '../accountKinds';
 import { accountRepository } from '../accountsService';
@@ -90,7 +92,6 @@ export function EditAccountView({
   onDone,
 }: EditAccountViewProps) {
   const { colors, spacing } = useAppTheme();
-  const keyboardHeight = useKeyboardHeight();
   const [existing, setExisting] = useState<AccountWithUsage | null | undefined>(
     accountId ? undefined : null,
   );
@@ -127,6 +128,14 @@ export function EditAccountView({
   const problem = nameProblem(name);
   const canSave =
     name.trim() !== '' && problem === null && balance !== null && !saving;
+  const balanceError =
+    balance === null
+      ? 'Enter an amount up to ₹1 crore, with at most 2 decimals.'
+      : null;
+  const saveError = failed ? "Couldn't save. Please try again." : null;
+  useAnnounce(problem);
+  useAnnounce(balanceError);
+  useAnnounce(saveError);
 
   async function run(action: () => Promise<unknown>) {
     setSaving(true);
@@ -168,7 +177,7 @@ export function EditAccountView({
   if (existing === undefined) {
     return (
       <View style={[styles.center, { backgroundColor: colors.background }]}>
-        <ActivityIndicator color={colors.accent} />
+        <ActivityIndicator color={colors.accent} accessibilityLabel="Loading" />
       </View>
     );
   }
@@ -201,34 +210,62 @@ export function EditAccountView({
             </View>
           </View>
         )}
-        <TextField
-          value={name}
-          onChangeText={setName}
-          placeholder="Nickname, e.g. Salary account"
-          maxLength={40}
-          accessibilityLabel="Account nickname"
-          testID="account-name"
-        />
-        <Text
-          variant="caption"
-          tone={problem ? 'negative' : 'textMuted'}
-          accessibilityLiveRegion="polite"
-        >
-          {problem ??
-            "Don't enter account or card numbers. The last 4 digits, like ••0000, are fine."}
-        </Text>
-        <TextField
-          value={balanceText}
-          onChangeText={setBalanceText}
-          placeholder={`${BALANCE_LABEL[kind]} (₹)`}
-          keyboardType="decimal-pad"
-          maxLength={14}
-          accessibilityLabel={`${BALANCE_LABEL[kind]} in rupees`}
-          testID="account-balance"
-        />
+        <View style={{ gap: spacing.xs }}>
+          <Text variant="label" tone="textMuted">
+            Nickname
+          </Text>
+          <TextField
+            value={name}
+            onChangeText={setName}
+            placeholder="e.g. Salary account"
+            maxLength={40}
+            accessibilityLabel="Account nickname"
+            testID="account-name"
+          />
+          <Text
+            variant="caption"
+            tone={problem ? 'negative' : 'textMuted'}
+            accessibilityLiveRegion="polite"
+            // Screen readers read "••0000" as "bullet bullet"; say it plainly.
+            accessibilityLabel={
+              problem ??
+              "Don't enter account or card numbers. The last four digits, for example 0000, are fine."
+            }
+          >
+            {problem ??
+              "Don't enter account or card numbers. The last 4 digits, like ••0000, are fine."}
+          </Text>
+        </View>
+        <View style={{ gap: spacing.xs }}>
+          <Text variant="label" tone="textMuted">
+            {BALANCE_LABEL[kind]} (₹)
+          </Text>
+          <TextField
+            value={balanceText}
+            onChangeText={setBalanceText}
+            placeholder="0"
+            // iOS's decimal pad has no minus key, so a card credit ("-500")
+            // couldn't be typed; Android's decimal pad has one.
+            keyboardType={
+              kind === 'credit_card'
+                ? Platform.select({
+                    ios: 'numbers-and-punctuation',
+                    default: 'decimal-pad',
+                  })
+                : 'decimal-pad'
+            }
+            maxLength={14}
+            accessibilityLabel={`${BALANCE_LABEL[kind]} in rupees`}
+            testID="account-balance"
+          />
+        </View>
         {balance === null ? (
-          <Text variant="caption" tone="negative">
-            Enter an amount up to ₹1 crore, with at most 2 decimals.
+          <Text
+            variant="caption"
+            tone="negative"
+            accessibilityLiveRegion="polite"
+          >
+            {balanceError}
           </Text>
         ) : kind === 'credit_card' && balance < 0 ? (
           <Text variant="caption" tone="textMuted" testID="card-credit-hint">
@@ -243,19 +280,11 @@ export function EditAccountView({
         ) : null}
         {failed ? (
           <Text tone="negative" accessibilityLiveRegion="polite">
-            Couldn't save. Please try again.
+            {saveError}
           </Text>
         ) : null}
       </ScrollView>
-      <View
-        style={{
-          padding: spacing.lg,
-          gap: spacing.sm,
-          marginBottom: keyboardHeight,
-          borderTopWidth: StyleSheet.hairlineWidth,
-          borderTopColor: colors.border,
-        }}
-      >
+      <FormFooter>
         <Button
           label={existing ? 'Save changes' : 'Add account'}
           onPress={save}
@@ -277,7 +306,7 @@ export function EditAccountView({
             />
           )
         ) : null}
-      </View>
+      </FormFooter>
     </View>
   );
 }
