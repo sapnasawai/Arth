@@ -51,10 +51,12 @@ export const iconPaths = {
     'M10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
     'M6 12h.01M18 12h.01',
   ],
+  // Lucide "receipt-indian-rupee": the plain "receipt" icon carries a $ sign.
   receipt: [
     'M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z',
-    'M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8',
-    'M12 17.5v-11',
+    'M8 7h8',
+    'M12 17.5 8 15h1a4 4 0 0 0 0-8',
+    'M8 11h8',
   ],
   bell: [
     'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9',
