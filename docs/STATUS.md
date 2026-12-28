@@ -18,7 +18,7 @@
 - **Engineering system** (#32): CI runs typecheck, lint, format check, tests, an Android build and a secret scan. A risk gate decides from the changed files whether a PR needs `owner-approved`. See `ENGINEERING_WORKFLOW.md` §4.
 - **Open for review (2026-12-29):**
   - **#46: accessibility and UI release pass.** It covers all 68 audit findings that apply, including the three release blockers: the bottom safe area, the keyboard covering Save on Android 11+, and invisible input borders.
-  - **Release assets PR:**
+  - **#48: release assets:**
     - the Pocket-arc app icon (adaptive and monochrome on Android, 1024 px on iOS);
     - jade launch screens;
     - `INTERNET` removed from release builds;
