@@ -155,6 +155,16 @@ describe('SettingsView — app lock', () => {
     expect(row.props.accessibilityRole).toBe('switch');
     expect(row.props.accessibilityState.checked).toBe(true);
   });
+
+  it('names the unlock methods of the platform (iOS in tests)', async () => {
+    const { r } = await mount({ supported: true, granted: false, pending: 0 });
+    const text = r.root
+      .findAll(n => typeof n.props.children === 'string')
+      .map(n => n.props.children as string)
+      .join('\n');
+    expect(text).toContain('Face ID, Touch ID or passcode');
+    expect(text).not.toContain('face unlock');
+  });
 });
 
 const capture = { supported: true, granted: false, pending: 0 };

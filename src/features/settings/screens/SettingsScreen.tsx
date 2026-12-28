@@ -1,6 +1,6 @@
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Share } from 'react-native';
+import { Alert, Platform, Share } from 'react-native';
 import { getAppDatabase } from '../../../data/db/appDatabase';
 import { createDataRepository } from '../../../data/repositories/dataRepository';
 import type { ThemePreference } from '../../../data/repositories/preferencesRepository';
@@ -76,20 +76,25 @@ export function SettingsView({
 }: SettingsViewProps) {
   const { spacing } = useAppTheme();
   return (
-    <Screen testID="settings" contentContainerStyle={{ gap: spacing.xl }}>
+    <Screen
+      testID="settings"
+      // A tab root: the tab bar already sits over the bottom inset.
+      bottomInset={false}
+      contentContainerStyle={{ gap: spacing.xl }}
+    >
       <ListSection
         title="Security"
         footer={
           lockEnabled
-            ? 'Arth asks for Face ID, your fingerprint or your phone PIN when you open it, and after 30 seconds away.'
-            : 'Turn on to ask for Face ID, your fingerprint or your phone PIN whenever Arth opens.'
+            ? `Arth asks for your ${UNLOCK_METHODS} when you open it, and after 30 seconds away.`
+            : `Turn on to ask for your ${UNLOCK_METHODS} whenever Arth opens.`
         }
         footerTestID={lockEnabled ? 'lock-on' : 'lock-off'}
       >
         <ListRow
           icon="lock"
           title="App lock"
-          subtitle="Face ID, fingerprint or phone PIN"
+          subtitle={UNLOCK_SUBTITLE}
           wrap
           // The switch shows the saved state; the enable/disable flow (with
           // its own prompts and alerts) decides whether it actually changes.
@@ -319,6 +324,17 @@ function confirmDeleteAll(onDeleted: () => void) {
   );
 }
 
+// Android has no Face ID; its biometric prompt covers fingerprint, face
+// unlock and the screen lock, so name those instead.
+const UNLOCK_SUBTITLE = Platform.select({
+  ios: 'Face ID, Touch ID or passcode',
+  default: 'Fingerprint, face unlock or screen lock',
+});
+const UNLOCK_METHODS = Platform.select({
+  ios: 'Face ID, Touch ID or passcode',
+  default: 'fingerprint, face unlock or screen lock',
+});
+
 function alertNotSaved() {
   Alert.alert("Couldn't save that setting", 'Please try again.');
 }
@@ -340,12 +356,22 @@ export function SettingsScreen({ navigation }: MainTabScreenProps<'Settings'>) {
 
   async function toggleLock() {
     if (lockEnabled) {
-      if (await appLock.disable()) {
-        setLockEnabled(false);
+      try {
+        if (await appLock.disable()) {
+          setLockEnabled(false);
+        }
+      } catch {
+        alertNotSaved();
       }
       return;
     }
-    const result = await appLock.enable();
+    let result: Awaited<ReturnType<typeof appLock.enable>>;
+    try {
+      result = await appLock.enable();
+    } catch {
+      alertNotSaved();
+      return;
+    }
     if (result === 'enabled') {
       setLockEnabled(true);
     } else if (result === 'unsupported_android') {
@@ -356,7 +382,7 @@ export function SettingsScreen({ navigation }: MainTabScreenProps<'Settings'>) {
     } else if (result === 'no_screen_lock') {
       Alert.alert(
         'Set a screen lock first',
-        "App lock uses your phone's own Face ID, fingerprint or PIN. Set one up in your phone's settings, then try again.",
+        `App lock uses your phone's own ${UNLOCK_METHODS}. Set one up in your phone's settings, then try again.`,
       );
     }
   }

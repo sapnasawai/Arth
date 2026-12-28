@@ -3,7 +3,7 @@
  */
 
 import ReactTestRenderer from 'react-test-renderer';
-import { Switch, Text } from 'react-native';
+import { AccessibilityInfo, Switch, Text } from 'react-native';
 import type { CategoryRule } from '../../../core/categoryRules';
 import type { PendingCapture } from '../../../data/repositories/captureRepository';
 import type { QuickAddDefaults } from '../../../data/repositories/transactionRepository';
@@ -188,6 +188,34 @@ describe('ReviewCapturesView', () => {
     );
     await press(byTestId('confirm-c1'));
     expect(text()).toContain("Couldn't save");
+    expect(text()).toContain('Test Grocer');
+  });
+
+  it('says what happened when a card leaves the list', async () => {
+    const spoken = jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibility')
+      .mockImplementation(() => {});
+    // React Native's jest setup already mocks this; drop earlier tests' calls.
+    spoken.mockClear();
+    const captures = fakeCaptures([CAPTURE, { ...CAPTURE, id: 'c2' }]);
+    const { press, byTestId } = await mount(
+      <ReviewCapturesView captures={captures} transactions={transactions} />,
+    );
+    await press(byTestId('confirm-c1'));
+    expect(spoken).toHaveBeenCalledWith('Added ₹1,250.50');
+    await press(byTestId('dismiss-c2'));
+    expect(spoken).toHaveBeenCalledWith('Dismissed');
+    spoken.mockRestore();
+  });
+
+  it('offers to try again when the list cannot load', async () => {
+    const captures = fakeCaptures([CAPTURE]);
+    captures.listPending.mockRejectedValueOnce(new Error('db'));
+    const { press, byTestId, text } = await mount(
+      <ReviewCapturesView captures={captures} transactions={transactions} />,
+    );
+    expect(text()).toContain("Couldn't load captured payments");
+    await press(byTestId('review-retry'));
     expect(text()).toContain('Test Grocer');
   });
 });

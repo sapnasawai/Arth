@@ -2,6 +2,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import type { CategoryRule } from '../../../core/categoryRules';
+import { formatInr } from '../../../core/money';
 import type { CategoryId } from '../../../core/types';
 import type { CategoryRuleRepository } from '../../../data/repositories/categoryRuleRepository';
 import type {
@@ -13,7 +14,15 @@ import type {
   TransactionRepository,
 } from '../../../data/repositories/transactionRepository';
 import type { RootStackScreenProps } from '../../../navigation/types';
-import { Screen, Text, categoryLabel, useAppTheme } from '../../../ui';
+import {
+  Button,
+  Screen,
+  Text,
+  announce,
+  categoryLabel,
+  useAnnounce,
+  useAppTheme,
+} from '../../../ui';
 import {
   captureRepository,
   captureTransactions,
@@ -84,11 +93,16 @@ export function ReviewCapturesView({
     load();
   }, [load, refreshKey]);
 
-  async function act(id: string, action: () => Promise<void>) {
+  const saveError = failed ? "Couldn't save. Please try again." : null;
+  useAnnounce(saveError);
+
+  /** `done`: spoken once the card has gone, so it doesn't vanish silently. */
+  async function act(id: string, action: () => Promise<void>, done: string) {
     setBusyId(id);
     setFailed(false);
     try {
       await action();
+      announce(done);
       onChanged?.();
       await load();
     } catch {
@@ -101,15 +115,40 @@ export function ReviewCapturesView({
 
   if (state.status === 'loading') {
     return (
-      <View style={[styles.center, { backgroundColor: colors.background }]}>
+      <View
+        style={[
+          styles.center,
+          { backgroundColor: colors.background, padding: spacing.xl },
+        ]}
+      >
         <ActivityIndicator color={colors.accent} accessibilityLabel="Loading" />
       </View>
     );
   }
   if (state.status === 'error') {
     return (
-      <View style={[styles.center, { backgroundColor: colors.background }]}>
-        <Text variant="heading">Couldn't load captured payments</Text>
+      <View
+        style={[
+          styles.center,
+          {
+            backgroundColor: colors.background,
+            padding: spacing.xl,
+            gap: spacing.md,
+          },
+        ]}
+      >
+        <Text variant="heading" accessibilityRole="header">
+          Couldn't load captured payments
+        </Text>
+        <Button
+          label="Try again"
+          variant="secondary"
+          onPress={() => {
+            setState({ status: 'loading' });
+            load();
+          }}
+          testID="review-retry"
+        />
       </View>
     );
   }
@@ -119,7 +158,9 @@ export function ReviewCapturesView({
     <Screen testID="review-captures">
       {pending.length === 0 ? (
         <View style={{ gap: spacing.sm }} testID="review-empty">
-          <Text variant="heading">All caught up</Text>
+          <Text variant="heading" accessibilityRole="header">
+            All caught up
+          </Text>
           <Text tone="textMuted">
             New UPI payments will appear here for you to confirm.
           </Text>
@@ -143,7 +184,7 @@ export function ReviewCapturesView({
       ) : null}
       {failed ? (
         <Text tone="negative" accessibilityLiveRegion="polite">
-          Couldn't save. Please try again.
+          {saveError}
         </Text>
       ) : null}
       {pending.map(capture => (
@@ -160,21 +201,29 @@ export function ReviewCapturesView({
             accountId: string,
             learn: boolean,
           ) =>
-            act(capture.id, async () => {
-              // Rule, then confirm, as on Add spend: a failed rule saves
-              // nothing; a failed confirm leaves the rule the user asked for.
-              if (learn && rules && capture.payee) {
-                await rules.upsertRule(capture.payee, categoryId);
-              }
-              await captures.confirm(capture.id, {
-                categoryId,
-                accountId,
-                // The payee as written, or the category when there's none.
-                merchant: capture.payee ?? categoryLabel(categoryId),
-              });
-            })
+            act(
+              capture.id,
+              async () => {
+                // Rule, then confirm, as on Add spend: a failed rule saves
+                // nothing; a failed confirm leaves the rule the user asked for.
+                if (learn && rules && capture.payee) {
+                  await rules.upsertRule(capture.payee, categoryId);
+                }
+                await captures.confirm(capture.id, {
+                  categoryId,
+                  accountId,
+                  // The payee as written, or the category when there's none.
+                  merchant: capture.payee ?? categoryLabel(categoryId),
+                });
+              },
+              `Added ${formatInr(capture.amount, {
+                showPaise: capture.amount % 100 !== 0,
+              })}`,
+            )
           }
-          onDismiss={() => act(capture.id, () => captures.dismiss(capture.id))}
+          onDismiss={() =>
+            act(capture.id, () => captures.dismiss(capture.id), 'Dismissed')
+          }
         />
       ))}
     </Screen>
@@ -211,6 +260,5 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 24,
   },
 });
