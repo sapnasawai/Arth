@@ -53,6 +53,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   title: { flex: 1 },
-  action: { flexShrink: 1, maxWidth: '50%' },
+  // 44pt tall on its own; hitSlop alone doesn't count as the target size.
+  action: {
+    flexShrink: 1,
+    maxWidth: '50%',
+    minHeight: 44,
+    justifyContent: 'center',
+  },
   actionLabel: { textAlign: 'right' },
 });

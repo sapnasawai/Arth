@@ -6,9 +6,12 @@ import {
   createNavigationContainerRef,
   type Theme as NavigationTheme,
 } from '@react-navigation/native';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import {
+  createNativeStackNavigator,
+  type NativeStackNavigationOptions,
+} from '@react-navigation/native-stack';
 import { useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { useAppTheme, type Theme } from '../ui';
 import {
   AddExpenseScreen,
@@ -34,11 +37,35 @@ import { WelcomeScreen } from '../features/onboarding/screens/WelcomeScreen';
 import { OnboardingAccountScreen } from '../features/onboarding/screens/OnboardingAccountScreen';
 import { OnboardingBudgetScreen } from '../features/onboarding/screens/OnboardingBudgetScreen';
 import { OnboardingCaptureScreen } from '../features/onboarding/screens/OnboardingCaptureScreen';
+import { HeaderCancelButton } from './HeaderCancelButton';
 import { screensToCloseOnLock } from './lockStack';
 import { MainTabs } from './MainTabs';
 import type { RootStackParamList } from './types';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
+
+/**
+ * Options for a modal screen. On iOS a modal is a sheet with no back button,
+ * so it gets a "Cancel" at the start of its header (Apple HIG). Android keeps
+ * its header back arrow and the system back gesture.
+ */
+function modalOptions(
+  title: string,
+): (props: {
+  navigation: { goBack: () => void };
+}) => NativeStackNavigationOptions {
+  return ({ navigation }) => ({
+    presentation: 'modal',
+    title,
+    ...(Platform.OS === 'ios'
+      ? {
+          headerLeft: () => (
+            <HeaderCancelButton onPress={() => navigation.goBack()} />
+          ),
+        }
+      : null),
+  });
+}
 
 export const navigationRef = createNavigationContainerRef<RootStackParamList>();
 
@@ -142,17 +169,17 @@ function RootStack() {
           name="AddExpense"
           component={AddExpenseScreen}
           // A modal slides up over the tabs; swiping down or saving closes it.
-          options={{ presentation: 'modal', title: 'Add spend' }}
+          options={modalOptions('Add spend')}
         />
         <Stack.Screen
           name="EditExpense"
           component={EditExpenseScreen}
-          options={{ presentation: 'modal', title: 'Edit spend' }}
+          options={modalOptions('Edit spend')}
         />
         <Stack.Screen
           name="CaptureSetup"
           component={CaptureSetupScreen}
-          options={{ presentation: 'modal', title: 'Automatic capture' }}
+          options={modalOptions('Automatic capture')}
         />
         <Stack.Screen
           name="ReviewCaptures"
@@ -162,7 +189,7 @@ function RootStack() {
         <Stack.Screen
           name="EditBudget"
           component={EditBudgetScreen}
-          options={{ presentation: 'modal', title: 'Budget' }}
+          options={modalOptions('Budget')}
         />
         <Stack.Screen
           name="Bills"
@@ -172,12 +199,12 @@ function RootStack() {
         <Stack.Screen
           name="EditBill"
           component={EditBillScreen}
-          options={{ presentation: 'modal', title: 'Bill' }}
+          options={modalOptions('Bill')}
         />
         <Stack.Screen
           name="MarkBillPaid"
           component={MarkBillPaidScreen}
-          options={{ presentation: 'modal', title: 'Mark paid' }}
+          options={modalOptions('Mark paid')}
         />
         <Stack.Screen
           name="Accounts"
@@ -187,7 +214,7 @@ function RootStack() {
         <Stack.Screen
           name="EditAccount"
           component={EditAccountScreen}
-          options={{ presentation: 'modal', title: 'Account' }}
+          options={modalOptions('Account')}
         />
         <Stack.Screen
           name="MonthlySummary"
@@ -202,7 +229,7 @@ function RootStack() {
         <Stack.Screen
           name="Transfer"
           component={TransferScreen}
-          options={{ presentation: 'modal', title: 'Move money' }}
+          options={modalOptions('Move money')}
         />
       </Stack.Navigator>
     </NavigationContainer>

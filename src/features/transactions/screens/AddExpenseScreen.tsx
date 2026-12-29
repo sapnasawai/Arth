@@ -53,9 +53,10 @@ import {
   TextField,
   categoryIcon,
   categoryLabel,
+  FormFooter,
   type SegmentOption,
+  useAnnounce,
   useAppTheme,
-  useKeyboardHeight,
 } from '../../../ui';
 import { categoryRuleRepository } from '../../categories/categoryRulesService';
 import { AlwaysUseToggle } from '../../categories/components/AlwaysUseToggle';
@@ -127,7 +128,6 @@ export function AddExpenseView({
   onAddAccount,
 }: AddExpenseViewProps) {
   const { colors, radii, spacing, typography } = useAppTheme();
-  const keyboardHeight = useKeyboardHeight();
   const [defaults, setDefaults] = useState<QuickAddDefaults | null>(null);
   const [kind, setKind] = useState<EntryKind>(editing?.kind ?? 'expense');
   const [amountText, setAmountText] = useState(
@@ -155,6 +155,10 @@ export function AddExpenseView({
   const [dateUnavailable, setDateUnavailable] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
+  // Accounts/defaults didn't load: a different problem from a failed save,
+  // with its own message and a retry.
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const isIncome = kind === 'income';
   const nowIso = getNow();
 
@@ -162,6 +166,7 @@ export function AddExpenseView({
     repository
       .getQuickAddDefaults()
       .then(loaded => {
+        setLoadFailed(false);
         setDefaults(loaded);
         // When editing, keep the spend's own account and category.
         if (!editing) {
@@ -171,8 +176,8 @@ export function AddExpenseView({
           }
         }
       })
-      .catch(() => setFailed(true));
-  }, [repository, editing]);
+      .catch(() => setLoadFailed(true));
+  }, [repository, editing, loadAttempt]);
 
   useEffect(() => {
     // Rules are a convenience: if they can't load, logging still works.
@@ -210,6 +215,43 @@ export function AddExpenseView({
   const sourceHint = isIncome ? incomeSourceHint(source) : null;
   const canSave =
     amount !== null && accountValid && sourceProblem === null && !saving;
+
+  const amountError =
+    amountText !== '' && amount === null
+      ? 'Enter an amount up to ₹1 crore, with at most 2 decimals.'
+      : null;
+  const sourceError =
+    sourceProblem && sourceProblem !== 'empty'
+      ? SOURCE_PROBLEM_TEXT[sourceProblem]
+      : null;
+  const noIncomeAccountError =
+    isIncome && defaults && accounts.length === 0
+      ? 'Add a bank, cash or wallet account to log income.'
+      : null;
+  const loadErrorText = loadFailed
+    ? "Couldn't load your accounts and categories."
+    : null;
+  const saveErrorText = failed ? "Couldn't save. Please try again." : null;
+  // iOS has no live regions: speak each error/nudge as it appears.
+  useAnnounce(amountError);
+  useAnnounce(sourceError);
+  useAnnounce(
+    !sourceError && sourceHint === 'own_transfer'
+      ? 'This looks like money moved between your own accounts, not income.'
+      : null,
+  );
+  useAnnounce(noIncomeAccountError);
+  useAnnounce(
+    ruleCategory ? `${categoryLabel(ruleCategory)}, picked by your rule` : null,
+  );
+  useAnnounce(dateUnavailable ? 'That date is no longer available.' : null);
+  useAnnounce(
+    !isIncome && looksLikeCardBillPayment(note)
+      ? "Paying a credit card bill? That isn't a new spend."
+      : null,
+  );
+  useAnnounce(loadErrorText);
+  useAnnounce(saveErrorText);
 
   function switchKind(next: EntryKind) {
     if (next === kind) {
@@ -347,10 +389,10 @@ export function AddExpenseView({
     );
   }
 
-  if (!defaults && !failed) {
+  if (!defaults && !loadFailed) {
     return (
       <View style={[styles.center, { backgroundColor: colors.background }]}>
-        <ActivityIndicator color={colors.accent} />
+        <ActivityIndicator color={colors.accent} accessibilityLabel="Loading" />
       </View>
     );
   }
@@ -406,7 +448,13 @@ export function AddExpenseView({
             {isIncome ? 'Amount received' : 'Amount spent'}
           </Text>
           <View style={[styles.amountRow, { gap: spacing.sm }]}>
-            <Text variant="title" tone="textMuted">
+            {/* Decorative: the input's label already says "in rupees". */}
+            <Text
+              variant="title"
+              tone="textMuted"
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+            >
               ₹
             </Text>
             <TextInput
@@ -420,13 +468,20 @@ export function AddExpenseView({
               maxLength={14}
               accessibilityLabel="Amount in rupees"
               testID="amount-input"
+              // The hero size is already large; cap growth so it still fits.
+              maxFontSizeMultiplier={1.5}
               style={[typography.amount, styles.amount, { color: colors.text }]}
             />
           </View>
         </View>
-        {amountText !== '' && amount === null ? (
-          <Text variant="caption" tone="negative">
-            Enter an amount up to ₹1 crore, with at most 2 decimals.
+        {amountError ? (
+          <Text
+            variant="caption"
+            tone="negative"
+            accessibilityLiveRegion="polite"
+            testID="amount-error"
+          >
+            {amountError}
           </Text>
         ) : null}
 
@@ -441,9 +496,13 @@ export function AddExpenseView({
               accessibilityLabel="Income source"
               testID="source-input"
             />
-            {sourceProblem && sourceProblem !== 'empty' ? (
-              <Text variant="caption" tone="negative">
-                {SOURCE_PROBLEM_TEXT[sourceProblem]}
+            {sourceError ? (
+              <Text
+                variant="caption"
+                tone="negative"
+                accessibilityLiveRegion="polite"
+              >
+                {sourceError}
               </Text>
             ) : sourceHint === 'own_transfer' ? (
               // A nudge, not a block: the words can have innocent meanings.
@@ -485,7 +544,11 @@ export function AddExpenseView({
             </View>
           </View>
         ) : (
-          <View style={{ gap: spacing.sm }} accessibilityRole="radiogroup">
+          <View
+            style={{ gap: spacing.sm }}
+            accessibilityRole="radiogroup"
+            accessibilityLabel="Category"
+          >
             <Text variant="label" tone="textMuted">
               Category
             </Text>
@@ -520,7 +583,11 @@ export function AddExpenseView({
         )}
 
         {accounts.length > 1 ? (
-          <View style={{ gap: spacing.sm }} accessibilityRole="radiogroup">
+          <View
+            style={{ gap: spacing.sm }}
+            accessibilityRole="radiogroup"
+            accessibilityLabel={isIncome ? 'Received in' : 'Paid from'}
+          >
             <Text variant="label" tone="textMuted">
               {isIncome ? 'Received in' : 'Paid from'}
             </Text>
@@ -536,9 +603,13 @@ export function AddExpenseView({
             </View>
           </View>
         ) : null}
-        {isIncome && defaults && accounts.length === 0 ? (
-          <Text variant="caption" tone="negative">
-            Add a bank, cash or wallet account to log income.
+        {noIncomeAccountError ? (
+          <Text
+            variant="caption"
+            tone="negative"
+            accessibilityLiveRegion="polite"
+          >
+            {noIncomeAccountError}
           </Text>
         ) : null}
 
@@ -599,9 +670,25 @@ export function AddExpenseView({
           />
         )}
 
-        {failed ? (
+        {loadErrorText ? (
+          <View style={{ gap: spacing.sm }} testID="load-error">
+            <Text tone="negative" accessibilityLiveRegion="polite">
+              {loadErrorText}
+            </Text>
+            <Button
+              label="Try again"
+              variant="secondary"
+              onPress={() => {
+                setLoadFailed(false);
+                setLoadAttempt(n => n + 1);
+              }}
+              testID="retry-load"
+            />
+          </View>
+        ) : null}
+        {saveErrorText ? (
           <Text tone="negative" accessibilityLiveRegion="polite">
-            Couldn't save. Please try again.
+            {saveErrorText}
           </Text>
         ) : null}
 
@@ -610,8 +697,8 @@ export function AddExpenseView({
             onPress={onManageRules}
             accessibilityRole="link"
             accessibilityLabel="Manage category rules"
-            hitSlop={8}
             testID="manage-rules"
+            style={styles.linkTarget}
           >
             <Text variant="label" tone="accent">
               Manage category rules
@@ -621,15 +708,7 @@ export function AddExpenseView({
       </ScrollView>
       {/* Pinned below the scroll area and above the keyboard, so the quickest
           path is: type the amount → tap Save. iOS's number pad has no Done key. */}
-      <View
-        style={{
-          padding: spacing.lg,
-          marginBottom: keyboardHeight,
-          backgroundColor: colors.surface,
-          borderTopWidth: StyleSheet.hairlineWidth,
-          borderTopColor: colors.separator,
-        }}
-      >
+      <FormFooter>
         <Button
           label={
             editing
@@ -643,17 +722,15 @@ export function AddExpenseView({
           testID="save-expense"
         />
         {editing ? (
-          <View style={{ marginTop: spacing.sm }}>
-            <Button
-              label={isIncome ? 'Delete income' : 'Delete spend'}
-              variant="danger"
-              onPress={confirmDelete}
-              disabled={saving}
-              testID="delete-expense"
-            />
-          </View>
+          <Button
+            label={isIncome ? 'Delete income' : 'Delete spend'}
+            variant="danger"
+            onPress={confirmDelete}
+            disabled={saving}
+            testID="delete-expense"
+          />
         ) : null}
-      </View>
+      </FormFooter>
     </View>
   );
 }
@@ -712,14 +789,16 @@ export function EditExpenseScreen({
           { backgroundColor: colors.background, padding: spacing.lg },
         ]}
       >
-        <Text variant="heading">This transaction is no longer available</Text>
+        <Text variant="heading" accessibilityRole="header">
+          This transaction is no longer available
+        </Text>
       </View>
     );
   }
   if (!entry) {
     return (
       <View style={[styles.center, { backgroundColor: colors.background }]}>
-        <ActivityIndicator color={colors.accent} />
+        <ActivityIndicator color={colors.accent} accessibilityLabel="Loading" />
       </View>
     );
   }
@@ -742,4 +821,5 @@ const styles = StyleSheet.create({
   amountRow: { flexDirection: 'row', alignItems: 'center' },
   amount: { flex: 1, padding: 0 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap' },
+  linkTarget: { minHeight: 44, justifyContent: 'center' },
 });

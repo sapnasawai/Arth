@@ -1,5 +1,12 @@
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
-import { Pressable, StyleSheet, Text as RNText, View } from 'react-native';
+import { useState } from 'react';
+import {
+  type LayoutChangeEvent,
+  Pressable,
+  StyleSheet,
+  Text as RNText,
+  View,
+} from 'react-native';
 import { Icon, type IconName, useAppTheme } from '../ui';
 import type { MainTabParamList } from './types';
 
@@ -15,7 +22,11 @@ const ADD_SIZE = 60;
 // strip (transparent), so the button's whole hit area sits inside its parent:
 // Android doesn't deliver touches to children drawn outside their parent.
 const ADD_RAISE = 20;
+// The tabs' minimum height; they grow with larger text, and the bar follows.
 const BAR_HEIGHT = 56;
+// Tab labels are short and on screen everywhere; past this they'd crowd out
+// the icons. The tab's accessibility label still carries the full name.
+const LABEL_MAX_SCALE = 1.4;
 
 /**
  * Bottom navigation for the Pocket direction: two tabs, a raised Add button,
@@ -29,6 +40,16 @@ export function PocketTabBar({
   insets,
 }: BottomTabBarProps) {
   const { colors, typography } = useAppTheme();
+  // Measured, so the bar's background and the raised Add button follow the
+  // tabs when larger text makes them taller than the minimum.
+  const [tabHeight, setTabHeight] = useState(BAR_HEIGHT);
+  const onTabLayout = (event: LayoutChangeEvent) => {
+    const height = Math.max(
+      BAR_HEIGHT,
+      Math.ceil(event.nativeEvent.layout.height),
+    );
+    setTabHeight(prev => (prev === height ? prev : height));
+  };
 
   const tabs = state.routes.map((route, index) => {
     const { options } = descriptors[route.key];
@@ -56,8 +77,11 @@ export function PocketTabBar({
         onLongPress={onLongPress}
         accessibilityRole="tab"
         accessibilityState={{ selected: focused }}
-        accessibilityLabel={options.tabBarAccessibilityLabel}
+        // The title only: role "tab" and the tablist already give the
+        // position, so "Home, tab, 1 of 4" would be read twice.
+        accessibilityLabel={options.tabBarAccessibilityLabel ?? route.name}
         testID={options.tabBarButtonTestID}
+        onLayout={index === 0 ? onTabLayout : undefined}
         style={styles.tab}
       >
         <Icon
@@ -78,6 +102,7 @@ export function PocketTabBar({
           numberOfLines={1}
           adjustsFontSizeToFit
           minimumFontScale={0.8}
+          maxFontSizeMultiplier={LABEL_MAX_SCALE}
         >
           {route.name}
         </RNText>
@@ -86,7 +111,7 @@ export function PocketTabBar({
   });
 
   const addButton = (
-    <View key="add" style={styles.addSlot}>
+    <View key="add" style={[styles.addSlot, { height: tabHeight + ADD_RAISE }]}>
       <Pressable
         onPress={() => navigation.navigate('AddExpense')}
         accessibilityRole="button"
@@ -117,11 +142,12 @@ export function PocketTabBar({
           {
             backgroundColor: colors.surface,
             borderTopColor: colors.separator,
-            height: BAR_HEIGHT + insets.bottom,
+            height: tabHeight + insets.bottom,
           },
         ]}
       />
       <View
+        accessibilityRole="tablist"
         style={[
           styles.row,
           {
@@ -150,7 +176,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-end' },
   tab: {
     flex: 1,
-    height: BAR_HEIGHT,
+    minHeight: BAR_HEIGHT,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,
@@ -162,8 +188,8 @@ const styles = StyleSheet.create({
   addSlot: {
     flex: 1,
     alignItems: 'center',
-    // The button's top third rises above the bar's top edge, so it reads as raised.
-    height: BAR_HEIGHT + ADD_RAISE,
+    // The button's top third rises above the bar's top edge, so it reads as
+    // raised; the slot's height (tab height + raise) is set inline.
   },
   addButton: {
     width: ADD_SIZE,

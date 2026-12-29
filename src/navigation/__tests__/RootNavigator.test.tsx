@@ -60,6 +60,33 @@ test('the raised Add button in the tab bar opens the Add spend screen', async ()
   await waitForTestId(root, 'amount-input');
 });
 
+test('an iOS modal has a Cancel button in its header that closes it', async () => {
+  // Jest runs the react-native preset as iOS.
+  const { root } = await renderApp();
+  await waitForTestId(root, 'dashboard-ready');
+
+  await ReactTestRenderer.act(async () => {
+    findPressable(root, 'add-spend').props.onPress();
+  });
+  await waitForTestId(root, 'amount-input');
+
+  const cancel = findPressable(root, 'header-cancel');
+  expect(cancel.props.accessibilityRole).toBe('button');
+  expect(cancel.props.accessibilityLabel).toBe('Cancel');
+  await ReactTestRenderer.act(async () => {
+    cancel.props.onPress();
+  });
+  for (let attempt = 0; attempt < 50; attempt++) {
+    if (root.findAll(n => n.props.testID === 'amount-input').length === 0) {
+      break;
+    }
+    await ReactTestRenderer.act(
+      () => new Promise<void>(resolve => setTimeout(resolve, 10)),
+    );
+  }
+  expect(root.findAll(n => n.props.testID === 'amount-input')).toHaveLength(0);
+});
+
 async function waitForTestId(
   root: ReactTestRenderer.ReactTestInstance,
   id: string,
@@ -91,7 +118,15 @@ test('the tab bar exposes tabs, their selected state and the Add button to scree
 
   const home = findPressable(root, 'tab-Home');
   expect(home.props.accessibilityRole).toBe('tab');
-  expect(home.props.accessibilityLabel).toBe('Home, tab, 1 of 4');
+  // The title only: the tab role and the tablist give the position, so the
+  // label mustn't repeat it ("Home, tab, 1 of 4" was read twice).
+  expect(home.props.accessibilityLabel).toBe('Home');
+  expect(
+    root.findAll(
+      n =>
+        n.props.accessibilityRole === 'tablist' && typeof n.type === 'string',
+    ),
+  ).toHaveLength(1);
   expect(home.props.accessibilityState).toEqual({ selected: true });
   expect(findPressable(root, 'tab-Settings').props.accessibilityState).toEqual({
     selected: false,

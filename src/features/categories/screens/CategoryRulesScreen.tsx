@@ -10,12 +10,14 @@ import type { CategoryRule } from '../../../core/categoryRules';
 import type { CategoryRuleRepository } from '../../../data/repositories/categoryRuleRepository';
 import type { RootStackScreenProps } from '../../../navigation/types';
 import {
+  Button,
   ListRow,
   ListSection,
   Screen,
   Text,
   categoryIcon,
   categoryLabel,
+  useAnnounce,
   useAppTheme,
 } from '../../../ui';
 import { categoryRuleRepository } from '../categoryRulesService';
@@ -37,6 +39,7 @@ export function CategoryRulesView({ repository }: CategoryRulesViewProps) {
   const { colors, spacing } = useAppTheme();
   const [state, setState] = useState<State>({ status: 'loading' });
   const [failed, setFailed] = useState(false);
+  useAnnounce(failed ? "Couldn't delete. Please try again." : null);
 
   const load = useCallback(async () => {
     try {
@@ -78,9 +81,27 @@ export function CategoryRulesView({ repository }: CategoryRulesViewProps) {
 
   if (state.status !== 'ready') {
     return (
-      <View style={[styles.center, { backgroundColor: colors.background }]}>
+      <View
+        style={[
+          styles.center,
+          { backgroundColor: colors.background, padding: spacing.xl },
+        ]}
+      >
         {state.status === 'error' ? (
-          <Text variant="heading">Couldn't load your rules</Text>
+          <View style={{ gap: spacing.md, alignItems: 'center' }}>
+            <Text variant="heading" accessibilityRole="header">
+              Couldn't load your rules
+            </Text>
+            <Button
+              label="Try again"
+              variant="secondary"
+              onPress={() => {
+                setState({ status: 'loading' });
+                load();
+              }}
+              testID="rules-retry"
+            />
+          </View>
         ) : (
           <ActivityIndicator
             color={colors.accent}
@@ -99,13 +120,19 @@ export function CategoryRulesView({ repository }: CategoryRulesViewProps) {
         you've already saved.
       </Text>
       {failed ? (
-        <Text tone="negative" accessibilityLiveRegion="polite">
+        <Text
+          tone="negative"
+          accessibilityLiveRegion="polite"
+          accessibilityRole="alert"
+        >
           Couldn't delete. Please try again.
         </Text>
       ) : null}
       {state.rules.length === 0 ? (
         <View style={{ gap: spacing.sm }} testID="rules-empty">
-          <Text variant="heading">No rules yet</Text>
+          <Text variant="heading" accessibilityRole="header">
+            No rules yet
+          </Text>
           <Text tone="textMuted">
             Turn on “Always use …” when you save a spend, and Arth will pick
             that category next time.
@@ -121,6 +148,7 @@ export function CategoryRulesView({ repository }: CategoryRulesViewProps) {
                 <ListRow
                   icon={categoryIcon(rule.categoryId)}
                   title={rule.merchantName}
+                  wrap
                   subtitle={categoryLabel(rule.categoryId)}
                   accessibilityLabel={`${rule.merchantName}: ${categoryLabel(
                     rule.categoryId,
@@ -161,7 +189,6 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 24,
   },
   row: { flexDirection: 'row', alignItems: 'center' },
   flex: { flex: 1 },

@@ -28,10 +28,11 @@ import type { RootStackScreenProps } from '../../../navigation/types';
 import {
   Button,
   Chip,
+  FormFooter,
   Text,
   TextField,
+  useAnnounce,
   useAppTheme,
-  useKeyboardHeight,
 } from '../../../ui';
 import { transferRepository } from '../transferService';
 
@@ -55,6 +56,8 @@ interface TransferViewProps {
   /** "Pay card bill": To = the card owing the most, amount = what it owes. */
   payCard?: boolean;
   getNow?: () => string;
+  /** Offered when there are fewer than two accounts to move money between. */
+  onAddAccount?: () => void;
 }
 
 type Loaded =
@@ -85,9 +88,9 @@ export function TransferView({
   transferId,
   payCard = false,
   getNow = systemNow,
+  onAddAccount,
 }: TransferViewProps) {
   const { colors, spacing, typography } = useAppTheme();
-  const keyboardHeight = useKeyboardHeight();
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' });
   const [amountText, setAmountText] = useState('');
   const [fromId, setFromId] = useState<string | null>(null);
@@ -98,6 +101,7 @@ export function TransferView({
   // and record the transfer twice. A ref changes immediately.
   const savingRef = useRef(false);
   const [failed, setFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -141,7 +145,37 @@ export function TransferView({
     return () => {
       cancelled = true;
     };
-  }, [repository, transferId, payCard]);
+  }, [repository, transferId, payCard, loadAttempt]);
+
+  const accounts = loaded.status === 'ready' ? loaded.accounts : [];
+  const editing = loaded.status === 'ready' ? loaded.editing : null;
+  const from = accounts.find(a => a.id === fromId);
+  const to = accounts.find(a => a.id === toId);
+  const amount = parseRupeesInput(amountText);
+  const noteProblem = transferNoteProblem(note);
+  const warnings = transferWarnings(from, to, amount);
+  const canSave =
+    !!from &&
+    !!to &&
+    from.id !== to.id &&
+    amount !== null &&
+    noteProblem === null &&
+    !saving;
+
+  const amountError =
+    amountText !== '' && amount === null
+      ? 'Enter an amount up to ₹1 crore, with at most 2 decimals.'
+      : null;
+  const noteError = noteProblem ? `${transferProblemText(noteProblem)}.` : null;
+  const saveError = failed ? "Couldn't save. Please try again." : null;
+  // iOS has no live regions: speak errors and warnings as they appear.
+  useAnnounce(amountError);
+  useAnnounce(noteError);
+  useAnnounce(warnings.map(w => warningText(w, from, to)).join(' ') || null);
+  useAnnounce(saveError);
+  useAnnounce(
+    loaded.status === 'failed' ? "Couldn't load your accounts" : null,
+  );
 
   if (loaded.status === 'loading') {
     return (
@@ -158,31 +192,36 @@ export function TransferView({
       <View
         style={[
           styles.center,
-          { backgroundColor: colors.background, padding: spacing.lg },
+          {
+            backgroundColor: colors.background,
+            padding: spacing.lg,
+            gap: spacing.md,
+          },
         ]}
       >
-        <Text variant="heading">
+        <Text
+          variant="heading"
+          accessibilityRole="header"
+          style={styles.centerText}
+        >
           {loaded.status === 'missing'
             ? 'This transfer is no longer available'
             : "Couldn't load your accounts"}
         </Text>
+        {loaded.status === 'failed' ? (
+          <Button
+            label="Try again"
+            variant="secondary"
+            onPress={() => {
+              setLoaded({ status: 'loading' });
+              setLoadAttempt(n => n + 1);
+            }}
+            testID="retry-transfer-load"
+          />
+        ) : null}
       </View>
     );
   }
-
-  const { accounts, editing } = loaded;
-  const from = accounts.find(a => a.id === fromId);
-  const to = accounts.find(a => a.id === toId);
-  const amount = parseRupeesInput(amountText);
-  const noteProblem = transferNoteProblem(note);
-  const warnings = transferWarnings(from, to, amount);
-  const canSave =
-    !!from &&
-    !!to &&
-    from.id !== to.id &&
-    amount !== null &&
-    noteProblem === null &&
-    !saving;
 
   function pickFrom(id: string) {
     // Never the same account on both sides: picking the current To as From
@@ -258,16 +297,33 @@ export function TransferView({
       <View
         style={[
           styles.center,
-          { backgroundColor: colors.background, padding: spacing.lg },
+          {
+            backgroundColor: colors.background,
+            padding: spacing.lg,
+            gap: spacing.md,
+          },
         ]}
         testID="transfer-needs-accounts"
       >
-        <Text variant="heading" style={styles.centerText}>
+        <Text
+          variant="heading"
+          accessibilityRole="header"
+          style={styles.centerText}
+        >
           Add another account first
         </Text>
         <Text tone="textMuted" style={styles.centerText}>
           Moving money needs two accounts, for example a bank account and Cash.
         </Text>
+        {onAddAccount ? (
+          <View style={styles.stretch}>
+            <Button
+              label="Add an account"
+              onPress={onAddAccount}
+              testID="transfer-add-account"
+            />
+          </View>
+        ) : null}
       </View>
     );
   }
@@ -283,8 +339,14 @@ export function TransferView({
           Moving money between your own accounts isn't spending or income, so it
           doesn't change what you've spent. Only the two balances change.
         </Text>
-        <View style={styles.amountRow}>
-          <Text variant="display" tone="textMuted">
+        <View style={[styles.amountRow, { gap: spacing.sm }]}>
+          {/* Decorative: the input's label already says "in rupees". */}
+          <Text
+            variant="display"
+            tone="textMuted"
+            accessibilityElementsHidden
+            importantForAccessibility="no"
+          >
             ₹
           </Text>
           <TextInput
@@ -297,12 +359,17 @@ export function TransferView({
             maxLength={14}
             accessibilityLabel="Amount in rupees"
             testID="transfer-amount"
+            maxFontSizeMultiplier={1.5}
             style={[typography.display, styles.amount, { color: colors.text }]}
           />
         </View>
-        {amountText !== '' && amount === null ? (
-          <Text variant="caption" tone="negative">
-            Enter an amount up to ₹1 crore, with at most 2 decimals.
+        {amountError ? (
+          <Text
+            variant="caption"
+            tone="negative"
+            accessibilityLiveRegion="polite"
+          >
+            {amountError}
           </Text>
         ) : null}
 
@@ -368,9 +435,13 @@ export function TransferView({
           accessibilityLabel="Note"
           testID="transfer-note"
         />
-        {noteProblem ? (
-          <Text variant="caption" tone="negative">
-            {transferProblemText(noteProblem)}.
+        {noteError ? (
+          <Text
+            variant="caption"
+            tone="negative"
+            accessibilityLiveRegion="polite"
+          >
+            {noteError}
           </Text>
         ) : null}
 
@@ -386,21 +457,13 @@ export function TransferView({
           </Text>
         ))}
 
-        {failed ? (
+        {saveError ? (
           <Text tone="negative" accessibilityLiveRegion="polite">
-            Couldn't save. Please try again.
+            {saveError}
           </Text>
         ) : null}
       </ScrollView>
-      <View
-        style={{
-          padding: spacing.lg,
-          gap: spacing.sm,
-          marginBottom: keyboardHeight,
-          borderTopWidth: StyleSheet.hairlineWidth,
-          borderTopColor: colors.border,
-        }}
-      >
+      <FormFooter>
         <Button
           label={
             editing
@@ -422,7 +485,7 @@ export function TransferView({
             testID="delete-transfer"
           />
         ) : null}
-      </View>
+      </FormFooter>
     </View>
   );
 }
@@ -447,15 +510,19 @@ export function TransferScreen({
       transferId={transferId}
       payCard={payCard}
       onDone={() => navigation.goBack()}
+      // Replace, as Add spend does: after saving the account the user is back
+      // where they started rather than on a dead-end screen.
+      onAddAccount={() => navigation.replace('EditAccount', {})}
     />
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 8 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   centerText: { textAlign: 'center' },
-  amountRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  stretch: { alignSelf: 'stretch' },
+  amountRow: { flexDirection: 'row', alignItems: 'center' },
   amount: { flex: 1, padding: 0 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap' },
 });

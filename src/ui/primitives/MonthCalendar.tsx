@@ -129,8 +129,10 @@ export function MonthCalendar({
                 onPress={() => onSelect(date)}
                 disabled={disabled}
                 accessibilityRole="button"
-                accessibilityLabel={formatLongDate(date)}
-                accessibilityHint={isToday ? 'Today' : undefined}
+                // "today" is part of the name, not a hint: iOS users can turn hints off.
+                accessibilityLabel={`${formatLongDate(date)}${
+                  isToday ? ', today' : ''
+                }`}
                 accessibilityState={{ selected: isSelected, disabled }}
                 testID={testID ? `${testID}-day-${date.day}` : undefined}
                 style={[

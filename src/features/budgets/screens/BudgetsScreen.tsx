@@ -37,13 +37,22 @@ const inr = (paise: number) =>
 const spentText = (spent: number) =>
   spent < 0 ? `${inr(-spent)} refunded` : `${inr(spent)} spent`;
 
-function statusText(row: { remaining: number | null }): string {
-  if (row.remaining === null) {
+function remainingText(remaining: number | null): string {
+  if (remaining === null) {
     return 'No limit';
   }
-  return row.remaining < 0
-    ? `${inr(-row.remaining)} over`
-    : `${inr(row.remaining)} left`;
+  return remaining < 0 ? `${inr(-remaining)} over` : `${inr(remaining)} left`;
+}
+
+// Near the limit is said in words too, not by the bar's colour alone.
+const nearText = (status: BudgetStatus) =>
+  status === 'near' ? ' · nearly used' : '';
+
+function statusText(row: {
+  remaining: number | null;
+  status: BudgetStatus;
+}): string {
+  return `${remainingText(row.remaining)}${nearText(row.status)}`;
 }
 
 function billsSummary(bills: BudgetsModel['bills']): string {
@@ -99,13 +108,15 @@ function CategoryRow({
       }`}
       testID={`budget-row-${row.categoryId}`}
       trailing={
-        // Over is said in words ("₹200 over"), not by colour alone.
+        // Over and near are said in words ("₹200 over"), not by colour alone.
         <Text
           variant="label"
           tabular
           tone={
             row.status === 'over'
               ? 'negative'
+              : row.status === 'near'
+              ? 'warning'
               : row.limit === null
               ? 'accent'
               : 'textMuted'
@@ -138,10 +149,13 @@ export function BudgetsView({
   const { spacing } = useAppTheme();
   const { overall } = model;
   return (
-    <Screen testID="budgets">
+    // A tab root: the tab bar already sits above the bottom inset.
+    <Screen testID="budgets" bottomInset={false}>
       {overall === null ? (
         <Card style={{ gap: spacing.md }} testID="budget-empty">
-          <Text variant="heading">Set a monthly budget</Text>
+          <Text variant="heading" accessibilityRole="header">
+            Set a monthly budget
+          </Text>
           <Text tone="textMuted">
             Arth uses it to work out how much is safe to spend each day, after
             your bills. You can change it any time.
@@ -154,7 +168,7 @@ export function BudgetsView({
         </Card>
       ) : (
         <Card style={{ gap: spacing.sm }} testID="budget-overall">
-          <View style={styles.rowHeader}>
+          <View style={[styles.rowHeader, { gap: spacing.sm }]}>
             <Text variant="label" tone="textMuted" style={styles.flex}>
               Monthly budget
             </Text>
@@ -162,8 +176,8 @@ export function BudgetsView({
               onPress={onEditMonthly}
               accessibilityRole="button"
               accessibilityLabel="Change monthly budget"
-              hitSlop={8}
               testID="edit-monthly-budget"
+              style={styles.linkTarget}
             >
               <Text variant="label" tone="accent">
                 Change
@@ -190,7 +204,9 @@ export function BudgetsView({
             tone={overall.status === 'over' ? 'negative' : 'text'}
             variant="label"
           >
-            {statusText(overall)} after bills · based on what you've logged
+            {`${remainingText(overall.remaining)} after bills${nearText(
+              overall.status,
+            )} · based on what you've logged`}
           </Text>
         </Card>
       )}
@@ -249,28 +265,54 @@ export function BudgetsScreen({
   repository = budgetRepository,
   getNow = systemNow,
 }: MainTabScreenProps<'Budgets'> & BudgetsScreenDeps) {
-  const { colors } = useAppTheme();
+  const { colors, spacing } = useAppTheme();
   const [model, setModel] = useState<BudgetsModel | null>(null);
   const [failed, setFailed] = useState(false);
 
+  const load = useCallback(() => {
+    repository
+      .getBudgetData()
+      .then(data => {
+        setModel(buildBudgetsModel(data, getNow()));
+        setFailed(false);
+      })
+      .catch(() => setFailed(true));
+  }, [repository, getNow]);
+
   // Reload on every focus: budgets change in the edit modal, spends elsewhere.
-  useFocusEffect(
-    useCallback(() => {
-      repository
-        .getBudgetData()
-        .then(data => {
-          setModel(buildBudgetsModel(data, getNow()));
-          setFailed(false);
-        })
-        .catch(() => setFailed(true));
-    }, [repository, getNow]),
-  );
+  useFocusEffect(load);
 
   if (!model) {
     return (
-      <View style={[styles.center, { backgroundColor: colors.background }]}>
+      <View
+        style={[
+          styles.center,
+          {
+            backgroundColor: colors.background,
+            padding: spacing.xl,
+            gap: spacing.md,
+          },
+        ]}
+      >
         {failed ? (
-          <Text variant="heading">Couldn't load your budgets</Text>
+          <>
+            <Text
+              variant="heading"
+              accessibilityRole="header"
+              accessibilityLiveRegion="polite"
+            >
+              Couldn't load your budgets
+            </Text>
+            <Button
+              label="Try again"
+              variant="secondary"
+              onPress={() => {
+                setFailed(false);
+                load();
+              }}
+              testID="retry-budgets"
+            />
+          </>
         ) : (
           <ActivityIndicator
             color={colors.accent}
@@ -297,9 +339,9 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 24,
   },
-  rowHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  rowHeader: { flexDirection: 'row', alignItems: 'center' },
+  linkTarget: { minHeight: 44, justifyContent: 'center' },
   status: { flexShrink: 1, maxWidth: '40%', textAlign: 'right' },
   flex: { flex: 1 },
 });

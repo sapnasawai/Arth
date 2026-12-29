@@ -2,6 +2,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   SectionList,
   StyleSheet,
@@ -135,6 +136,72 @@ export function TransactionsView({
     kindShown === 'spends' ||
     (kindShown === 'all' && (d.spent !== 0 || d.received === 0));
 
+  const noneAtAll =
+    state.status === 'ready' &&
+    state.transactions.length === 0 &&
+    state.transfers.length === 0;
+  // Search and filters scroll with the list, so at large text sizes they
+  // don't pin half the screen. Passed as an element (not an inline component
+  // type) so the search field is never remounted and keeps focus while typing.
+  const listHeader = useMemo(
+    () =>
+      noneAtAll ? undefined : (
+        <View
+          style={{
+            paddingTop: spacing.lg,
+            paddingBottom: spacing.sm,
+            gap: spacing.sm,
+          }}
+        >
+          <View style={{ paddingHorizontal: spacing.lg }}>
+            <View style={styles.searchRow}>
+              <TextField
+                value={query}
+                onChangeText={setQuery}
+                placeholder="Search transactions"
+                accessibilityLabel="Search transactions"
+                autoCorrect={false}
+                returnKeyType="search"
+                clearButtonMode="while-editing"
+                testID="transactions-search"
+                style={
+                  Platform.OS === 'android' && query !== ''
+                    ? styles.searchWithClear
+                    : undefined
+                }
+              />
+              {/* iOS draws its own clear button (clearButtonMode); Android has none. */}
+              {Platform.OS === 'android' && query !== '' ? (
+                <Pressable
+                  onPress={() => setQuery('')}
+                  accessibilityRole="button"
+                  accessibilityLabel="Clear search"
+                  testID="clear-search"
+                  style={styles.clearButton}
+                >
+                  <Text
+                    tone="textMuted"
+                    accessibilityElementsHidden
+                    importantForAccessibility="no"
+                  >
+                    ✕
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
+          </View>
+          <TransactionFilters
+            filter={filter}
+            onChange={setFilter}
+            months={months}
+            categories={categories}
+            nowIso={now}
+          />
+        </View>
+      ),
+    [noneAtAll, spacing, query, filter, months, categories, now],
+  );
+
   if (state.status === 'loading') {
     return (
       <View style={[styles.center, { backgroundColor: colors.background }]}>
@@ -150,21 +217,30 @@ export function TransactionsView({
       <View
         style={[
           styles.center,
-          { backgroundColor: colors.background, gap: spacing.md },
+          {
+            backgroundColor: colors.background,
+            gap: spacing.md,
+            padding: spacing.lg,
+          },
         ]}
       >
-        <Text variant="heading">Couldn't load your transactions</Text>
-        <Pressable onPress={reload} accessibilityRole="button">
-          <Text variant="label" tone="accent">
-            Try again
-          </Text>
-        </Pressable>
+        <Text
+          variant="heading"
+          accessibilityRole="header"
+          accessibilityLiveRegion="polite"
+        >
+          Couldn't load your transactions
+        </Text>
+        <Button
+          label="Try again"
+          variant="secondary"
+          onPress={reload}
+          testID="retry-transactions"
+        />
       </View>
     );
   }
 
-  const noneAtAll =
-    state.transactions.length === 0 && state.transfers.length === 0;
   const filtered = isFiltered(filter);
   const searched = query.trim() !== '';
   const noMatchText = searched
@@ -184,35 +260,6 @@ export function TransactionsView({
       ]}
       testID="transactions-ready"
     >
-      {!noneAtAll ? (
-        <View
-          style={{
-            paddingTop: spacing.lg,
-            paddingBottom: spacing.sm,
-            gap: spacing.sm,
-          }}
-        >
-          <View style={{ paddingHorizontal: spacing.lg }}>
-            <TextField
-              value={query}
-              onChangeText={setQuery}
-              placeholder="Search transactions"
-              accessibilityLabel="Search transactions"
-              autoCorrect={false}
-              returnKeyType="search"
-              clearButtonMode="while-editing"
-              testID="transactions-search"
-            />
-          </View>
-          <TransactionFilters
-            filter={filter}
-            onChange={setFilter}
-            months={months}
-            categories={categories}
-            nowIso={now}
-          />
-        </View>
-      ) : null}
       <SectionList<ListEntry, (typeof sections)[number]>
         sections={sections}
         // Transfers live in their own table; prefix so ids can never clash.
@@ -227,6 +274,7 @@ export function TransactionsView({
           paddingBottom: spacing.xl,
         }}
         ItemSeparatorComponent={ListSeparator}
+        ListHeaderComponent={listHeader}
         renderSectionHeader={({ section }) => (
           // A quiet label above each day's group, aligned with the row text.
           <View
@@ -305,8 +353,10 @@ export function TransactionsView({
           </ListGroupItem>
         )}
         ListEmptyComponent={
-          <View style={[styles.empty, { padding: spacing.xl }]}>
-            <Text variant="heading">
+          <View
+            style={[styles.empty, { padding: spacing.xl, gap: spacing.sm }]}
+          >
+            <Text variant="heading" accessibilityRole="header">
               {noneAtAll ? 'No transactions yet' : 'No matches'}
             </Text>
             <Text tone="textMuted" style={styles.emptyText}>
@@ -366,6 +416,18 @@ const styles = StyleSheet.create({
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between' },
   sectionTitle: { flex: 1 },
   headerAmounts: { flexDirection: 'row' },
-  empty: { alignItems: 'center', gap: 8 },
+  empty: { alignItems: 'center' },
+  searchRow: { justifyContent: 'center' },
+  searchWithClear: { paddingRight: 44 },
+  clearButton: {
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    bottom: 0,
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   emptyText: { textAlign: 'center' },
 });

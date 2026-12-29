@@ -72,6 +72,21 @@ describe.each(themes)('%s theme', (_name, colors) => {
     ).toBeGreaterThanOrEqual(TEXT);
   });
 
+  it.each(backgrounds)(
+    'borderStrong (control outlines) on %s is at least 3:1',
+    bg => {
+      expect(
+        contrastRatio(colors.borderStrong, colors[bg]),
+      ).toBeGreaterThanOrEqual(GRAPHIC);
+    },
+  );
+
+  it('borderStrong (chip outline) on surfaceMuted is at least 3:1', () => {
+    expect(
+      contrastRatio(colors.borderStrong, colors.surfaceMuted),
+    ).toBeGreaterThanOrEqual(GRAPHIC);
+  });
+
   it('onAccent on accent is at least 4.5:1', () => {
     expect(
       contrastRatio(colors.onAccent, colors.accent),
@@ -110,7 +125,7 @@ describe('chartPalette', () => {
       for (const [, surface] of surfaces) {
         expect(contrastRatio(color, surface)).toBeGreaterThanOrEqual(GRAPHIC);
       }
-      // Monogram draws a white initial on category colours.
+      // White glyphs or initials may be drawn on category colours.
       expect(contrastRatio(color, '#FFFFFF')).toBeGreaterThanOrEqual(TEXT);
     },
   );

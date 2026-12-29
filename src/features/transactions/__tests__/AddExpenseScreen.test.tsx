@@ -175,6 +175,56 @@ describe('AddExpenseView', () => {
   });
 });
 
+describe('AddExpenseView accessibility', () => {
+  it('names its choice groups and hides the decorative ₹ sign', async () => {
+    const { r } = await render(fakeRepo());
+    const groups = r.root
+      .findAll(
+        n =>
+          n.props.accessibilityRole === 'radiogroup' &&
+          typeof n.props.accessibilityLabel === 'string',
+      )
+      .map(n => n.props.accessibilityLabel);
+    expect(groups).toEqual(expect.arrayContaining(['Category', 'Paid from']));
+    const rupee = r.root.find(
+      n => n.props.children === '₹' && n.props.accessibilityElementsHidden,
+    );
+    expect(rupee.props.importantForAccessibility).toBe('no');
+  });
+
+  it('announces an invalid amount on iOS', async () => {
+    const { AccessibilityInfo } =
+      jest.requireActual<typeof import('react-native')>('react-native');
+    const spy = jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibility')
+      .mockImplementation(() => {});
+    const { type } = await render(fakeRepo());
+    await type('amount-input', '1.234');
+    expect(spy).toHaveBeenCalledWith(
+      expect.stringContaining('at most 2 decimals'),
+    );
+    spy.mockRestore();
+  });
+
+  it('says the form could not load (not save) and retries', async () => {
+    const repo = fakeRepo();
+    (repo.getQuickAddDefaults as jest.Mock).mockRejectedValueOnce(
+      new Error('db'),
+    );
+    const { r, text, press, chip } = await render(repo);
+    expect(text()).toContain("Couldn't load your accounts and categories");
+    expect(text()).not.toContain("Couldn't save");
+    const retry = r.root.find(
+      n =>
+        n.props.testID === 'retry-load' &&
+        typeof n.props.onPress === 'function',
+    );
+    await press(retry);
+    expect(text()).not.toContain("Couldn't load");
+    expect(chip('Cash').props.accessibilityState.selected).toBe(true);
+  });
+});
+
 describe('AddExpenseView in edit mode', () => {
   const SPEND = {
     id: 'spend-1',
@@ -941,7 +991,9 @@ describe('AddExpenseView: choosing the date (T8)', () => {
     const { r, press } = await render(fakeRepo());
     await press(pressable(r, 'entry-date-pick'));
     expect(day(r, 'Sunday, 13 December 2026').props.disabled).toBe(true);
-    expect(day(r, 'Saturday, 12 December 2026').props.disabled).toBe(false);
+    expect(day(r, 'Saturday, 12 December 2026, today').props.disabled).toBe(
+      false,
+    );
   });
 
   describe('when editing', () => {

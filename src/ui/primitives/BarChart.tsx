@@ -46,7 +46,13 @@ export function BarChart({
   const gap = compact ? 2 : spacing.sm;
 
   return (
-    <View accessible accessibilityLabel={accessibilityLabel} testID={testID}>
+    <View
+      accessible
+      // One summary for the whole chart; the bars are drawn, not read.
+      accessibilityRole="image"
+      accessibilityLabel={accessibilityLabel}
+      testID={testID}
+    >
       <View style={[styles.bars, { height, gap }]}>
         {data.map((d, i) => (
           <View key={d.key} style={styles.column}>

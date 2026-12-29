@@ -103,7 +103,10 @@ export function DashboardView({
     return (
       <View
         testID="dashboard-loading"
-        style={[styles.center, { backgroundColor: colors.background }]}
+        style={[
+          styles.center,
+          { backgroundColor: colors.background, padding: spacing.xl },
+        ]}
       >
         <ActivityIndicator
           color={colors.accent}
@@ -119,10 +122,18 @@ export function DashboardView({
         testID="dashboard-error"
         style={[
           styles.center,
-          { backgroundColor: colors.background, gap: spacing.md },
+          {
+            backgroundColor: colors.background,
+            gap: spacing.md,
+            padding: spacing.xl,
+          },
         ]}
       >
-        <Text variant="heading" style={styles.centred}>
+        <Text
+          variant="heading"
+          accessibilityRole="header"
+          style={styles.centred}
+        >
           Couldn't load your dashboard
         </Text>
         <Text tone="textMuted" style={styles.centred}>
@@ -137,6 +148,8 @@ export function DashboardView({
   return (
     <Screen
       testID="dashboard-ready"
+      // A tab root: the tab bar below already covers the bottom inset.
+      bottomInset={false}
       // Clear the tab bar's raised Add button when scrolled to the end.
       contentContainerStyle={{ paddingBottom: spacing.xxl }}
     >
@@ -154,9 +167,10 @@ export function DashboardView({
         </Text>
         <Pressable
           onPress={() => setHidden(h => !h)}
-          accessibilityRole="switch"
-          accessibilityState={{ checked: hidden }}
-          accessibilityLabel="Hide amounts"
+          // A button that says what tapping does, matching the visible
+          // text (WCAG 2.5.3); a switch would need a constant label.
+          accessibilityRole="button"
+          accessibilityLabel={hidden ? 'Show amounts' : 'Hide amounts'}
           testID="toggle-amounts"
           style={({ pressed }) => [
             styles.pill,
@@ -280,7 +294,6 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 24,
   },
   header: {
     flexDirection: 'row',

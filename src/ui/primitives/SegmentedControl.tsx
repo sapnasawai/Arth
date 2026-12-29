@@ -85,7 +85,7 @@ const styles = StyleSheet.create({
   group: { flexDirection: 'row' },
   segment: {
     flex: 1,
-    minHeight: 40,
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,

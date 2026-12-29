@@ -155,7 +155,11 @@ export function AppLockGate({
           style={[
             StyleSheet.absoluteFill,
             styles.cover,
-            { backgroundColor: colors.background, gap: spacing.lg },
+            {
+              backgroundColor: colors.background,
+              gap: spacing.lg,
+              padding: spacing.xl,
+            },
           ]}
           testID={locked ? 'lock-screen' : 'privacy-cover'}
         >
@@ -178,6 +182,6 @@ export function AppLockGate({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  cover: { alignItems: 'center', justifyContent: 'center', padding: 24 },
+  cover: { alignItems: 'center', justifyContent: 'center' },
   button: { alignSelf: 'stretch' },
 });

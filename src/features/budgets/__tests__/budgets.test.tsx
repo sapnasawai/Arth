@@ -3,7 +3,7 @@
  */
 
 import ReactTestRenderer from 'react-test-renderer';
-import { Text } from 'react-native';
+import { Alert, Text } from 'react-native';
 import type { Transaction } from '../../../core/types';
 import type { BudgetData } from '../../../data/repositories/budgetRepository';
 import { ThemeProvider } from '../../../ui';
@@ -136,7 +136,8 @@ describe('BudgetsView', () => {
     expect(text()).toContain('₹7,700 spent · ₹18,000 in bills still due');
     expect(text()).toContain('₹4,300 left after bills');
     expect(text()).toContain('₹200 over');
-    expect(text()).toContain('₹500 left');
+    // Food is 90% used: "near" is said in words, not only by colour.
+    expect(text()).toContain('₹500 left · nearly used');
     expect(text()).toContain('Set a limit');
     await act(() => byTestId('budget-row-shopping').props.onPress());
     expect(onEditCategory).toHaveBeenCalledWith('shopping');
@@ -208,13 +209,38 @@ describe('EditBudgetView', () => {
     expect(onDone).toHaveBeenCalled();
   });
 
-  it('removes the monthly budget', async () => {
+  it('removes the monthly budget only after confirming', async () => {
     const repo = fakeRepo(DATA);
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     const { byTestId, act } = await mount(
       <EditBudgetView repository={repo} onDone={jest.fn()} />,
     );
     await act(() => byTestId('remove-budget').props.onPress());
+    expect(repo.setMonthlyBudget).not.toHaveBeenCalled();
+    const buttons = alert.mock.calls[0][2] ?? [];
+    expect(buttons.map(b => b.text)).toEqual(['Cancel', 'Remove budget']);
+    expect(buttons[1].style).toBe('destructive');
+
+    await act(() => buttons[0].onPress?.());
+    expect(repo.setMonthlyBudget).not.toHaveBeenCalled();
+    await act(() => buttons[1].onPress?.());
     expect(repo.setMonthlyBudget).toHaveBeenCalledWith(null);
+    alert.mockRestore();
+  });
+
+  it('says it could not load (not save) and retries, without offering Save', async () => {
+    const repo = fakeRepo(DATA);
+    repo.getBudgetData.mockRejectedValueOnce(new Error('db'));
+    const { r, text, byTestId, act } = await mount(
+      <EditBudgetView repository={repo} categoryId="food" onDone={jest.fn()} />,
+    );
+    expect(text()).toContain("Couldn't load this limit");
+    expect(text()).not.toContain("Couldn't save");
+    expect(r.root.findAll(n => n.props.testID === 'save-budget')).toHaveLength(
+      0,
+    );
+    await act(() => byTestId('retry-load-budget').props.onPress());
+    expect(byTestId('budget-amount-input').props.value).toBe('5000');
   });
 
   it('keeps Save disabled for an invalid amount and offers no Remove when unset', async () => {

@@ -3,7 +3,7 @@
  */
 
 import ReactTestRenderer from 'react-test-renderer';
-import { StyleSheet, Text } from 'react-native';
+import { AccessibilityInfo, StyleSheet, Text } from 'react-native';
 import type { Insight } from '../../../core/insights';
 import type { CategoryId, Transaction } from '../../../core/types';
 import { ThemeProvider } from '../../../ui';
@@ -177,6 +177,25 @@ describe('MonthlySummaryView', () => {
     expect(title(r)).toBe('Nov 2026');
     expect(text()).toContain('No spending logged for this month.');
     expect(text()).toContain('No spending logged on any day yet');
+  });
+
+  it('tells screen-reader users which month they stepped to', async () => {
+    const spoken = jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibility')
+      .mockImplementation(() => {});
+    // React Native's jest setup already mocks this; drop earlier tests' calls.
+    spoken.mockClear();
+    const { r } = await mount(
+      <MonthlySummaryView
+        transactions={[tx('e1', 100_00, '2026-10-05')]}
+        now={NOW}
+      />,
+    );
+    // Nothing on first render: the screen title is read anyway.
+    expect(spoken).not.toHaveBeenCalled();
+    await ReactTestRenderer.act(async () => press(r, 'month-previous'));
+    expect(spoken).toHaveBeenCalledWith('Nov 2026');
+    spoken.mockRestore();
   });
 
   it('draws category bars with amounts, shares and screen-reader labels', async () => {

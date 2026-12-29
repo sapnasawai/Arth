@@ -298,6 +298,58 @@ describe('TransactionsView', () => {
     expect(text()).toContain('Chai');
   });
 
+  it('keeps the same search field while typing (no remount, so focus stays)', async () => {
+    const { r, search } = await render(repoWith(SAMPLE));
+    const field = () =>
+      r.root.find(
+        n =>
+          n.props.testID === 'transactions-search' &&
+          typeof n.props.onChangeText === 'function',
+      );
+    const before = field();
+    await search('c');
+    await search('ca');
+    expect(field()).toBe(before);
+  });
+
+  it('offers a Clear search button on Android only while there is a query', async () => {
+    const { Platform } =
+      jest.requireActual<typeof import('react-native')>('react-native');
+    const original = Platform.OS;
+    Platform.OS = 'android';
+    try {
+      const { r, search, text } = await render(repoWith(SAMPLE));
+      const clear = () =>
+        r.root.findAll(
+          n =>
+            n.props.accessibilityLabel === 'Clear search' &&
+            typeof n.props.onPress === 'function',
+        );
+      expect(clear()).toHaveLength(0);
+      await search('cab');
+      expect(text()).not.toContain('Chai');
+      await ReactTestRenderer.act(async () => clear()[0].props.onPress());
+      expect(text()).toContain('Chai');
+      expect(clear()).toHaveLength(0);
+    } finally {
+      Platform.OS = original;
+    }
+  });
+
+  it('offers Try again when loading fails', async () => {
+    const repo = repoWith(SAMPLE);
+    (repo.listTransactions as jest.Mock).mockRejectedValueOnce(new Error('db'));
+    const { r, text } = await render(repo);
+    expect(text()).toContain("Couldn't load your transactions");
+    const retry = r.root.find(
+      n =>
+        n.props.testID === 'retry-transactions' &&
+        typeof n.props.onPress === 'function',
+    );
+    await ReactTestRenderer.act(async () => retry.props.onPress());
+    expect(text()).toContain('Chai');
+  });
+
   it('shows a friendly empty state for a brand-new user, without search', async () => {
     const { r, text } = await render(repoWith([]));
     expect(text()).toContain('No transactions yet');

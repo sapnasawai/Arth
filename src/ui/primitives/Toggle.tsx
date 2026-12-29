@@ -58,7 +58,7 @@ export function Toggle({
         // The off track uses textMuted, not border: border is about 1.3:1
         // against a card, so an off switch was nearly invisible.
         trackColor={{ false: colors.textMuted, true: colors.accent }}
-        // A light thumb in both themes (as in SwitchRow): the dark-theme
+        // A light thumb in both themes (as in ListRow's toggle): the dark-theme
         // surface colour made the thumb vanish against the card.
         thumbColor={dark ? colors.text : colors.surface}
         ios_backgroundColor={colors.textMuted}
