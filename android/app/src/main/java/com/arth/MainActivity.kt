@@ -24,6 +24,9 @@ class MainActivity : ReactActivity() {
       DefaultReactActivityDelegate(this, mainComponentName, fabricEnabled)
 
   override fun onCreate(savedInstanceState: Bundle?) {
+    // The manifest starts this activity with LaunchTheme (jade splash). Switch to the normal theme
+    // before any view is created, so the splash background doesn't linger behind the app.
+    setTheme(R.style.AppTheme)
     // Required by react-native-screens: Android may try to restore screen fragments after the
     // Activity is recreated (e.g. process death), which crashes without this factory.
     supportFragmentManager.fragmentFactory = RNScreensFragmentFactory()

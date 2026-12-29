@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adaptive icon foreground: the Pocket arc (same design as scripts/generate-icons.swift).
+     108dp canvas; artwork stays inside the 66dp safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M41.272,69.968 A18,18 0 1,1 66.728,69.968"
+        android:strokeWidth="6.12"
+        android:strokeColor="#47F3F6F4"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M41.272,69.968 A18,18 0 0,1 65.690,43.553"
+        android:strokeWidth="6.12"
+        android:strokeColor="#F3F6F4"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M65.690,43.553 m-4.464,0 a4.464,4.464 0 1,0 8.928,0 a4.464,4.464 0 1,0 -8.928,0"
+        android:fillColor="#FFB547" />
+</vector>

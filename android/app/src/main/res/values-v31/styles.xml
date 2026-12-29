@@ -1,0 +1,9 @@
+<resources>
+
+    <!-- Android 12+ system splash: jade background with the adaptive icon's Pocket arc. -->
+    <style name="LaunchTheme" parent="AppTheme">
+        <item name="android:windowSplashScreenBackground">@color/brand_jade</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+    </style>
+
+</resources>
