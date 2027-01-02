@@ -30,11 +30,12 @@
 
 ## 2. Waiting on the owner
 
-| #   | Decision                               | Context                                                                                                                                                                                     | Since      |
-| --- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| O2  | Accept ADR 0005 (automatic capture)    | Direction agreed in principle. Its regulatory claims are unverified (see `research/REGULATORY_REGISTER.md`).                                                                                | 2026-12-19 |
-| O4  | Approve the planning docs              | `PRODUCT_BRIEF`, `TECHNICAL_ARCHITECTURE`, `ENGINEERING_WORKFLOW`, `SECURITY_BASELINE`, `AI_ENGINEERING` and `LEARNING_ROADMAP` all still say "Draft for approval".                         | 2026-11-30 |
-| O14 | **Owner action:** real-format coverage | Can the owner provide **format templates** from their own phone, rewritten with fake amounts and names, so the parser knows real layouts? Real notification text must never enter the repo. | 2026-12-25 |
+| #   | Decision                                                            | Context                                                                                                                                                                                     | Since      |
+| --- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| O2  | Accept ADR 0005 (automatic capture)                                 | Direction agreed in principle. Its regulatory claims are unverified (see `research/REGULATORY_REGISTER.md`).                                                                                | 2026-12-19 |
+| O4  | Approve the planning docs                                           | `PRODUCT_BRIEF`, `TECHNICAL_ARCHITECTURE`, `ENGINEERING_WORKFLOW`, `SECURITY_BASELINE`, `AI_ENGINEERING` and `LEARNING_ROADMAP` all still say "Draft for approval".                         | 2026-11-30 |
+| O14 | **Owner action:** real-format coverage                              | Can the owner provide **format templates** from their own phone, rewritten with fake amounts and names, so the parser knows real layouts? Real notification text must never enter the repo. | 2026-12-25 |
+| O15 | Accept ADR 0009 (end-to-end encrypted sync) and the backend roadmap | `docs/BACKEND_ROADMAP.md` §5 lists decisions B1–B5. Recommended: launch v1 local-only, then encrypted backup file, then sync.                                                               | 2027-01-02 |
 
 ## 3. Owner decisions not yet reflected in the docs they affect
 
@@ -111,7 +112,7 @@ Details and reasoning are in `FINANCIAL_DOMAIN.md` §5.
    - iOS `NSURLIsExcludedFromBackup`;
    - accept or revise ADRs 0007 and 0008;
    - restore the emulator storage threshold.
-7. Later (Phase 4+): backend, sign-in, sync. Local-first stays the default.
+7. Later: backend, sign-in and sync, planned in `docs/BACKEND_ROADMAP.md` (R0–R8) and ADR 0009 (proposed). Local-first stays the default.
 
 ## 7. Last session handover
 
